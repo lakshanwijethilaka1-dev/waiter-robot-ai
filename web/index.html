@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Waiter Robot AI — Phone & Tablet Console</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #151c33;
+      --panel-2: #1d2747;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Noto Sans Sinhala", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .badge.nav { background: rgba(56, 189, 248, 0.18); color: var(--accent); border-color: var(--accent); }
+    .badge.wait { background: rgba(34, 197, 94, 0.2); color: var(--green); border-color: var(--green); }
+    .badge.stop { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border-color: var(--red); }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 10px 16px 0;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #06121f;
+      border-color: var(--accent);
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 14px 16px 36px;
+      display: grid;
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px;
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 0.98rem;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .hidden { display: none !important; }
+
+    /* Robot Face Screen (Onboard Tablet / Phone Mode) */
+    .face-box {
+      background: radial-gradient(circle at 50% 35%, #19254a, #090d1a);
+      border-radius: 20px;
+      padding: 24px 16px;
+      text-align: center;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+    .eyes {
+      display: flex;
+      justify-content: center;
+      gap: 46px;
+      margin: 10px 0 18px;
+    }
+    .eye {
+      width: 68px;
+      height: 68px;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.65);
+      transition: transform 0.2s ease, background 0.25s ease;
+    }
+    .face-box.warn .eye { background: var(--amber); box-shadow: 0 0 28px rgba(245, 158, 11, 0.7); }
+    .face-box.stop .eye { background: var(--red); box-shadow: 0 0 28px rgba(239, 68, 68, 0.7); }
+    .face-box.happy .eye {
+      background: var(--green);
+      height: 36px;
+      border-radius: 40px 40px 12px 12px;
+      box-shadow: 0 0 28px rgba(34, 197, 94, 0.7);
+    }
+    .speech-line {
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin: 8px 0 4px;
+      min-height: 1.6em;
+    }
+    .speech-sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .pickup-btn {
+      margin-top: 16px;
+      width: 100%;
+      padding: 18px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      border: none;
+      border-radius: 16px;
+      background: var(--green);
+      color: #04130a;
+      cursor: pointer;
+      box-shadow: 0 0 25px rgba(34, 197, 94, 0.45);
+    }
+
+    /* Controls & Buttons */
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button.btn {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      flex: 1 1 130px;
+    }
+    button.btn.primary { background: var(--accent); color: #04121f; border-color: var(--accent); font-weight: 700; }
+    button.btn.success { background: var(--green); color: #04130a; border-color: var(--green); font-weight: 700; }
+    button.btn.danger { background: var(--red); color: #fff; border-color: var(--red); font-weight: 800; }
+    button.btn.active-toggle { outline: 2px solid var(--green); background: rgba(34, 197, 94, 0.2); }
+
+    .tables-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+    }
+    .table-card {
+      padding: 15px 12px;
+      border-radius: 14px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      text-align: center;
+    }
+    .table-card span { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 500; margin-top: 4px; }
+    .table-card.home { border-color: rgba(56, 189, 248, 0.45); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .video-wrap {
+      background: #050811;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+    .video-wrap img, .video-wrap video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    /* D-Pad */
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 74px);
+      grid-template-rows: repeat(3, 62px);
+      gap: 8px;
+      justify-content: center;
+      margin: 8px auto;
+      user-select: none;
+    }
+    .dpad button {
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 1.25rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .dpad button:active { background: var(--accent); color: #04121f; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 0.86rem;
+    }
+    .stat-item {
+      background: var(--panel-2);
+      padding: 9px 11px;
+      border-radius: 10px;
+    }
+    .stat-item label { display: block; color: var(--muted); font-size: 0.74rem; }
+    .stat-item strong { font-size: 0.98rem; }
+
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0d1326;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    .input-group { display: flex; gap: 8px; margin-top: 8px; }
+    .notice {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+    .log-list {
+      max-height: 165px;
+      overflow-y: auto;
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: grid;
+      gap: 4px;
+    }
+    a.link { color: var(--accent); text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🤖 Waiter Robot AI</div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <span id="fpsBadge" class="badge">0 FPS</span>
+      <span id="stateBadge" class="badge">IDLE</span>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('onboard')" id="tabOnboard">📱 රොබෝ තිරය (Phone/Tab Head)</button>
+    <button class="tab-btn" onclick="switchTab('console')" id="tabConsole">🎛️ පාලන සහ Vision HUD</button>
+  </div>
+
+  <main>
+    <div id="httpsNotice" class="notice hidden"></div>
+
+    <!-- ONBOARD ROBOT HEAD / CAMERA / VOICE PANEL -->
+    <section id="panelOnboard" class="card">
+      <div id="faceBox" class="face-box">
+        <div class="eyes">
+          <div class="eye" id="leftEye"></div>
+          <div class="eye" id="rightEye"></div>
+        </div>
+        <div class="speech-line" id="speechSi">වේටර් රොබෝ පද්ධතිය සූදානම්.</div>
+        <div class="speech-sub" id="speechEn">Waiter robot system is ready.</div>
+        <button id="pickupBtn" class="pickup-btn hidden" onclick="confirmPickup()">
+          ✅ ආහාර ලබා ගත්තා — ආපසු කුස්සියට යවන්න
+        </button>
+      </div>
+
+      <div style="margin-top:14px;" class="btn-row">
+        <button id="camToggleBtn" class="btn primary" onclick="togglePhoneCamera()">
+          📷 Phone/Tab කැමරාව ON කරන්න
+        </button>
+        <select id="camFacing" style="flex:0 1 155px;">
+          <option value="environment">පසුපස කැමරාව (Rear)</option>
+          <option value="user">ඉදිරිපස කැමරාව (Front)</option>
+        </select>
+        <button id="micBtn" class="btn" onclick="toggleVoiceRecognition()">
+          🎤 හඬ විධාන (Speak)
+        </button>
+        <select id="voiceLang" style="flex:0 1 140px;">
+          <option value="si-LK">සිංහල (si-LK)</option>
+          <option value="en-US">English (en-US)</option>
+        </select>
+      </div>
+
+      <div class="input-group">
+        <input type="text" id="voiceTextInput" placeholder='විධානයක් ලියන්න හෝ කියන්න (උදා: "මේස අංක 2", "කුස්සියට එන්න")' onkeydown="if(event.key==='Enter')sendTextCommand()" />
+        <button class="btn primary" style="flex:0 0 auto;" onclick="sendTextCommand()">යවන්න</button>
+      </div>
+
+      <!-- Hidden local video/canvas used to stream Phone/Tablet camera frames to Raspberry Pi OpenCV -->
+      <video id="localVideo" autoplay playsinline muted class="hidden"></video>
+      <canvas id="captureCanvas" width="480" height="360" class="hidden"></canvas>
+    </section>
+
+    <!-- QUICK TABLE DISPATCH & EMERGENCY STOP (Visible in both modes) -->
+    <section class="card">
+      <h3>
+        <span>🍽️ මේස වෙත යැවීම (ArUco Navigation)</span>
+        <a class="link" href="/markers" target="_blank">🖨️ Print ArUco Markers</a>
+      </h3>
+      <div class="tables-grid">
+        <button class="table-card" onclick="dispatchTable(1)">මේස අංක 1<span>ArUco ID 1</span></button>
+        <button class="table-card" onclick="dispatchTable(2)">මේස අංක 2<span>ArUco ID 2</span></button>
+        <button class="table-card" onclick="dispatchTable(3)">මේස අංක 3<span>ArUco ID 3</span></button>
+        <button class="table-card" onclick="dispatchTable(4)">මේස අංක 4<span>ArUco ID 4</span></button>
+        <button class="table-card home" onclick="dispatchTable(0)">🏠 කුස්සිය (Home)<span>ArUco ID 0</span></button>
+      </div>
+      <div class="btn-row" style="margin-top:12px;">
+        <button class="btn danger" onclick="emergencyStop()">🛑 හදිසි නැවතුම (EMERGENCY STOP)</button>
+        <button class="btn" style="flex:0 1 160px;" onclick="resetIdle()">↺ Reset IDLE</button>
+      </div>
+    </section>
+
+    <!-- FULL CONSOLE: OPEN-CV HUD, MANUAL D-PAD, TELEMETRY & SETTINGS -->
+    <section id="panelConsole" class="grid-2 hidden">
+      <div class="card">
+        <h3>
+          <span>👁️ OpenCV ArUco Live Vision</span>
+          <span id="calibBadge" class="badge">Default Lens</span>
+        </h3>
+        <div class="video-wrap">
+          <img id="hudStream" src="/api/video_feed" alt="OpenCV ArUco Feed" />
+        </div>
+        <div style="margin-top:10px; font-size:0.83rem; color:var(--muted);" id="detectedList">
+          Detected markers: none
+        </div>
+        <div class="input-group" style="margin-top:10px;">
+          <input type="text" id="ipWebcamUrl" placeholder="IP Webcam URL (උදා: http://10.101.40.55:8080/video හෝ phone_browser)" />
+          <button class="btn" style="flex:0 0 auto;" onclick="saveCameraSource()">Save</button>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="btn" onclick="captureChessboard()">📸 Chessboard Sample</button>
+          <button class="btn" onclick="runCalibration()">🎯 Calibrate Lens</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🕹️ අතින් පාලනය (Manual D-Pad) & Telemetry</h3>
+        <div class="dpad">
+          <div></div>
+          <button onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▲</button>
+          <div></div>
+          <button onpointerdown="manualMove('left')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">◀</button>
+          <button onclick="manualMove('stop')">■</button>
+          <button onpointerdown="manualMove('right')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▶</button>
+          <div></div>
+          <button onpointerdown="manualMove('backward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▼</button>
+          <div></div>
+        </div>
+
+        <div class="stat-grid" style="margin-top:10px;">
+          <div class="stat-item">
+            <label>TB6612FNG Motors (L / R)</label>
+            <strong id="motorStat">0.00 / 0.00</strong>
+          </div>
+          <div class="stat-item">
+            <label>Ultrasonic ඉදිරි දුර</label>
+            <strong id="ultraStat">-- cm</strong>
+          </div>
+          <div class="stat-item">
+            <label>ඉලක්කය (Target)</label>
+            <strong id="targetStat">None</strong>
+          </div>
+          <div class="stat-item">
+            <label>Navigation Action</label>
+            <strong id="navActionStat">IDLE</strong>
+          </div>
+        </div>
+
+        <h3 style="margin-top:14px;">📜 ක්‍රියාකාරකම් සටහන (Events)</h3>
+        <div id="eventLog" class="log-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <audio id="ttsAudio" preload="auto"></audio>
+
+  <script>
+    let camStream = null;
+    let camWs = null;
+    let camTimer = null;
+    let lastSpeechSeq = 0;
+    let recognition = null;
+    let isListening = false;
+
+    // Warn if opened over plain HTTP when trying to use browser getUserMedia
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+      const httpsUrl = `https://${location.hostname}:8443`;
+      const el = document.getElementById('httpsNotice');
+      el.classList.remove('hidden');
+      el.innerHTML = `💡 <b>Phone/Tab කැමරාව සහ මයික්‍රොෆෝනය</b> බ්‍රව්සරයෙන්ම භාවිත කිරීමට HTTPS ලිපිනය විවෘත කරන්න: <a class="link" href="${httpsUrl}">${httpsUrl}</a> (Advanced → Proceed තෝරන්න). නැතහොත් Android <b>IP Webcam</b> app එකක URL එකක් පහළින් ලබා දිය හැක.`;
+    }
+
+    function switchTab(mode) {
+      document.getElementById('tabOnboard').classList.toggle('active', mode === 'onboard');
+      document.getElementById('tabConsole').classList.toggle('active', mode === 'console');
+      document.getElementById('panelOnboard').classList.toggle('hidden', mode !== 'onboard');
+      document.getElementById('panelConsole').classList.toggle('hidden', mode !== 'console');
+    }
+
+    async function apiPost(path, body = {}) {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return res.json();
+    }
+
+    async function dispatchTable(id) { await apiPost(`/api/dispatch/${id}`); }
+    async function confirmPickup() { await apiPost('/api/confirm_pickup'); }
+    async function emergencyStop() { await apiPost('/api/stop'); }
+    async function resetIdle() { await apiPost('/api/reset'); }
+    async function manualMove(direction) { await apiPost('/api/manual', { direction, speed: 0.45 }); }
+
+    async function sendTextCommand() {
+      const inp = document.getElementById('voiceTextInput');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      await apiPost('/api/voice', { transcript: txt });
+    }
+
+    // ---------------------------------------------------------
+    // Phone / Tablet Camera -> WebSocket -> Raspberry Pi OpenCV
+    // ---------------------------------------------------------
+    async function togglePhoneCamera() {
+      const btn = document.getElementById('camToggleBtn');
+      if (camStream) {
+        stopPhoneCamera();
+        btn.textContent = '📷 Phone/Tab කැමරාව ON කරන්න';
+        btn.classList.remove('active-toggle');
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('මෙම බ්‍රව්සරයේ කැමරාව විවෘත කිරීමට https://<raspberry-pi-ip>:8443 වෙත පිවිසෙන්න.');
+        return;
+      }
+      try {
+        const facing = document.getElementById('camFacing').value;
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false,
+        });
+        const video = document.getElementById('localVideo');
+        video.srcObject = camStream;
+        await video.play();
+
+        await apiPost('/api/camera_source', { source: 'phone_browser' });
+
+        const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        camWs = new WebSocket(`${wsProto}//${location.host}/ws/camera`);
+        camWs.binaryType = 'arraybuffer';
+
+        const canvas = document.getElementById('captureCanvas');
+        const ctx = canvas.getContext('2d');
+
+        camTimer = setInterval(() => {
+          if (!camWs || camWs.readyState !== WebSocket.OPEN || video.readyState < 2) return;
+          if (camWs.bufferedAmount > 150000) return;
+          canvas.width = 480;
+          canvas.height = Math.round((video.videoHeight / Math.max(1, video.videoWidth)) * 480) || 360;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            if (blob && camWs && camWs.readyState === WebSocket.OPEN) {
+              blob.arrayBuffer().then((buf) => camWs.send(buf));
+            }
+          }, 'image/jpeg', 0.68);
+        }, 95);
+
+        btn.textContent = '🟢 කැමරාව ක්‍රියාත්මකයි (Streaming to Pi)';
+        btn.classList.add('active-toggle');
+      } catch (err) {
+        alert('කැමරාව ලබාගත නොහැක: ' + err.message);
+        stopPhoneCamera();
+      }
+    }
+
+    function stopPhoneCamera() {
+      if (camTimer) { clearInterval(camTimer); camTimer = null; }
+      if (camWs) { camWs.close(); camWs = null; }
+      if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+    }
+
+    // ---------------------------------------------------------
+    // Sinhala / English Voice Recognition & TTS on Phone/Tablet
+    // ---------------------------------------------------------
+    function toggleVoiceRecognition() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        alert('මෙම බ්‍රව්සරයේ Web Speech සහාය නැත. Chrome (HTTPS) භාවිත කරන්න හෝ පහළ කොටුවේ විධානය ලියන්න.');
+        return;
+      }
+      const btn = document.getElementById('micBtn');
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = document.getElementById('voiceLang').value;
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isListening = true;
+        btn.textContent = '🔴 අසමින් සිටී... (Listening)';
+        btn.classList.add('active-toggle');
+        apiPost('/api/listening', { active: true });
+      };
+      recognition.onresult = async (ev) => {
+        const transcript = ev.results[0][0].transcript;
+        document.getElementById('voiceTextInput').value = transcript;
+        await apiPost('/api/voice', { transcript });
+      };
+      recognition.onend = () => {
+        isListening = false;
+        btn.textContent = '🎤 හඬ විධාන (Speak)';
+        btn.classList.remove('active-toggle');
+        apiPost('/api/listening', { active: false });
+      };
+      recognition.onerror = () => {
+        isListening = false;
+        btn.textContent = '🎤 හඬ විධාන (Speak)';
+        btn.classList.remove('active-toggle');
+      };
+      recognition.start();
+    }
+
+    function speakAnnouncement(speechObj) {
+      if (!speechObj || speechObj.seq <= lastSpeechSeq) return;
+      lastSpeechSeq = speechObj.seq;
+      const audio = document.getElementById('ttsAudio');
+      audio.src = `/api/tts?seq=${speechObj.seq}&text=${encodeURIComponent(speechObj.text_si)}`;
+      audio.play().catch(() => {
+        if ('speechSynthesis' in window) {
+          const utter = new SpeechSynthesisUtterance(speechObj.text_en);
+          utter.lang = 'en-US';
+          window.speechSynthesis.speak(utter);
+        }
+      });
+    }
+
+    async function saveCameraSource() {
+      const val = document.getElementById('ipWebcamUrl').value.trim();
+      if (!val) return;
+      await apiPost('/api/camera_source', { source: val });
+      alert('Camera source updated to: ' + val);
+    }
+
+    async function captureChessboard() {
+      const res = await apiPost('/api/calibrate/capture');
+      alert(res.message || JSON.stringify(res));
+    }
+
+    async function runCalibration() {
+      const res = await apiPost('/api/calibrate/solve');
+      alert(res.message || JSON.stringify(res));
+    }
+
+    // ---------------------------------------------------------
+    // Live Telemetry Polling
+    // ---------------------------------------------------------
+    async function pollTelemetry() {
+      try {
+        const res = await fetch('/api/status');
+        const t = await res.json();
+
+        const st = t.state || 'IDLE';
+        const sb = document.getElementById('stateBadge');
+        sb.textContent = st;
+        sb.className = 'badge ' + (
+          st.includes('NAVIGATING') || st === 'RETURNING_HOME' ? 'nav' :
+          st === 'WAITING_AT_TABLE' ? 'wait' :
+          st === 'EMERGENCY_STOP' || st === 'OBSTACLE_PAUSED' ? 'stop' : ''
+        );
+
+        document.getElementById('fpsBadge').textContent = `${t.fps || 0} FPS`;
+        document.getElementById('speechSi').textContent = t.speech?.text_si || '';
+        document.getElementById('speechEn').textContent = t.speech?.text_en || '';
+        if (lastSpeechSeq === 0 && t.speech) {
+          lastSpeechSeq = t.speech.seq;
+        } else {
+          speakAnnouncement(t.speech);
+        }
+
+        // Robot face expressions & eye look direction
+        const face = document.getElementById('faceBox');
+        face.className = 'face-box ' + (
+          st === 'WAITING_AT_TABLE' ? 'happy' :
+          st === 'OBSTACLE_PAUSED' ? 'warn' :
+          st === 'EMERGENCY_STOP' ? 'stop' : ''
+        );
+        document.getElementById('pickupBtn').classList.toggle('hidden', st !== 'WAITING_AT_TABLE');
+
+        const steerShift = Math.max(-16, Math.min(16, (t.navigation?.x_error || 0) * 22));
+        document.getElementById('leftEye').style.transform = `translateX(${steerShift}px)`;
+        document.getElementById('rightEye').style.transform = `translateX(${steerShift}px)`;
+
+        // Console telemetry
+        document.getElementById('motorStat').textContent =
+          `${(t.motors?.left_speed || 0).toFixed(2)} / ${(t.motors?.right_speed || 0).toFixed(2)}` +
+          (t.motors?.simulated ? ' (Sim)' : '');
+        document.getElementById('ultraStat').textContent =
+          `${t.ultrasonic?.distance_cm ?? '--'} cm (${t.ultrasonic?.zone || ''})`;
+        document.getElementById('targetStat').textContent =
+          t.target ? `${t.target.name_si} (ID ${t.target_id})` : 'None';
+        document.getElementById('navActionStat').textContent = t.navigation?.action || st;
+        document.getElementById('calibBadge').textContent =
+          t.calibrated ? 'Calibrated ✓' : `Default (${t.calibration_samples} samples)`;
+
+        const dets = t.detections || [];
+        document.getElementById('detectedList').textContent = dets.length
+          ? 'Detected ArUco: ' + dets.map((d) => `ID ${d.id} (${d.distance_cm}cm, err ${d.x_error})`).join('  |  ')
+          : 'Detected markers: none';
+
+        const evHtml = (t.events || [])
+          .map((e) => `<div><b>${e.time}</b> [${e.state}] ${e.message}</div>`)
+          .join('');
+        document.getElementById('eventLog').innerHTML = evHtml;
+      } catch (_) {}
+    }
+
+    setInterval(pollTelemetry, 350);
+    pollTelemetry();
+  </script>
+</body>
+</html>
