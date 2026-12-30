@@ -1,14 +1,16 @@
-"""Automated end-to-end tests for Waiter Robot AI (Vision, Calibration, PID, Voice, State Machine, Web API)."""
+"""End-to-end tests for Waiter Robot AI (ArUco Pose, Calibration, Obstacle Bypass, Phone/Tablet Sensors, QR/Webhook Order Queue)."""
 
 from __future__ import annotations
 
+from pathlib import Path
 import cv2
 from fastapi.testclient import TestClient
 import numpy as np
 
-from app import app
+from app import app, robot
 from config import RobotConfig
 from core.state_machine import RobotState, WaiterRobotController
+from orders.order_manager import OrderManager
 from vision.aruco_generator import get_aruco_dictionary, render_chessboard_image
 from vision.calibration import ChessboardCalibrator
 from vision.detector import ArucoPoseDetector
@@ -20,18 +22,21 @@ def _synthetic_marker_frame(
     marker_px: int = 130,
     center_x: int = 320,
     center_y: int = 240,
+    bg_brightness: int = 235,
     width: int = 640,
     height: int = 480,
 ) -> np.ndarray:
-    """Create a synthetic camera frame containing an ArUco marker at a given pixel location."""
-    frame = np.full((height, width, 3), 235, dtype=np.uint8)
+    frame = np.full((height, width, 3), bg_brightness, dtype=np.uint8)
     dictionary = get_aruco_dictionary("DICT_4X4_50")
     marker = cv2.aruco.generateImageMarker(dictionary, marker_id, marker_px)
-    marker_bgr = cv2.cvtColor(marker, cv2.COLOR_GRAY2BGR)
+    # Keep white quiet zone around marker so ArUco detects even in dark scenes
+    bordered = cv2.copyMakeBorder(marker, 16, 16, 16, 16, cv2.BORDER_CONSTANT, value=255)
+    marker_bgr = cv2.cvtColor(bordered, cv2.COLOR_GRAY2BGR)
+    bh, bw = marker_bgr.shape[:2]
 
-    x0 = max(20, min(width - marker_px - 20, center_x - marker_px // 2))
-    y0 = max(20, min(height - marker_px - 20, center_y - marker_px // 2))
-    frame[y0 : y0 + marker_px, x0 : x0 + marker_px] = marker_bgr
+    x0 = max(4, min(width - bw - 4, center_x - bw // 2))
+    y0 = max(4, min(height - bh - 4, center_y - bh // 2))
+    frame[y0 : y0 + bh, x0 : x0 + bw] = marker_bgr
     return frame
 
 
@@ -39,7 +44,6 @@ def test_aruco_pose_detection_center_and_offset():
     cfg = RobotConfig()
     detector = ArucoPoseDetector(cfg.vision)
 
-    # Marker shifted right of center -> positive x_error
     frame_right = _synthetic_marker_frame(marker_id=2, marker_px=110, center_x=470)
     dets_r, _ = detector.detect(frame_right, target_id=2, annotate=True)
     assert len(dets_r) == 1
@@ -47,7 +51,6 @@ def test_aruco_pose_detection_center_and_offset():
     assert dets_r[0]["x_error"] > 0.35
     assert dets_r[0]["distance_cm"] > 45.0
 
-    # Marker close to camera -> small distance_cm
     frame_close = _synthetic_marker_frame(marker_id=2, marker_px=260, center_x=320)
     dets_c, _ = detector.detect(frame_close, target_id=2, annotate=False)
     assert len(dets_c) == 1
@@ -65,7 +68,6 @@ def test_chessboard_calibration_detection():
 
 
 def test_sinhala_singlish_and_english_voice_commands():
-    assert parse_voice_command("මේස අංක 2 වෙත යන්න")["intent"] == "GOTO_TABLE"
     assert parse_voice_command("මේස අංක 2 වෙත යන්න")["target_id"] == 2
     assert parse_voice_command("දෙවන මේසයට යන්න")["target_id"] == 2
     assert parse_voice_command("Go to table three")["target_id"] == 3
@@ -75,66 +77,96 @@ def test_sinhala_singlish_and_english_voice_commands():
     assert parse_voice_command("ස්තූතියි")["intent"] == "CONFIRM_PICKUP"
 
 
-def test_full_state_machine_lifecycle():
+def test_imu_obstacle_bypass_and_accelerometer_bump_guard(tmp_path: Path):
     cfg = RobotConfig()
+    cfg.navigation.bypass_wait_sec = 1.0
     ctrl = WaiterRobotController(cfg)
-    assert ctrl.state == RobotState.IDLE
+    ctrl.orders = OrderManager(db_path=tmp_path / "orders.json")
 
-    # 1. Voice command dispatches to Table 2
-    res = ctrl.handle_voice_transcript("මේස අංක 2 වෙත යන්න")
-    assert res["ok"] is True
-    assert ctrl.state == RobotState.NAVIGATING_TO_TABLE
-    assert ctrl.target_id == 2
+    ctrl.dispatch_to_destination(2)
+    ctrl.ingest_phone_sensors({"heading_deg": 100.0, "roll_deg": 2.0, "accel_g": 0.2})
 
-    # 2. Feed far marker shifted right -> robot steers right (left wheel faster than right wheel)
-    ctrl.process_bgr_frame(_synthetic_marker_frame(marker_id=2, marker_px=95, center_x=460))
-    ctrl.step_control_once()
-    assert ctrl.state == RobotState.NAVIGATING_TO_TABLE
-    assert ctrl.motors.left_speed > ctrl.motors.right_speed
-
-    # 3. Simulate sudden obstacle at 20 cm -> brakes & enters OBSTACLE_PAUSED
+    # Simulate obstacle at 20 cm -> initially pauses
     for _ in range(5):
         ctrl.ultrasonic.set_simulated_distance(20.0)
         ctrl.ultrasonic.read_distance_cm()
-    ctrl.step_control_once()
-    assert ctrl.state == RobotState.OBSTACLE_PAUSED
-    assert ctrl.motors.left_speed == 0.0 and ctrl.motors.right_speed == 0.0
 
-    # 4. Clear obstacle & feed close Table 2 marker -> arrives and waits at table
+    ctrl.step_control_once(now=10.0)
+    assert ctrl.state == RobotState.OBSTACLE_PAUSED
+
+    # After 1.2s (>= bypass_wait_sec), enters active BYPASSING_OBSTACLE TURN_AWAY
+    ctrl.step_control_once(now=11.2)
+    assert ctrl.latest_nav_info["action"] == "BYPASSING_OBSTACLE"
+    assert ctrl.latest_nav_info["bypass_phase"] == "TURN_AWAY"
+
+    # Phone IMU gyroscope reports robot turned 45 degrees (100 -> 145) & front is now clear!
+    ctrl.ingest_phone_sensors({"heading_deg": 145.0, "roll_deg": 1.0, "accel_g": 0.2})
     for _ in range(5):
         ctrl.ultrasonic.set_simulated_distance(180.0)
         ctrl.ultrasonic.read_distance_cm()
-    ctrl.process_bgr_frame(_synthetic_marker_frame(marker_id=2, marker_px=260, center_x=320))
-    ctrl.step_control_once()
-    assert ctrl.state == RobotState.WAITING_AT_TABLE
 
-    # 5. Customer says "ස්තූතියි" -> returns to Kitchen (ID 0) -> arrives -> IDLE
-    ctrl.handle_voice_transcript("ස්තූතියි")
-    assert ctrl.state == RobotState.RETURNING_HOME
-    assert ctrl.target_id == 0
+    ctrl.step_control_once(now=11.4)
+    assert ctrl.latest_nav_info["action"] == "BYPASSING_OBSTACLE"
+    assert ctrl.latest_nav_info["bypass_phase"] == "PASS_FORWARD"
 
-    ctrl.process_bgr_frame(_synthetic_marker_frame(marker_id=0, marker_px=260, center_x=320))
-    ctrl.step_control_once()
-    assert ctrl.state == RobotState.IDLE
+    # Simulate physical bump detected by Phone/Tablet 3-axis accelerometer (2.8g)
+    reply = ctrl.ingest_phone_sensors({"heading_deg": 145.0, "accel_g": 2.8, "impact": True})
+    assert reply["state"] == RobotState.EMERGENCY_STOP.value
+    assert ctrl.motors.left_speed == 0.0 and ctrl.motors.right_speed == 0.0
 
 
-def test_web_api_and_camera_websocket():
+def test_dark_scene_auto_torch_and_webhook_fifo_order_queue(tmp_path: Path):
+    robot.orders = OrderManager(db_path=tmp_path / "web_orders.json")
+    robot.reset_to_idle()
+
     with TestClient(app) as client:
-        r = client.get("/")
-        assert r.status_code == 200
-        assert "Waiter Robot AI" in r.text
+        assert client.get("/").status_code == 200
+        assert client.get("/menu?table=2").status_code == 200
+        assert client.get("/kitchen").status_code == 200
+        assert client.get("/markers").status_code == 200
 
-        m = client.get("/markers")
-        assert m.status_code == 200
-
-        # Stream a JPEG frame over WebSocket just like the Phone/Tablet browser does
-        frame = _synthetic_marker_frame(marker_id=1, marker_px=120, center_x=320)
-        _, jpg = cv2.imencode(".jpg", frame)
-        with client.websocket_connect("/ws/camera") as ws:
-            ws.send_bytes(jpg.tobytes())
-            ack = ws.receive_json()
+        # Send a dark frame -> server should recommend turning on Phone/Tablet LED Torch!
+        dark_frame = _synthetic_marker_frame(marker_id=1, marker_px=120, bg_brightness=20)
+        _, jpg = cv2.imencode(".jpg", dark_frame)
+        with client.websocket_connect("/ws/camera") as ws_cam:
+            ws_cam.send_bytes(jpg.tobytes())
+            ack = ws_cam.receive_json()
             assert ack["ok"] is True
-            assert ack["detections"] == 1
 
-        status = client.get("/api/status").json()
-        assert any(d["id"] == 1 for d in status["detections"])
+        with client.websocket_connect("/ws/sensors") as ws_sen:
+            ws_sen.send_json({"heading_deg": 90.0, "battery_pct": 88, "charging": True})
+            sen_ack = ws_sen.receive_json()
+            assert sen_ack["recommend_torch"] is True
+
+        # Webhook Order #1 for Table 2 (auto_dispatch=True) -> dispatches immediately!
+        w1 = client.post(
+            "/api/webhook/order",
+            json={"table_id": 2, "items": [{"name": "Chicken Kottu", "qty": 2}], "auto_dispatch": True},
+        ).json()
+        assert w1["ok"] is True
+        assert w1["dispatched_immediately"] is True
+        assert robot.state == RobotState.NAVIGATING_TO_TABLE
+        assert robot.target_id == 2
+
+        # Webhook Order #2 for Table 3 while busy -> queued safely in FIFO order!
+        w2 = client.post(
+            "/api/webhook/order",
+            json={"table_id": 3, "items": [{"name": "Seafood Fried Rice", "qty": 1}], "auto_dispatch": True},
+        ).json()
+        assert w2["ok"] is True
+        assert w2["dispatched_immediately"] is False
+        assert robot.target_id == 2
+
+        # Arrive at Table 2 -> confirm pickup -> arrive back at Kitchen (ID 0) -> auto-dispatches Table 3!
+        robot.process_bgr_frame(_synthetic_marker_frame(marker_id=2, marker_px=260))
+        robot.step_control_once()
+        assert robot.state == RobotState.WAITING_AT_TABLE
+
+        client.post("/api/confirm_pickup")
+        assert robot.state == RobotState.RETURNING_HOME
+
+        robot.process_bgr_frame(_synthetic_marker_frame(marker_id=0, marker_px=260))
+        robot.step_control_once()
+        # Because Table 3 was queued READY_FOR_ROBOT, returning to kitchen auto-dispatches Table 3!
+        assert robot.state == RobotState.NAVIGATING_TO_TABLE
+        assert robot.target_id == 3

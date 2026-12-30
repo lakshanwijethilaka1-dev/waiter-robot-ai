@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Waiter Robot AI — Phone & Tablet Console</title>
+  <title>Waiter Robot AI — Full Phone/Tablet Head & Control Suite</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -30,21 +30,20 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 12px 16px;
+      gap: 8px;
+      padding: 11px 15px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
       z-index: 20;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1rem; }
     .badge {
-      padding: 5px 11px;
+      padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 700;
-      letter-spacing: 0.03em;
       background: var(--panel-2);
       border: 1px solid var(--border);
     }
@@ -55,146 +54,176 @@
     .tabs {
       display: flex;
       gap: 8px;
-      padding: 10px 16px 0;
-      max-width: 1100px;
+      padding: 10px 15px 0;
+      max-width: 1120px;
       margin: 0 auto;
+      flex-wrap: wrap;
     }
     .tab-btn {
-      flex: 1;
-      padding: 11px 12px;
+      flex: 1 1 150px;
+      padding: 10px 12px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--panel);
       color: var(--muted);
       font-weight: 700;
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       cursor: pointer;
+      text-align: center;
+      text-decoration: none;
     }
-    .tab-btn.active {
-      background: var(--accent);
-      color: #06121f;
-      border-color: var(--accent);
-    }
+    .tab-btn.active { background: var(--accent); color: #06121f; border-color: var(--accent); }
 
     main {
-      max-width: 1100px;
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 14px 16px 36px;
+      padding: 13px 15px 36px;
       display: grid;
-      gap: 14px;
+      gap: 13px;
     }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 15px;
+      padding: 14px;
     }
     .card h3 {
       margin: 0 0 10px;
-      font-size: 0.98rem;
+      font-size: 0.96rem;
       color: #e2e8f0;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
     }
     .hidden { display: none !important; }
 
-    /* Robot Face Screen (Onboard Tablet / Phone Mode) */
+    /* Robot Animated Face Display */
     .face-box {
-      background: radial-gradient(circle at 50% 35%, #19254a, #090d1a);
-      border-radius: 20px;
+      background: radial-gradient(circle at 50% 35%, #19254a, #080c18);
+      border-radius: 22px;
       padding: 24px 16px;
       text-align: center;
       border: 1px solid var(--border);
-      position: relative;
     }
     .eyes {
       display: flex;
       justify-content: center;
-      gap: 46px;
-      margin: 10px 0 18px;
+      gap: 50px;
+      margin: 8px 0 16px;
     }
     .eye {
-      width: 68px;
-      height: 68px;
+      width: 72px;
+      height: 72px;
       background: var(--accent);
       border-radius: 50%;
-      box-shadow: 0 0 28px rgba(56, 189, 248, 0.65);
-      transition: transform 0.2s ease, background 0.25s ease;
+      box-shadow: 0 0 30px rgba(56, 189, 248, 0.7);
+      transition: transform 0.18s ease, height 0.15s ease, background 0.25s ease;
     }
-    .face-box.warn .eye { background: var(--amber); box-shadow: 0 0 28px rgba(245, 158, 11, 0.7); }
-    .face-box.stop .eye { background: var(--red); box-shadow: 0 0 28px rgba(239, 68, 68, 0.7); }
+    .eye.blink { height: 8px !important; margin-top: 32px; margin-bottom: 32px; }
+    .face-box.warn .eye { background: var(--amber); box-shadow: 0 0 30px rgba(245, 158, 11, 0.75); }
+    .face-box.stop .eye { background: var(--red); box-shadow: 0 0 30px rgba(239, 68, 68, 0.75); }
     .face-box.happy .eye {
       background: var(--green);
-      height: 36px;
-      border-radius: 40px 40px 12px 12px;
-      box-shadow: 0 0 28px rgba(34, 197, 94, 0.7);
+      height: 38px;
+      border-radius: 42px 42px 12px 12px;
+      box-shadow: 0 0 30px rgba(34, 197, 94, 0.75);
     }
-    .speech-line {
-      font-size: 1.15rem;
-      font-weight: 600;
-      margin: 8px 0 4px;
-      min-height: 1.6em;
-    }
-    .speech-sub {
-      color: var(--muted);
-      font-size: 0.88rem;
+    .speech-line { font-size: 1.18rem; font-weight: 700; margin: 8px 0 4px; min-height: 1.5em; }
+    .speech-sub { color: var(--muted); font-size: 0.86rem; }
+
+    .pickup-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 15px;
     }
     .pickup-btn {
-      margin-top: 16px;
-      width: 100%;
-      padding: 18px;
-      font-size: 1.2rem;
+      flex: 2 1 220px;
+      padding: 17px;
+      font-size: 1.12rem;
       font-weight: 800;
       border: none;
-      border-radius: 16px;
+      border-radius: 15px;
       background: var(--green);
       color: #04130a;
       cursor: pointer;
-      box-shadow: 0 0 25px rgba(34, 197, 94, 0.45);
+      box-shadow: 0 0 24px rgba(34, 197, 94, 0.4);
+    }
+    .menu-open-btn {
+      flex: 1 1 160px;
+      padding: 17px;
+      font-size: 1rem;
+      font-weight: 800;
+      border: 1px solid var(--accent);
+      border-radius: 15px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      cursor: pointer;
     }
 
-    /* Controls & Buttons */
+    /* Sensor strip showing all active Phone/Tablet hardware */
+    .sensor-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      margin-top: 14px;
+    }
+    .s-pill {
+      font-size: 0.74rem;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .s-pill.on {
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
     button.btn {
-      padding: 12px 14px;
+      padding: 11px 13px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--text);
       font-weight: 600;
-      font-size: 0.92rem;
+      font-size: 0.89rem;
       cursor: pointer;
-      flex: 1 1 130px;
+      flex: 1 1 135px;
     }
-    button.btn.primary { background: var(--accent); color: #04121f; border-color: var(--accent); font-weight: 700; }
-    button.btn.success { background: var(--green); color: #04130a; border-color: var(--green); font-weight: 700; }
+    button.btn.primary { background: var(--accent); color: #04121f; border-color: var(--accent); font-weight: 800; }
+    button.btn.success { background: var(--green); color: #04130a; border-color: var(--green); font-weight: 800; }
     button.btn.danger { background: var(--red); color: #fff; border-color: var(--red); font-weight: 800; }
     button.btn.active-toggle { outline: 2px solid var(--green); background: rgba(34, 197, 94, 0.2); }
 
     .tables-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 9px;
     }
     .table-card {
-      padding: 15px 12px;
+      padding: 14px 10px;
       border-radius: 14px;
       background: var(--panel-2);
       border: 1px solid var(--border);
       color: var(--text);
       font-weight: 700;
-      font-size: 1rem;
+      font-size: 0.96rem;
       cursor: pointer;
       text-align: center;
     }
-    .table-card span { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 500; margin-top: 4px; }
-    .table-card.home { border-color: rgba(56, 189, 248, 0.45); }
+    .table-card span { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 500; margin-top: 3px; }
 
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 14px;
+      gap: 13px;
     }
     .video-wrap {
       background: #050811;
@@ -205,19 +234,13 @@
       align-items: center;
       justify-content: center;
       border: 1px solid var(--border);
-      position: relative;
     }
-    .video-wrap img, .video-wrap video {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
+    .video-wrap img { width: 100%; height: 100%; object-fit: contain; }
 
-    /* D-Pad */
     .dpad {
       display: grid;
-      grid-template-columns: repeat(3, 74px);
-      grid-template-rows: repeat(3, 62px);
+      grid-template-columns: repeat(3, 72px);
+      grid-template-rows: repeat(3, 60px);
       gap: 8px;
       justify-content: center;
       margin: 8px auto;
@@ -228,7 +251,7 @@
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--text);
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -238,24 +261,20 @@
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
     }
-    .stat-item {
-      background: var(--panel-2);
-      padding: 9px 11px;
-      border-radius: 10px;
-    }
-    .stat-item label { display: block; color: var(--muted); font-size: 0.74rem; }
-    .stat-item strong { font-size: 0.98rem; }
+    .stat-item { background: var(--panel-2); padding: 8px 10px; border-radius: 10px; }
+    .stat-item label { display: block; color: var(--muted); font-size: 0.72rem; }
+    .stat-item strong { font-size: 0.94rem; }
 
-    input[type="text"], input[type="number"], select {
+    input[type="text"], select {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: #0d1326;
       color: var(--text);
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
     .input-group { display: flex; gap: 8px; margin-top: 8px; }
     .notice {
@@ -264,13 +283,13 @@
       color: #fde68a;
       padding: 10px 12px;
       border-radius: 12px;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       line-height: 1.45;
     }
     .log-list {
-      max-height: 165px;
+      max-height: 155px;
       overflow-y: auto;
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       color: var(--muted);
       display: grid;
       gap: 4px;
@@ -281,21 +300,24 @@
 <body>
   <header>
     <div class="brand">🤖 Waiter Robot AI</div>
-    <div style="display:flex; gap:8px; align-items:center;">
+    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+      <span id="queueBadge" class="badge">Queue: 0</span>
       <span id="fpsBadge" class="badge">0 FPS</span>
       <span id="stateBadge" class="badge">IDLE</span>
     </div>
   </header>
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('onboard')" id="tabOnboard">📱 රොබෝ තිරය (Phone/Tab Head)</button>
+    <button class="tab-btn active" onclick="switchTab('onboard')" id="tabOnboard">📱 රොබෝ මුහුණත (All Phone/Tab Sensors)</button>
     <button class="tab-btn" onclick="switchTab('console')" id="tabConsole">🎛️ පාලන සහ Vision HUD</button>
+    <a class="tab-btn" href="/kitchen" target="_blank">👨‍🍳 කුස්සිය (Kitchen Queue)</a>
+    <a class="tab-btn" href="/menu?table=1" target="_blank">🍽️ QR Menu</a>
   </div>
 
   <main>
     <div id="httpsNotice" class="notice hidden"></div>
 
-    <!-- ONBOARD ROBOT HEAD / CAMERA / VOICE PANEL -->
+    <!-- ONBOARD ROBOT HEAD DISPLAY + FULL PHONE/TABLET HARDWARE SUITE -->
     <section id="panelOnboard" class="card">
       <div id="faceBox" class="face-box">
         <div class="eyes">
@@ -304,42 +326,61 @@
         </div>
         <div class="speech-line" id="speechSi">වේටර් රොබෝ පද්ධතිය සූදානම්.</div>
         <div class="speech-sub" id="speechEn">Waiter robot system is ready.</div>
-        <button id="pickupBtn" class="pickup-btn hidden" onclick="confirmPickup()">
-          ✅ ආහාර ලබා ගත්තා — ආපසු කුස්සියට යවන්න
+
+        <div class="pickup-row">
+          <button id="pickupBtn" class="pickup-btn hidden" onclick="confirmPickup()">
+            ✅ ආහාර ලබා ගත්තා — ආපසු කුස්සියට යවන්න
+          </button>
+          <button class="menu-open-btn" onclick="openTouchMenu()">
+            🍽️ තිරයෙන් ආහාර ඇණවුම් කරන්න
+          </button>
+        </div>
+
+        <!-- Live Phone/Tablet Hardware Utilization Strip -->
+        <div class="sensor-pills">
+          <span class="s-pill" id="pillCam">📷 Camera: OFF</span>
+          <span class="s-pill" id="pillTorch">🔦 Auto-Torch: OFF</span>
+          <span class="s-pill" id="pillImu">🧭 IMU Gyro: --</span>
+          <span class="s-pill" id="pillAccel">💥 Bump Guard: OFF</span>
+          <span class="s-pill" id="pillMic">🎤 Mic dB: --</span>
+          <span class="s-pill" id="pillWake">🔆 WakeLock: OFF</span>
+          <span class="s-pill" id="pillBatt">🔋 Battery: --</span>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;" class="btn-row">
+        <button id="activateAllBtn" class="btn success" onclick="activateAllPhoneHardware()">
+          🚀 රොබෝ මුහුණතේ සියලු සෙන්සර් ON කරන්න (Cam + IMU + Mic + WakeLock + Fullscreen)
         </button>
       </div>
 
-      <div style="margin-top:14px;" class="btn-row">
-        <button id="camToggleBtn" class="btn primary" onclick="togglePhoneCamera()">
-          📷 Phone/Tab කැමරාව ON කරන්න
-        </button>
-        <select id="camFacing" style="flex:0 1 155px;">
-          <option value="environment">පසුපස කැමරාව (Rear)</option>
-          <option value="user">ඉදිරිපස කැමරාව (Front)</option>
+      <div style="margin-top:8px;" class="btn-row">
+        <button id="camToggleBtn" class="btn primary" onclick="togglePhoneCamera()">📷 Camera ON/OFF</button>
+        <select id="camFacing" style="flex:0 1 150px;">
+          <option value="environment">Rear Camera</option>
+          <option value="user">Front Camera</option>
         </select>
-        <button id="micBtn" class="btn" onclick="toggleVoiceRecognition()">
-          🎤 හඬ විධාන (Speak)
-        </button>
-        <select id="voiceLang" style="flex:0 1 140px;">
+        <button id="torchBtn" class="btn" style="flex:0 1 135px;" onclick="toggleTorchManual()">🔦 Torch</button>
+        <button id="micBtn" class="btn" onclick="toggleVoiceRecognition()">🎤 හඬ විධාන (Speak)</button>
+        <select id="voiceLang" style="flex:0 1 135px;">
           <option value="si-LK">සිංහල (si-LK)</option>
           <option value="en-US">English (en-US)</option>
         </select>
       </div>
 
       <div class="input-group">
-        <input type="text" id="voiceTextInput" placeholder='විධානයක් ලියන්න හෝ කියන්න (උදා: "මේස අංක 2", "කුස්සියට එන්න")' onkeydown="if(event.key==='Enter')sendTextCommand()" />
+        <input type="text" id="voiceTextInput" placeholder='විධානයක් කියන්න හෝ ලියන්න ("මේස අංක 2", "කුස්සියට එන්න", "නවතින්න")' onkeydown="if(event.key==='Enter')sendTextCommand()" />
         <button class="btn primary" style="flex:0 0 auto;" onclick="sendTextCommand()">යවන්න</button>
       </div>
 
-      <!-- Hidden local video/canvas used to stream Phone/Tablet camera frames to Raspberry Pi OpenCV -->
       <video id="localVideo" autoplay playsinline muted class="hidden"></video>
       <canvas id="captureCanvas" width="480" height="360" class="hidden"></canvas>
     </section>
 
-    <!-- QUICK TABLE DISPATCH & EMERGENCY STOP (Visible in both modes) -->
+    <!-- QUICK TABLE DISPATCH & EMERGENCY STOP -->
     <section class="card">
       <h3>
-        <span>🍽️ මේස වෙත යැවීම (ArUco Navigation)</span>
+        <span>🍽️ මේස වෙත යැවීම (ArUco + Obstacle Bypass)</span>
         <a class="link" href="/markers" target="_blank">🖨️ Print ArUco Markers</a>
       </h3>
       <div class="tables-grid">
@@ -347,29 +388,29 @@
         <button class="table-card" onclick="dispatchTable(2)">මේස අංක 2<span>ArUco ID 2</span></button>
         <button class="table-card" onclick="dispatchTable(3)">මේස අංක 3<span>ArUco ID 3</span></button>
         <button class="table-card" onclick="dispatchTable(4)">මේස අංක 4<span>ArUco ID 4</span></button>
-        <button class="table-card home" onclick="dispatchTable(0)">🏠 කුස්සිය (Home)<span>ArUco ID 0</span></button>
+        <button class="table-card" style="border-color:rgba(56,189,248,0.45);" onclick="dispatchTable(0)">🏠 කුස්සිය (Home)<span>ArUco ID 0</span></button>
       </div>
-      <div class="btn-row" style="margin-top:12px;">
+      <div class="btn-row" style="margin-top:11px;">
         <button class="btn danger" onclick="emergencyStop()">🛑 හදිසි නැවතුම (EMERGENCY STOP)</button>
-        <button class="btn" style="flex:0 1 160px;" onclick="resetIdle()">↺ Reset IDLE</button>
+        <button class="btn" style="flex:0 1 150px;" onclick="resetIdle()">↺ Reset IDLE</button>
       </div>
     </section>
 
-    <!-- FULL CONSOLE: OPEN-CV HUD, MANUAL D-PAD, TELEMETRY & SETTINGS -->
+    <!-- FULL CONSOLE: OPEN-CV HUD, MANUAL D-PAD, TELEMETRY -->
     <section id="panelConsole" class="grid-2 hidden">
       <div class="card">
         <h3>
-          <span>👁️ OpenCV ArUco Live Vision</span>
+          <span>👁️ OpenCV ArUco + Floor Free-Space HUD</span>
           <span id="calibBadge" class="badge">Default Lens</span>
         </h3>
         <div class="video-wrap">
           <img id="hudStream" src="/api/video_feed" alt="OpenCV ArUco Feed" />
         </div>
-        <div style="margin-top:10px; font-size:0.83rem; color:var(--muted);" id="detectedList">
+        <div style="margin-top:9px; font-size:0.82rem; color:var(--muted);" id="detectedList">
           Detected markers: none
         </div>
-        <div class="input-group" style="margin-top:10px;">
-          <input type="text" id="ipWebcamUrl" placeholder="IP Webcam URL (උදා: http://10.101.40.55:8080/video හෝ phone_browser)" />
+        <div class="input-group" style="margin-top:9px;">
+          <input type="text" id="ipWebcamUrl" placeholder="IP Webcam URL (http://10.101.40.55:8080/video හෝ phone_browser)" />
           <button class="btn" style="flex:0 0 auto;" onclick="saveCameraSource()">Save</button>
         </div>
         <div class="btn-row" style="margin-top:8px;">
@@ -379,7 +420,7 @@
       </div>
 
       <div class="card">
-        <h3>🕹️ අතින් පාලනය (Manual D-Pad) & Telemetry</h3>
+        <h3>🕹️ Manual D-Pad & Full Sensor Telemetry</h3>
         <div class="dpad">
           <div></div>
           <button onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▲</button>
@@ -402,16 +443,16 @@
             <strong id="ultraStat">-- cm</strong>
           </div>
           <div class="stat-item">
-            <label>ඉලක්කය (Target)</label>
-            <strong id="targetStat">None</strong>
+            <label>Phone IMU Heading / Roll</label>
+            <strong id="imuStat">--</strong>
           </div>
           <div class="stat-item">
-            <label>Navigation Action</label>
+            <label>Navigation / Bypass</label>
             <strong id="navActionStat">IDLE</strong>
           </div>
         </div>
 
-        <h3 style="margin-top:14px;">📜 ක්‍රියාකාරකම් සටහන (Events)</h3>
+        <h3 style="margin-top:13px;">📜 ක්‍රියාකාරකම් සටහන (Events)</h3>
         <div id="eventLog" class="log-list"></div>
       </div>
     </section>
@@ -423,23 +464,59 @@
     let camStream = null;
     let camWs = null;
     let camTimer = null;
+    let sensorWs = null;
+    let sensorTimer = null;
+    let wakeLockObj = null;
+    let audioCtx = null;
+    let micAnalyser = null;
+    let torchActive = false;
+    let manualTorchOverride = null;
     let lastSpeechSeq = 0;
     let recognition = null;
     let isListening = false;
+    let currentTargetTable = 1;
 
-    // Warn if opened over plain HTTP when trying to use browser getUserMedia
+    // Live Phone/Tablet hardware state streamed at 10 Hz to Raspberry Pi
+    const phoneTelemetry = {
+      heading_deg: null,
+      pitch_deg: 0,
+      roll_deg: 0,
+      accel_g: 0,
+      impact: false,
+      battery_pct: null,
+      charging: false,
+      mic_level: 0,
+      torch_on: false,
+      wake_lock: false,
+    };
+
     if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       const httpsUrl = `https://${location.hostname}:8443`;
       const el = document.getElementById('httpsNotice');
       el.classList.remove('hidden');
-      el.innerHTML = `💡 <b>Phone/Tab කැමරාව සහ මයික්‍රොෆෝනය</b> බ්‍රව්සරයෙන්ම භාවිත කිරීමට HTTPS ලිපිනය විවෘත කරන්න: <a class="link" href="${httpsUrl}">${httpsUrl}</a> (Advanced → Proceed තෝරන්න). නැතහොත් Android <b>IP Webcam</b> app එකක URL එකක් පහළින් ලබා දිය හැක.`;
+      el.innerHTML = `💡 Phone/Tab හි <b>Camera, Mic, Torch, Gyroscope, Accelerometer, WakeLock</b> සියල්ල ක්‍රියාත්මක කිරීමට HTTPS ලිපිනය විවෘත කරන්න: <a class="link" href="${httpsUrl}">${httpsUrl}</a> (Advanced → Proceed තෝරන්න).`;
     }
+
+    // Natural robot eye blinking every 4s
+    setInterval(() => {
+      document.getElementById('leftEye').classList.add('blink');
+      document.getElementById('rightEye').classList.add('blink');
+      setTimeout(() => {
+        document.getElementById('leftEye').classList.remove('blink');
+        document.getElementById('rightEye').classList.remove('blink');
+      }, 150);
+    }, 4200);
 
     function switchTab(mode) {
       document.getElementById('tabOnboard').classList.toggle('active', mode === 'onboard');
       document.getElementById('tabConsole').classList.toggle('active', mode === 'console');
       document.getElementById('panelOnboard').classList.toggle('hidden', mode !== 'onboard');
       document.getElementById('panelConsole').classList.toggle('hidden', mode !== 'console');
+    }
+
+    function openTouchMenu() {
+      const tbl = (currentTargetTable >= 1 && currentTargetTable <= 4) ? currentTargetTable : 1;
+      window.open(`/menu?table=${tbl}`, '_blank');
     }
 
     async function apiPost(path, body = {}) {
@@ -453,7 +530,10 @@
 
     async function dispatchTable(id) { await apiPost(`/api/dispatch/${id}`); }
     async function confirmPickup() { await apiPost('/api/confirm_pickup'); }
-    async function emergencyStop() { await apiPost('/api/stop'); }
+    async function emergencyStop() {
+      if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
+      await apiPost('/api/stop');
+    }
     async function resetIdle() { await apiPost('/api/reset'); }
     async function manualMove(direction) { await apiPost('/api/manual', { direction, speed: 0.45 }); }
 
@@ -466,18 +546,217 @@
     }
 
     // ---------------------------------------------------------
-    // Phone / Tablet Camera -> WebSocket -> Raspberry Pi OpenCV
+    // WebAudio Chimes (Works 100% offline through Phone Speaker!)
     // ---------------------------------------------------------
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playChime(tone = 'info') {
+      try {
+        ensureAudioContext();
+        if (!audioCtx) return;
+        const notes = tone === 'arrival' ? [523.25, 659.25, 783.99]
+                    : tone === 'warn'    ? [440, 349.23]
+                    : tone === 'error'   ? [311.13, 233.08]
+                    : [587.33, 739.99];
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = tone === 'error' ? 'sawtooth' : 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.12, audioCtx.currentTime + idx * 0.13);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.13 + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(audioCtx.currentTime + idx * 0.13);
+          osc.stop(audioCtx.currentTime + idx * 0.13 + 0.24);
+        });
+      } catch (_) {}
+    }
+
+    // ---------------------------------------------------------
+    // Master Activator: Unlocks ALL Phone/Tablet Hardware Sensors!
+    // ---------------------------------------------------------
+    async function activateAllPhoneHardware() {
+      ensureAudioContext();
+      playChime('arrival');
+
+      // 1. Fullscreen Display
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch (_) {}
+
+      // 2. Screen WakeLock (never sleep while mounted on robot)
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLockObj = await navigator.wakeLock.request('screen');
+          phoneTelemetry.wake_lock = true;
+          const p = document.getElementById('pillWake');
+          p.textContent = '🔆 WakeLock: ON';
+          p.classList.add('on');
+        }
+      } catch (_) {}
+
+      // 3. Battery Telemetry
+      try {
+        if ('getBattery' in navigator) {
+          const bat = await navigator.getBattery();
+          const updateBat = () => {
+            phoneTelemetry.battery_pct = Math.round(bat.level * 100);
+            phoneTelemetry.charging = bat.charging;
+            const p = document.getElementById('pillBatt');
+            p.textContent = `🔋 ${phoneTelemetry.battery_pct}%${bat.charging ? ' ⚡' : ''}`;
+            p.classList.add('on');
+          };
+          updateBat();
+          bat.addEventListener('levelchange', updateBat);
+          bat.addEventListener('chargingchange', updateBat);
+        }
+      } catch (_) {}
+
+      // 4. 9-Axis IMU Gyroscope & Compass + 3-Axis Accelerometer Bump Guard
+      await startImuAndAccelerometer();
+
+      // 5. Camera + Auto-Torch WebSocket Stream
+      if (!camStream) await togglePhoneCamera();
+
+      // 6. Microphone Ambient dB Level Meter
+      await startMicLevelMeter();
+
+      // 7. Start 10 Hz Sensor Fusion WebSocket to Raspberry Pi
+      startSensorWebSocket();
+
+      const btn = document.getElementById('activateAllBtn');
+      btn.textContent = '✅ රොබෝ මුහුණතේ සියලුම Phone/Tab සෙන්සර් සක්‍රියයි!';
+      btn.classList.add('active-toggle');
+    }
+
+    async function startImuAndAccelerometer() {
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          await DeviceOrientationEvent.requestPermission();
+        }
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          await DeviceMotionEvent.requestPermission();
+        }
+      } catch (_) {}
+
+      window.addEventListener('deviceorientation', (e) => {
+        if (e.alpha !== null) {
+          phoneTelemetry.heading_deg = e.webkitCompassHeading ?? (360 - e.alpha);
+          phoneTelemetry.pitch_deg = e.beta || 0;
+          phoneTelemetry.roll_deg = e.gamma || 0;
+          const p = document.getElementById('pillImu');
+          p.textContent = `🧭 IMU: ${Math.round(phoneTelemetry.heading_deg)}°`;
+          p.classList.add('on');
+        }
+      });
+
+      window.addEventListener('devicemotion', (e) => {
+        const acc = e.acceleration || e.accelerationIncludingGravity;
+        if (!acc) return;
+        const ax = acc.x || 0, ay = acc.y || 0, az = acc.z || 0;
+        // Linear acceleration magnitude in g (subtract ~1g if gravity included)
+        const rawMag = Math.sqrt(ax * ax + ay * ay + az * az);
+        const linG = e.acceleration ? (rawMag / 9.81) : Math.abs(rawMag - 9.81) / 9.81;
+        phoneTelemetry.accel_g = linG;
+        if (linG >= 2.45) {
+          phoneTelemetry.impact = true;
+          if (navigator.vibrate) navigator.vibrate(250);
+        }
+        const p = document.getElementById('pillAccel');
+        p.textContent = `💥 Bump: ${linG.toFixed(1)}g`;
+        p.classList.add('on');
+      });
+    }
+
+    async function startMicLevelMeter() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      try {
+        const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        ensureAudioContext();
+        const src = audioCtx.createMediaStreamSource(audioStream);
+        micAnalyser = audioCtx.createAnalyser();
+        micAnalyser.fftSize = 256;
+        src.connect(micAnalyser);
+        const buf = new Uint8Array(micAnalyser.frequencyBinCount);
+        setInterval(() => {
+          micAnalyser.getByteFrequencyData(buf);
+          const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
+          phoneTelemetry.mic_level = Math.round(avg);
+          const p = document.getElementById('pillMic');
+          p.textContent = `🎤 Mic: ${phoneTelemetry.mic_level}`;
+          p.classList.add('on');
+        }, 250);
+      } catch (_) {}
+    }
+
+    function startSensorWebSocket() {
+      if (sensorWs && sensorWs.readyState === WebSocket.OPEN) return;
+      const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      sensorWs = new WebSocket(`${wsProto}//${location.host}/ws/sensors`);
+      sensorWs.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          // Auto-Torch control when OpenCV detects low restaurant lighting
+          if (manualTorchOverride === null && msg.recommend_torch !== undefined) {
+            setCameraTorch(!!msg.recommend_torch);
+          }
+        } catch (_) {}
+      };
+      if (sensorTimer) clearInterval(sensorTimer);
+      sensorTimer = setInterval(() => {
+        if (sensorWs && sensorWs.readyState === WebSocket.OPEN) {
+          sensorWs.send(JSON.stringify(phoneTelemetry));
+          phoneTelemetry.impact = false;
+        }
+      }, 120);
+    }
+
+    // ---------------------------------------------------------
+    // Phone / Tablet Camera + Rear LED Flashlight (Torch)
+    // ---------------------------------------------------------
+    async function setCameraTorch(enable) {
+      if (!camStream || torchActive === enable) return;
+      const track = camStream.getVideoTracks()[0];
+      if (!track || !track.getCapabilities) return;
+      try {
+        const caps = track.getCapabilities();
+        if (caps.torch) {
+          await track.applyConstraints({ advanced: [{ torch: enable }] });
+          torchActive = enable;
+          phoneTelemetry.torch_on = enable;
+          const p = document.getElementById('pillTorch');
+          p.textContent = `🔦 Torch: ${enable ? 'ON' : 'AUTO'}`;
+          p.classList.toggle('on', enable);
+        }
+      } catch (_) {}
+    }
+
+    async function toggleTorchManual() {
+      manualTorchOverride = !torchActive;
+      await setCameraTorch(manualTorchOverride);
+    }
+
     async function togglePhoneCamera() {
       const btn = document.getElementById('camToggleBtn');
       if (camStream) {
         stopPhoneCamera();
-        btn.textContent = '📷 Phone/Tab කැමරාව ON කරන්න';
+        btn.textContent = '📷 Camera ON/OFF';
         btn.classList.remove('active-toggle');
+        document.getElementById('pillCam').textContent = '📷 Camera: OFF';
+        document.getElementById('pillCam').classList.remove('on');
         return;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        alert('මෙම බ්‍රව්සරයේ කැමරාව විවෘත කිරීමට https://<raspberry-pi-ip>:8443 වෙත පිවිසෙන්න.');
+        alert('කැමරාව විවෘත කිරීමට https://<raspberry-pi-ip>:8443 වෙත පිවිසෙන්න.');
         return;
       }
       try {
@@ -491,6 +770,7 @@
         await video.play();
 
         await apiPost('/api/camera_source', { source: 'phone_browser' });
+        startSensorWebSocket();
 
         const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         camWs = new WebSocket(`${wsProto}//${location.host}/ws/camera`);
@@ -512,8 +792,11 @@
           }, 'image/jpeg', 0.68);
         }, 95);
 
-        btn.textContent = '🟢 කැමරාව ක්‍රියාත්මකයි (Streaming to Pi)';
+        btn.textContent = '🟢 Camera Streaming';
         btn.classList.add('active-toggle');
+        const p = document.getElementById('pillCam');
+        p.textContent = '📷 Camera: LIVE';
+        p.classList.add('on');
       } catch (err) {
         alert('කැමරාව ලබාගත නොහැක: ' + err.message);
         stopPhoneCamera();
@@ -524,15 +807,16 @@
       if (camTimer) { clearInterval(camTimer); camTimer = null; }
       if (camWs) { camWs.close(); camWs = null; }
       if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+      torchActive = false;
     }
 
     // ---------------------------------------------------------
-    // Sinhala / English Voice Recognition & TTS on Phone/Tablet
+    // Sinhala / English Voice Recognition & Speaker Output
     // ---------------------------------------------------------
     function toggleVoiceRecognition() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        alert('මෙම බ්‍රව්සරයේ Web Speech සහාය නැත. Chrome (HTTPS) භාවිත කරන්න හෝ පහළ කොටුවේ විධානය ලියන්න.');
+        alert('Chrome (HTTPS) භාවිත කරන්න හෝ පහළ කොටුවේ විධානය ලියන්න.');
         return;
       }
       const btn = document.getElementById('micBtn');
@@ -547,7 +831,7 @@
 
       recognition.onstart = () => {
         isListening = true;
-        btn.textContent = '🔴 අසමින් සිටී... (Listening)';
+        btn.textContent = '🔴 Listening...';
         btn.classList.add('active-toggle');
         apiPost('/api/listening', { active: true });
       };
@@ -573,6 +857,7 @@
     function speakAnnouncement(speechObj) {
       if (!speechObj || speechObj.seq <= lastSpeechSeq) return;
       lastSpeechSeq = speechObj.seq;
+      playChime(speechObj.tone || 'info');
       const audio = document.getElementById('ttsAudio');
       audio.src = `/api/tts?seq=${speechObj.seq}&text=${encodeURIComponent(speechObj.text_si)}`;
       audio.play().catch(() => {
@@ -601,15 +886,13 @@
       alert(res.message || JSON.stringify(res));
     }
 
-    // ---------------------------------------------------------
-    // Live Telemetry Polling
-    // ---------------------------------------------------------
     async function pollTelemetry() {
       try {
         const res = await fetch('/api/status');
         const t = await res.json();
 
         const st = t.state || 'IDLE';
+        if (t.target_id) currentTargetTable = t.target_id;
         const sb = document.getElementById('stateBadge');
         sb.textContent = st;
         sb.className = 'badge ' + (
@@ -618,6 +901,8 @@
           st === 'EMERGENCY_STOP' || st === 'OBSTACLE_PAUSED' ? 'stop' : ''
         );
 
+        const qCount = t.orders_queue?.ready_count || 0;
+        document.getElementById('queueBadge').textContent = `Queue: ${qCount}`;
         document.getElementById('fpsBadge').textContent = `${t.fps || 0} FPS`;
         document.getElementById('speechSi').textContent = t.speech?.text_si || '';
         document.getElementById('speechEn').textContent = t.speech?.text_en || '';
@@ -627,7 +912,6 @@
           speakAnnouncement(t.speech);
         }
 
-        // Robot face expressions & eye look direction
         const face = document.getElementById('faceBox');
         face.className = 'face-box ' + (
           st === 'WAITING_AT_TABLE' ? 'happy' :
@@ -636,31 +920,31 @@
         );
         document.getElementById('pickupBtn').classList.toggle('hidden', st !== 'WAITING_AT_TABLE');
 
-        const steerShift = Math.max(-16, Math.min(16, (t.navigation?.x_error || 0) * 22));
+        const steerShift = Math.max(-18, Math.min(18, (t.navigation?.x_error || 0) * 24));
         document.getElementById('leftEye').style.transform = `translateX(${steerShift}px)`;
         document.getElementById('rightEye').style.transform = `translateX(${steerShift}px)`;
 
-        // Console telemetry
         document.getElementById('motorStat').textContent =
           `${(t.motors?.left_speed || 0).toFixed(2)} / ${(t.motors?.right_speed || 0).toFixed(2)}` +
           (t.motors?.simulated ? ' (Sim)' : '');
         document.getElementById('ultraStat').textContent =
           `${t.ultrasonic?.distance_cm ?? '--'} cm (${t.ultrasonic?.zone || ''})`;
-        document.getElementById('targetStat').textContent =
-          t.target ? `${t.target.name_si} (ID ${t.target_id})` : 'None';
-        document.getElementById('navActionStat').textContent = t.navigation?.action || st;
+        const ps = t.phone_sensors || {};
+        document.getElementById('imuStat').textContent =
+          ps.heading_deg != null ? `${ps.heading_deg}° / Roll ${ps.roll_deg}°` : 'Not active';
+        document.getElementById('navActionStat').textContent =
+          t.navigation?.bypass_phase ? `BYPASS (${t.navigation.bypass_dir})` : (t.navigation?.action || st);
         document.getElementById('calibBadge').textContent =
           t.calibrated ? 'Calibrated ✓' : `Default (${t.calibration_samples} samples)`;
 
         const dets = t.detections || [];
         document.getElementById('detectedList').textContent = dets.length
-          ? 'Detected ArUco: ' + dets.map((d) => `ID ${d.id} (${d.distance_cm}cm, err ${d.x_error})`).join('  |  ')
+          ? 'Detected ArUco: ' + dets.map((d) => `ID ${d.id} (${d.distance_cm}cm, err ${d.x_error})`).join(' | ')
           : 'Detected markers: none';
 
-        const evHtml = (t.events || [])
+        document.getElementById('eventLog').innerHTML = (t.events || [])
           .map((e) => `<div><b>${e.time}</b> [${e.state}] ${e.message}</div>`)
           .join('');
-        document.getElementById('eventLog').innerHTML = evHtml;
       } catch (_) {}
     }
 

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ආහාර ඇණවුම් මෙනුව — Waiter Robot Restaurant</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #151e38;
+      --card2: #1e2a4a;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Noto Sans Sinhala", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 95px;
+    }
+    header {
+      background: var(--card);
+      padding: 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    select {
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--card2);
+      color: var(--text);
+      border: 1px solid var(--accent);
+      font-weight: 700;
+    }
+    main { max-width: 680px; margin: 0 auto; padding: 14px; display: grid; gap: 12px; }
+    .status-banner {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid var(--accent);
+      padding: 12px 14px;
+      border-radius: 14px;
+      font-size: 0.92rem;
+    }
+    .menu-item {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .item-title { font-weight: 700; font-size: 1rem; }
+    .item-sub { color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+    .price { color: var(--accent); font-weight: 700; margin-top: 5px; font-size: 0.92rem; }
+    .qty-box { display: flex; align-items: center; gap: 8px; }
+    .qty-box button {
+      width: 36px; height: 36px;
+      border-radius: 10px; border: none;
+      background: var(--card2); color: var(--text);
+      font-size: 1.15rem; font-weight: 800; cursor: pointer;
+    }
+    .qty-box span { min-width: 22px; text-align: center; font-weight: 700; }
+    input[type="text"] {
+      width: 100%; padding: 12px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: var(--card); color: var(--text);
+    }
+    .cart-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #0f172a;
+      border-top: 1px solid rgba(255,255,255,0.15);
+      padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .order-btn {
+      padding: 13px 20px; border-radius: 12px; border: none;
+      background: var(--green); color: #04130a;
+      font-weight: 800; font-size: 1rem; cursor: pointer;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>🍽️ රොබෝ අවන්හල (QR Menu)</strong>
+      <div style="font-size:0.78rem; color:var(--muted);">ඇණවුම් කෙලින්ම රොබෝවා මගින් ඔබේ මේසයට!</div>
+    </div>
+    <select id="tableSelect">
+      <option value="1">මේස අංක 1</option>
+      <option value="2">මේස අංක 2</option>
+      <option value="3">මේස අංක 3</option>
+      <option value="4">මේස අංක 4</option>
+    </select>
+  </header>
+
+  <main>
+    <div id="liveOrderBanner" class="status-banner hidden"></div>
+    <div id="menuList" style="display:grid; gap:10px;"></div>
+    <input type="text" id="orderNote" placeholder="විශේෂ සටහන් (උදා: සැර අඩුවෙන් / Less spicy)..." />
+  </main>
+
+  <div class="cart-bar">
+    <div>
+      <div style="font-size:0.78rem; color:var(--muted);">මුළු මුදල (Total)</div>
+      <strong id="totalText" style="font-size:1.15rem;">රු. 0</strong>
+    </div>
+    <button class="order-btn" onclick="submitOrder()">🤖 ඇණවුම යවන්න</button>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    if (params.get('table')) {
+      document.getElementById('tableSelect').value = params.get('table');
+    }
+
+    let menuItems = [];
+    let cart = {};
+    let myLastOrderId = null;
+
+    async function loadMenu() {
+      const res = await fetch('/api/menu');
+      const data = await res.json();
+      menuItems = data.menu || [];
+      renderMenu();
+    }
+
+    function changeQty(id, delta) {
+      cart[id] = Math.max(0, (cart[id] || 0) + delta);
+      renderMenu();
+    }
+
+    function renderMenu() {
+      let total = 0;
+      const html = menuItems.map((m) => {
+        const q = cart[m.id] || 0;
+        total += q * m.price_lkr;
+        return `
+          <div class="menu-item">
+            <div>
+              <div class="item-title">${m.icon || '🍽️'} ${m.name_si}</div>
+              <div class="item-sub">${m.name_en}</div>
+              <div class="price">රු. ${m.price_lkr}</div>
+            </div>
+            <div class="qty-box">
+              <button onclick="changeQty('${m.id}', -1)">−</button>
+              <span>${q}</span>
+              <button onclick="changeQty('${m.id}', 1)">+</button>
+            </div>
+          </div>`;
+      }).join('');
+      document.getElementById('menuList').innerHTML = html;
+      document.getElementById('totalText').textContent = `රු. ${total}`;
+    }
+
+    async function submitOrder() {
+      const items = Object.entries(cart)
+        .filter(([_, q]) => q > 0)
+        .map(([id, qty]) => ({ id, qty }));
+      if (!items.length) {
+        alert('කරුණාකර ආහාර වර්ගයක් තෝරන්න!');
+        return;
+      }
+      const table_id = parseInt(document.getElementById('tableSelect').value, 10);
+      const note = document.getElementById('orderNote').value;
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ table_id, items, note }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        cart = {};
+        document.getElementById('orderNote').value = '';
+        myLastOrderId = data.order.order_id;
+        renderMenu();
+        pollOrderState();
+      } else {
+        alert(data.error || 'Order failed');
+      }
+    }
+
+    async function pollOrderState() {
+      if (!myLastOrderId) return;
+      try {
+        const res = await fetch('/api/orders');
+        const data = await res.json();
+        const ord = (data.orders || []).find((o) => o.order_id === myLastOrderId);
+        if (!ord) return;
+        const banner = document.getElementById('liveOrderBanner');
+        banner.classList.remove('hidden');
+        const map = {
+          PENDING: '⏳ ඔබේ ඇණවුම (#' + ord.order_id + ') කුස්සියට ලැබුණා!',
+          PREPARING: '👨‍🍳 ඔබේ ආහාරය දැන් කුස්සියේ පිසිමින් පවතී...',
+          READY_FOR_ROBOT: '📦 ආහාරය සූදානම්! වේටර් රොබෝවාගේ පෝලිමට එක් කර ඇත.',
+          DELIVERING: '🤖 වේටර් රොබෝවා දැන් ඔබේ ආහාරය රැගෙන මේසය වෙත පැමිණෙමින් සිටී!',
+          DELIVERED: '✅ ආහාරය පිළිගැන්වීම අවසන්. සුබ ආහාර වේලක්!',
+        };
+        banner.textContent = map[ord.status] || ord.status;
+      } catch (_) {}
+    }
+
+    setInterval(pollOrderState, 2000);
+    loadMenu();
+  </script>
+</body>
+</html>

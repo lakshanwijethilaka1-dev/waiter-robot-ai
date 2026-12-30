@@ -1,4 +1,4 @@
-"""HC-SR04 Ultrasonic obstacle sensor monitor with median noise filtering."""
+"""HC-SR04 Ultrasonic multi-sensor monitor (Front + optional Left/Right) with median filtering."""
 
 from __future__ import annotations
 
@@ -13,30 +13,43 @@ logger = logging.getLogger("waiter_robot.ultrasonic")
 
 
 class UltrasonicMonitor:
-    """Reads front obstacle distance in cm and classifies safety zones."""
+    """Reads front and optional side obstacle distances in cm and recommends bypass direction."""
 
     def __init__(self, cfg: UltrasonicConfig) -> None:
         self.cfg = cfg
         self.simulated = False
-        self._sensor = None
-        self._samples: Deque[float] = deque(maxlen=5)
-        self._simulated_distance_cm: float = 180.0
-        self._init_sensor()
+        self._sensors: Dict[str, object] = {}
+        self._samples: Dict[str, Deque[float]] = {
+            "front": deque(maxlen=5),
+            "left": deque(maxlen=5),
+            "right": deque(maxlen=5),
+        }
+        self._sim_cm: Dict[str, float] = {
+            "front": 180.0,
+            "left": 180.0,
+            "right": 180.0,
+        }
+        self._init_sensors()
 
-    def _init_sensor(self) -> None:
+    def _try_attach(self, name: str, trig: Optional[int], echo: Optional[int]) -> None:
+        if trig is None or echo is None:
+            return
+        from gpiozero import DistanceSensor
+
+        self._sensors[name] = DistanceSensor(
+            echo=echo,
+            trigger=trig,
+            max_distance=self.cfg.max_distance_m,
+        )
+        logger.info("HC-SR04 [%s] initialized (TRIG=%d, ECHO=%d)", name, trig, echo)
+
+    def _init_sensors(self) -> None:
         try:
-            from gpiozero import DistanceSensor
-
-            self._sensor = DistanceSensor(
-                echo=self.cfg.front_echo,
-                trigger=self.cfg.front_trig,
-                max_distance=self.cfg.max_distance_m,
-            )
-            logger.info(
-                "HC-SR04 initialized (TRIG=%d, ECHO=%d)",
-                self.cfg.front_trig,
-                self.cfg.front_echo,
-            )
+            self._try_attach("front", self.cfg.front_trig, self.cfg.front_echo)
+            self._try_attach("left", self.cfg.left_trig, self.cfg.left_echo)
+            self._try_attach("right", self.cfg.right_trig, self.cfg.right_echo)
+            if "front" not in self._sensors:
+                self.simulated = True
         except Exception as exc:
             self.simulated = True
             logger.warning(
@@ -44,26 +57,43 @@ class UltrasonicMonitor:
                 exc,
             )
 
-    def set_simulated_distance(self, distance_cm: float) -> None:
-        """Allow UI or unit tests to simulate an obstacle distance in cm."""
-        self._simulated_distance_cm = max(2.0, min(400.0, float(distance_cm)))
+    def set_simulated_distance(self, distance_cm: float, side: str = "front") -> None:
+        """Allow UI or tests to simulate front/left/right obstacle distance in cm."""
+        if side in self._sim_cm:
+            self._sim_cm[side] = max(2.0, min(400.0, float(distance_cm)))
 
-    def read_distance_cm(self) -> float:
-        """Return median-filtered obstacle distance in centimeters."""
-        if self.simulated or self._sensor is None:
-            raw_cm = self._simulated_distance_cm
+    def _read_channel_cm(self, side: str) -> Optional[float]:
+        sensor = self._sensors.get(side)
+        if self.simulated:
+            if side != "front" and getattr(self.cfg, f"{side}_trig") is None and self._sim_cm[side] == 180.0:
+                return None
+            raw_cm = self._sim_cm[side]
+        elif sensor is None:
+            return None
         else:
             try:
-                raw_cm = float(self._sensor.distance) * 100.0
+                raw_cm = float(sensor.distance) * 100.0
             except Exception:
                 raw_cm = self.cfg.max_distance_m * 100.0
 
-        self._samples.append(raw_cm)
-        return round(float(statistics.median(self._samples)), 1)
+        self._samples[side].append(raw_cm)
+        return round(float(statistics.median(self._samples[side])), 1)
 
-    def evaluate_safety(self) -> Dict[str, object]:
-        """Classify obstacle status into CLEAR, SLOW, or STOP."""
+    def read_distance_cm(self) -> float:
+        """Return median-filtered front obstacle distance in centimeters."""
+        val = self._read_channel_cm("front")
+        return val if val is not None else 180.0
+
+    def evaluate_safety(self, visual_free_bias: float = 0.0) -> Dict[str, object]:
+        """Classify obstacle status into CLEAR, SLOW, or STOP and pick safest bypass side.
+
+        visual_free_bias in [-1.0, +1.0]: negative favors left, positive favors right
+        (computed from OpenCV bottom-half floor edge density when side sensors are absent).
+        """
         dist_cm = self.read_distance_cm()
+        left_cm = self._read_channel_cm("left")
+        right_cm = self._read_channel_cm("right")
+
         if dist_cm <= self.cfg.stop_distance_cm:
             zone = "STOP"
             speed_factor = 0.0
@@ -77,16 +107,26 @@ class UltrasonicMonitor:
             zone = "CLEAR"
             speed_factor = 1.0
 
+        # Choose freer side for obstacle bypass ("left" or "right")
+        if left_cm is not None and right_cm is not None:
+            preferred_bypass = "right" if right_cm >= left_cm else "left"
+        else:
+            preferred_bypass = "right" if visual_free_bias >= 0.0 else "left"
+
         return {
             "distance_cm": dist_cm,
+            "left_cm": left_cm,
+            "right_cm": right_cm,
             "zone": zone,
             "speed_factor": speed_factor,
+            "preferred_bypass": preferred_bypass,
             "simulated": self.simulated,
         }
 
     def close(self) -> None:
-        if not self.simulated and self._sensor is not None:
-            try:
-                self._sensor.close()
-            except Exception:
-                pass
+        if not self.simulated:
+            for sensor in self._sensors.values():
+                try:
+                    sensor.close()
+                except Exception:
+                    pass

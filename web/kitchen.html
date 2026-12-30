@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>කුස්සියේ ඇණවුම් සහ රොබෝ යැවීමේ පුවරුව — Kitchen Display</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #151c33;
+      --card2: #1f2a4a;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Noto Sans Sinhala", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--card);
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--card2);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    main { max-width: 1150px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .orders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .order-card {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 15px;
+      display: grid;
+      gap: 10px;
+    }
+    .order-card.ready { border-color: var(--amber); }
+    .order-card.delivering { border-color: var(--green); }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      padding: 10px 13px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+      flex: 1;
+    }
+    .btn-prep { background: var(--amber); color: #1a1002; }
+    .btn-ready { background: var(--green); color: #04130a; }
+    .btn-sec { background: var(--card2); color: var(--text); }
+    .links-card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 0.88rem;
+    }
+    a { color: var(--accent); text-decoration: none; font-weight: 600; margin-right: 14px; }
+    code { background: #090d1a; padding: 3px 7px; border-radius: 6px; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>👨‍🍳 කුස්සියේ ඇණවුම් පුවරුව (Kitchen Order & Robot Queue)</strong>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <span class="pill" id="robotStatePill">Robot: IDLE</span>
+      <span class="pill" id="tabletBattPill">📱 Head Battery: --</span>
+      <button class="btn-sec" style="flex:0 0 auto;" onclick="toggleAutoDispatch()" id="autoBtn">Auto-Dispatch: ON</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="links-card">
+      <strong>🔗 මේස සඳහා QR Menu ලිපින:</strong>
+      <a href="/menu?table=1" target="_blank">මේස 1</a>
+      <a href="/menu?table=2" target="_blank">මේස 2</a>
+      <a href="/menu?table=3" target="_blank">මේස 3</a>
+      <a href="/menu?table=4" target="_blank">මේස 4</a>
+      <a href="/" target="_blank">🤖 Robot Console</a>
+      <div style="margin-top:6px; color:var(--muted);">
+        බාහිර POS / Webhook API: <code>POST /api/webhook/order</code>
+        <code>{"table_id": 2, "items": [{"name": "Chicken Kottu", "qty": 1}], "auto_dispatch": true}</code>
+      </div>
+    </div>
+
+    <div id="ordersGrid" class="orders-grid"></div>
+  </main>
+
+  <script>
+    let autoDispatch = true;
+
+    async function setOrderStatus(orderId, status) {
+      await fetch(`/api/orders/${orderId}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      refreshKitchen();
+    }
+
+    async function toggleAutoDispatch() {
+      autoDispatch = !autoDispatch;
+      await fetch('/api/orders/auto_dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: autoDispatch }),
+      });
+      refreshKitchen();
+    }
+
+    async function refreshKitchen() {
+      try {
+        const [ordRes, stRes] = await Promise.all([
+          fetch('/api/orders?active_only=true'),
+          fetch('/api/status'),
+        ]);
+        const ordData = await ordRes.json();
+        const st = await stRes.json();
+
+        autoDispatch = !!st.auto_dispatch_ready_orders;
+        document.getElementById('autoBtn').textContent = `Auto-Dispatch: ${autoDispatch ? 'ON ✓' : 'OFF'}`;
+        document.getElementById('robotStatePill').textContent =
+          `🤖 Robot: ${st.state}` + (st.target_id !== null ? ` (-> ID ${st.target_id})` : '');
+        const batt = st.phone_sensors?.battery_pct;
+        document.getElementById('tabletBattPill').textContent =
+          batt != null ? `📱 Head: ${batt}%${st.phone_sensors?.charging ? ' ⚡' : ''}` : '📱 Head: --';
+
+        const orders = ordData.orders || [];
+        if (!orders.length) {
+          document.getElementById('ordersGrid').innerHTML =
+            '<div class="links-card">දැනට සක්‍රිය ඇණවුම් කිසිවක් නැත. පාරිභෝගිකයින් QR මෙනුවෙන් ඇණවුම් කළ සැණින් මෙහි දිස්වේ.</div>';
+          return;
+        }
+
+        document.getElementById('ordersGrid').innerHTML = orders.map((o) => {
+          const itemsHtml = (o.items || [])
+            .map((i) => `<div>• ${i.name} × <b>${i.qty}</b></div>`)
+            .join('');
+          const cls = o.status === 'READY_FOR_ROBOT' ? 'ready' : o.status === 'DELIVERING' ? 'delivering' : '';
+          return `
+            <div class="order-card ${cls}">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="font-size:1.1rem;">🍽️ මේස අංක ${o.table_id} (#${o.order_id})</strong>
+                <span class="pill">${o.status}</span>
+              </div>
+              <div style="font-size:0.92rem; line-height:1.5;">${itemsHtml}</div>
+              ${o.note ? `<div style="color:#fde68a; font-size:0.83rem;">📝 ${o.note}</div>` : ''}
+              <div style="font-size:0.78rem; color:var(--muted);">රු. ${o.total_lkr} • ${o.created_at} (${o.source})</div>
+              <div class="btn-row">
+                ${o.status === 'PENDING' ? `<button class="btn-prep" onclick="setOrderStatus(${o.order_id}, 'PREPARING')">👨‍🍳 පිසිමින්</button>` : ''}
+                ${(o.status === 'PENDING' || o.status === 'PREPARING') ? `<button class="btn-ready" onclick="setOrderStatus(${o.order_id}, 'READY_FOR_ROBOT')">🤖 රොබෝවා යවන්න</button>` : ''}
+                ${o.status === 'DELIVERING' ? `<button class="btn-sec" onclick="setOrderStatus(${o.order_id}, 'DELIVERED')">✅ ලබා දුන්නා</button>` : ''}
+              </div>
+            </div>`;
+        }).join('');
+      } catch (_) {}
+    }
+
+    setInterval(refreshKitchen, 1500);
+    refreshKitchen();
+  </script>
+</body>
+</html>

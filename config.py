@@ -1,8 +1,8 @@
 """Central configuration for the Raspberry Pi Waiter Robot AI system.
 
 Supports Raspberry Pi 4 and Raspberry Pi 5 with a TB6612FNG dual motor driver,
-HC-SR04 ultrasonic sensors, OpenCV ArUco marker pose estimation, and
-Phone/Tablet camera + Sinhala/English voice control over Wi-Fi.
+1-to-3 HC-SR04 ultrasonic sensors, OpenCV ArUco pose + visual free-space analysis,
+automated QR Ordering Webhook/Queue, and Phone/Tablet Wi-Fi control.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, field
 import json
 import os
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Optional
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -19,8 +19,14 @@ DATA_DIR = BASE_DIR / "data"
 MARKERS_DIR = DATA_DIR / "markers"
 CALIBRATION_FILE = DATA_DIR / "camera_calibration.npz"
 RUNTIME_CONFIG_FILE = DATA_DIR / "runtime_config.json"
+ORDERS_DB_FILE = DATA_DIR / "orders_history.json"
 SSL_CERT_FILE = DATA_DIR / "cert.pem"
 SSL_KEY_FILE = DATA_DIR / "key.pem"
+
+
+def _opt_int_env(name: str) -> Optional[int]:
+    val = os.getenv(name, "").strip()
+    return int(val) if val.isdigit() else None
 
 
 @dataclass
@@ -47,10 +53,15 @@ class TB6612Config:
 
 @dataclass
 class UltrasonicConfig:
-    """BCM GPIO pin mapping and safety thresholds for HC-SR04 sensors."""
+    """BCM GPIO pin mapping for Front + optional Left/Right HC-SR04 sensors."""
 
     front_trig: int = int(os.getenv("ROBOT_US_TRIG", "23"))
     front_echo: int = int(os.getenv("ROBOT_US_ECHO", "24"))
+    # Optional left/right HC-SR04 sensors for multi-zone obstacle bypass (None = disabled)
+    left_trig: Optional[int] = _opt_int_env("ROBOT_US_LEFT_TRIG")   # e.g. GPIO 17
+    left_echo: Optional[int] = _opt_int_env("ROBOT_US_LEFT_ECHO")   # e.g. GPIO 27
+    right_trig: Optional[int] = _opt_int_env("ROBOT_US_RIGHT_TRIG") # e.g. GPIO 22
+    right_echo: Optional[int] = _opt_int_env("ROBOT_US_RIGHT_ECHO") # e.g. GPIO 25
     max_distance_m: float = 2.5
     stop_distance_cm: float = float(os.getenv("ROBOT_OBSTACLE_STOP_CM", "35.0"))
     slow_distance_cm: float = float(os.getenv("ROBOT_OBSTACLE_SLOW_CM", "65.0"))
@@ -61,12 +72,7 @@ class VisionConfig:
     """ArUco marker dictionary, physical marker size, and camera settings."""
 
     aruco_dict_name: str = "DICT_4X4_50"
-    # Physical side length of printed black ArUco square in centimeters
     marker_size_cm: float = float(os.getenv("ROBOT_MARKER_SIZE_CM", "14.0"))
-    # Camera source:
-    # - "phone_browser": frames streamed from phone/tablet browser over WebSocket
-    # - "http://<phone-ip>:8080/video": Android IP Webcam / DroidCam stream URL
-    # - "0": USB webcam or V4L2 camera attached to Raspberry Pi
     camera_source: str = os.getenv("ROBOT_CAMERA_SOURCE", "phone_browser")
     frame_width: int = 640
     frame_height: int = 480
@@ -74,7 +80,7 @@ class VisionConfig:
 
 @dataclass
 class NavigationConfig:
-    """PID steering and target arrival parameters."""
+    """PID steering, obstacle bypass maneuver, and target arrival parameters."""
 
     kp: float = float(os.getenv("ROBOT_PID_KP", "0.55"))
     ki: float = float(os.getenv("ROBOT_PID_KI", "0.02"))
@@ -87,6 +93,11 @@ class NavigationConfig:
     marker_lost_grace_sec: float = 1.2
     search_timeout_sec: float = 25.0
     table_wait_timeout_sec: float = 60.0
+    # Active obstacle avoidance ("smart_bypass" goes around persistent obstacles; "pause_only" waits)
+    obstacle_mode: str = os.getenv("ROBOT_OBSTACLE_MODE", "smart_bypass")
+    bypass_wait_sec: float = float(os.getenv("ROBOT_BYPASS_WAIT_SEC", "2.0"))
+    bypass_turn_sec: float = float(os.getenv("ROBOT_BYPASS_TURN_SEC", "0.85"))
+    bypass_forward_sec: float = float(os.getenv("ROBOT_BYPASS_FWD_SEC", "1.1"))
 
 
 @dataclass
@@ -97,7 +108,8 @@ class RobotConfig:
     ultrasonic: UltrasonicConfig = field(default_factory=UltrasonicConfig)
     vision: VisionConfig = field(default_factory=VisionConfig)
     navigation: NavigationConfig = field(default_factory=NavigationConfig)
-    # Marker ID -> destination metadata (0 = Kitchen / Home base, 1..4 = Tables)
+    webhook_secret: str = os.getenv("ROBOT_WEBHOOK_SECRET", "")
+    auto_dispatch_ready_orders: bool = True
     destinations: Dict[int, Dict[str, str]] = field(
         default_factory=lambda: {
             0: {"name_si": "කුස්සිය", "name_en": "Kitchen (Home Base)", "role": "home"},
@@ -133,6 +145,8 @@ class RobotConfig:
                 cfg.vision = VisionConfig(**raw["vision"])
             if "navigation" in raw:
                 cfg.navigation = NavigationConfig(**raw["navigation"])
+            if "auto_dispatch_ready_orders" in raw:
+                cfg.auto_dispatch_ready_orders = bool(raw["auto_dispatch_ready_orders"])
         except Exception:
             pass
         return cfg
