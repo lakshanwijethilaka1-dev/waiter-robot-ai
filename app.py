@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 import json
 import logging
 from pathlib import Path
+import os
 import socket
 import subprocess
 import threading
@@ -27,6 +28,7 @@ from fastapi import (
     Header,
     HTTPException,
     Query,
+    Request,
     Response,
     UploadFile,
     WebSocket,
@@ -396,26 +398,61 @@ def get_local_ip() -> str:
         return "10.101.40.210"
 
 
+@app.post("/api/nav/sensor")
+async def api_esp32_nav_sensor(request: Request):
+    """Ingest 3-zone HC-SR04 telemetry posted by robot_siri_esp32.ino and auto-learn ESP32 LAN IP."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    client_ip = (request.client.host if request.client else "") or ""
+    if client_ip and client_ip not in ("127.0.0.1", "::1") and not robot.cfg.tb6612.esp32_ip:
+        robot.cfg.tb6612.esp32_ip = client_ip
+        robot.motors.cfg.esp32_ip = client_ip
+    if "center_cm" in body:
+        robot.ultrasonic.set_simulated_distance(float(body["center_cm"]), side="front")
+    if "left_cm" in body:
+        robot.ultrasonic.set_simulated_distance(float(body["left_cm"]), side="left")
+    if "right_cm" in body:
+        robot.ultrasonic.set_simulated_distance(float(body["right_cm"]), side="right")
+    return {"ok": True, "esp32_ip": robot.cfg.tb6612.esp32_ip}
+
+
+@app.post("/api/esp32")
+async def api_set_esp32(request: Request):
+    body = await request.json()
+    ip = str(body.get("esp32_ip") or "").strip()
+    robot.cfg.tb6612.esp32_ip = ip
+    robot.motors.cfg.esp32_ip = ip
+    robot.cfg.save()
+    return {"ok": True, "esp32_ip": ip}
+
+
 def ensure_self_signed_ssl(cert_path: Path = SSL_CERT_FILE, key_path: Path = SSL_KEY_FILE) -> bool:
-    if cert_path.exists() and key_path.exists():
+    if cert_path.is_file() and key_path.is_file() and os.access(cert_path, os.R_OK) and os.access(key_path, os.R_OK):
         return True
     cert_path.parent.mkdir(parents=True, exist_ok=True)
     ip = get_local_ip()
-    try:
-        subprocess.run(
-            [
-                "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
-                "-keyout", str(key_path), "-out", str(cert_path), "-days", "825",
-                "-subj", f"/CN={ip}",
-                "-addext", f"subjectAltName=IP:{ip},DNS:waiter-robot.local,DNS:localhost",
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        return True
-    except Exception:
-        return False
+    for extra in (
+        ["-addext", f"subjectAltName=IP:{ip},DNS:waiter-robot.local,DNS:localhost"],
+        [],
+    ):
+        try:
+            subprocess.run(
+                [
+                    "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                    "-keyout", str(key_path), "-out", str(cert_path), "-days", "825",
+                    "-subj", f"/CN={ip}",
+                    *extra,
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return True
+        except Exception:
+            continue
+    return False
 
 
 def main() -> None:
@@ -425,7 +462,10 @@ def main() -> None:
 
     if has_ssl:
         def _run_http():
-            uvicorn.run(app, host=cfg.host, port=cfg.http_port, log_level="warning")
+            try:
+                uvicorn.run(app, host=cfg.host, port=cfg.http_port, log_level="warning", lifespan="off")
+            except Exception as exc:
+                logger.warning("HTTP mirror port %d unavailable (%s); HTTPS %d remains active.", cfg.http_port, exc, cfg.https_port)
 
         threading.Thread(target=_run_http, daemon=True).start()
         logger.info("==========================================================")

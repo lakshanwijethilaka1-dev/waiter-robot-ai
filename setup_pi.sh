@@ -75,11 +75,24 @@ else
   echo "   ✅ සියලුම AI සහ පිරිමි රොබෝ කටහඬ පැකේජ සූදානම්!"
 fi
 
+RUN_USER="${SUDO_USER:-$(whoami)}"
+USER_HOME="$(eval echo "~$RUN_USER")"
+
 echo "[3/4] Generating printable ArUco markers (ID 0 Kitchen, ID 1-8 Tables, ID 9 Bar)..."
 "$VENV_DIR/bin/python" -m vision.aruco_generator
+sudo chown -R "$RUN_USER:$RUN_USER" "$PROJECT_DIR/data" "$VENV_DIR" 2>/dev/null || true
+if [ -f "$USER_HOME/cert.pem" ] && [ -f "$USER_HOME/key.pem" ]; then
+  sudo chown "$RUN_USER:$RUN_USER" "$USER_HOME/cert.pem" "$USER_HOME/key.pem" 2>/dev/null || true
+fi
 
-if [ "${1:-}" = "--service" ]; then
-  echo "[4/4] Registering & restarting systemd auto-start service (waiter-robot.service)..."
+if [ "${1:-}" != "--no-service" ]; then
+  echo "[4/4] Starting auto-start background service (waiter-robot.service)..."
+  sudo systemctl stop waiter-robot.service 2>/dev/null || true
+  pkill -f "waiter-robot-ai/app.py" 2>/dev/null || true
+  if command -v fuser >/dev/null 2>&1; then
+    sudo fuser -k 8443/tcp 8080/tcp >/dev/null 2>&1 || true
+  fi
+
   SERVICE_FILE="/etc/systemd/system/waiter-robot.service"
   sudo tee "$SERVICE_FILE" >/dev/null <<EOF
 [Unit]
@@ -89,21 +102,38 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=$USER
+User=$RUN_USER
 WorkingDirectory=$PROJECT_DIR
+Environment=HOME=$USER_HOME
+Environment=PYTHONUNBUFFERED=1
 ExecStart=$VENV_DIR/bin/python $PROJECT_DIR/app.py
 Restart=always
-RestartSec=3
+RestartSec=2
 
 [Install]
 WantedBy=multi-user.target
 EOF
   sudo systemctl daemon-reload
-  sudo systemctl enable waiter-robot.service
+  sudo systemctl enable waiter-robot.service >/dev/null 2>&1 || true
   sudo systemctl restart waiter-robot.service
-  echo "   ✅ Auto-Start Service එක සජීවීව ක්‍රියාත්මකයි!"
+
+  LIVE_OK="0"
+  for _i in 1 2 3 4 5 6 7 8; do
+    if curl -4 -kfsS https://127.0.0.1:8443/api/status >/dev/null 2>&1; then
+      LIVE_OK="1"
+      break
+    fi
+    sleep 1
+  done
+
+  if [ "$LIVE_OK" = "1" ]; then
+    echo "   ✅ Auto-Start Service එක සජීවීව ක්‍රියාත්මකයි (Port 8443 HTTPS LIVE)!"
+  else
+    echo "   ⚠️ Service log පරීක්ෂා කරමින්:"
+    sudo journalctl -u waiter-robot.service -n 25 --no-pager || true
+  fi
 else
-  echo "[4/4] Setup complete!"
+  echo "[4/4] Setup complete (--no-service)!"
 fi
 
 PI_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
@@ -111,7 +141,7 @@ PI_IP="${PI_IP:-10.101.40.210}"
 
 echo ""
 echo "=========================================================="
-echo "✅ ස්ථාපනය 100% සාර්ථකයි! සියලු පිටු HTTPS හරහා 100% Voice Controlled!"
+echo "✅ ස්ථාපනය 100% සාර්ථකයි! (Raspberry Pi IP: ${PI_IP})"
 echo ""
 echo "📱 රොබෝ මුහුණත (Voice + කෑම 56 + Sensors): https://${PI_IP}:8443"
 echo "🍽️ පාරිභෝගික මෙනුව (කෑම 56ම එකවර + Voice): https://${PI_IP}:8443/menu?table=1"

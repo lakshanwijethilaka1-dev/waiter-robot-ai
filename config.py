@@ -25,8 +25,32 @@ DEFAULT_MENU_FILE = BASE_DIR / "default_menu.json"
 CALIBRATION_FILE = DATA_DIR / "camera_calibration.npz"
 RUNTIME_CONFIG_FILE = DATA_DIR / "runtime_config.json"
 ORDERS_DB_FILE = DATA_DIR / "orders_history.json"
-SSL_CERT_FILE = HOME_DIR / "cert.pem" if (HOME_DIR / "cert.pem").exists() else DATA_DIR / "cert.pem"
-SSL_KEY_FILE = HOME_DIR / "key.pem" if (HOME_DIR / "key.pem").exists() else DATA_DIR / "key.pem"
+def _readable_pair(cert: Path, key: Path) -> bool:
+    return cert.is_file() and key.is_file() and os.access(cert, os.R_OK) and os.access(key, os.R_OK)
+
+
+def _discover_default_esp32_ip() -> str:
+    env_ip = os.getenv("ROBOT_ESP32_IP", "").strip() or os.getenv("ESP32_IP", "").strip()
+    if env_ip:
+        return env_ip
+    for candidate in (
+        HOME_DIR / "robot-siri-live" / "settings.json",
+        Path("/home/lakshansiri/robot-siri-live/settings.json"),
+    ):
+        try:
+            if candidate.is_file():
+                data = json.loads(candidate.read_text(encoding="utf-8"))
+                ip = str(data.get("esp32_ip") or "").strip()
+                if ip:
+                    return ip
+        except Exception:
+            continue
+    return ""
+
+
+_USE_HOME_SSL = _readable_pair(HOME_DIR / "cert.pem", HOME_DIR / "key.pem")
+SSL_CERT_FILE = (HOME_DIR / "cert.pem") if _USE_HOME_SSL else (DATA_DIR / "cert.pem")
+SSL_KEY_FILE = (HOME_DIR / "key.pem") if _USE_HOME_SSL else (DATA_DIR / "key.pem")
 
 
 def _opt_int_env(name: str) -> Optional[int]:
@@ -51,7 +75,7 @@ class TB6612Config:
     right_trim: float = float(os.getenv("ROBOT_RIGHT_TRIM", "1.0"))
     max_speed: float = float(os.getenv("ROBOT_MAX_SPEED", "0.65"))
     # Optional ESP32 Wi-Fi motor controller mirror (UDP port 4210)
-    esp32_ip: str = os.getenv("ROBOT_ESP32_IP", "")
+    esp32_ip: str = field(default_factory=_discover_default_esp32_ip)
     esp32_udp_port: int = int(os.getenv("ROBOT_ESP32_PORT", "4210"))
 
 

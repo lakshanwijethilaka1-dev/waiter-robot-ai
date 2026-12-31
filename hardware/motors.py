@@ -119,17 +119,41 @@ class TB6612MotorDriver:
             self.right_speed = round(r_cmd, 3)
 
     def _mirror_esp32_udp(self, l_cmd: float, r_cmd: float) -> None:
-        if not self.cfg.esp32_ip:
+        raw_target = (self.cfg.esp32_ip or "").strip()
+        if not raw_target:
             return
         try:
-            import json
             import socket
+            from urllib.parse import urlparse
 
-            lpwm = int(round(max(-1.0, min(1.0, l_cmd)) * 255))
-            rpwm = int(round(max(-1.0, min(1.0, r_cmd)) * 255))
-            pkt = json.dumps({"L": lpwm, "R": rpwm}).encode("utf-8")
+            target_ip = urlparse(raw_target).hostname if raw_target.startswith("http") else raw_target
+            if not target_ip:
+                return
+
+            mag = max(abs(l_cmd), abs(r_cmd))
+            if mag < 1e-3:
+                cmd_name = "stop"
+                spd = 0
+            else:
+                spd = max(90, min(255, int(round(mag * 255))))
+                if l_cmd > 0.05 and r_cmd > 0.05:
+                    if l_cmd - r_cmd > 0.16:
+                        cmd_name = "right"
+                    elif r_cmd - l_cmd > 0.16:
+                        cmd_name = "left"
+                    else:
+                        cmd_name = "forward"
+                elif l_cmd < -0.05 and r_cmd < -0.05:
+                    cmd_name = "backward"
+                elif l_cmd < r_cmd:
+                    cmd_name = "left"
+                else:
+                    cmd_name = "right"
+
+            # Matches robot_siri_esp32.ino pollUdpFastLane() -> "<cmd>:<speed>" on UDP port 4210
+            pkt = f"{cmd_name}:{spd}".encode("ascii")
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-                sock.sendto(pkt, (self.cfg.esp32_ip, self.cfg.esp32_udp_port))
+                sock.sendto(pkt, (target_ip, self.cfg.esp32_udp_port))
         except Exception:
             pass
 
@@ -146,7 +170,7 @@ class TB6612MotorDriver:
         self.drive(abs(speed), -abs(speed))
 
     def brake(self) -> None:
-        """TB6612FNG active short-brake (IN1=HIGH, IN2=HIGH, PWM=0)."""
+        """TB6612FNG active short-brake (IN1=HIGH, IN2=HIGH, PWM=0) + ESP32 UDP stop."""
         with self._lock:
             if not self.simulated and self._ain1 is not None:
                 self._ain1.on()
@@ -155,6 +179,7 @@ class TB6612MotorDriver:
                 self._bin1.on()
                 self._bin2.on()
                 self._pwmb.value = 0.0
+            self._mirror_esp32_udp(0.0, 0.0)
             self.left_speed = 0.0
             self.right_speed = 0.0
 
@@ -163,20 +188,22 @@ class TB6612MotorDriver:
         self.drive(0.0, 0.0)
 
     def standby(self) -> None:
-        """Put TB6612FNG into low-power standby (STBY=LOW)."""
+        """Put TB6612FNG into low-power standby (STBY=LOW) + ESP32 UDP stop."""
         with self._lock:
             if not self.simulated and self._stby is not None:
                 self._pwma.value = 0.0
                 self._pwmb.value = 0.0
                 self._stby.off()
+            self._mirror_esp32_udp(0.0, 0.0)
             self.left_speed = 0.0
             self.right_speed = 0.0
             self.standby_enabled = True
 
     def status(self) -> Dict[str, object]:
         return {
-            "driver": "TB6612FNG",
-            "simulated": self.simulated,
+            "driver": "TB6612FNG+ESP32" if self.cfg.esp32_ip else "TB6612FNG",
+            "esp32_ip": self.cfg.esp32_ip,
+            "simulated": self.simulated and not bool(self.cfg.esp32_ip),
             "left_speed": self.left_speed,
             "right_speed": self.right_speed,
             "standby": self.standby_enabled,
