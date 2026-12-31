@@ -388,7 +388,8 @@ class WaiterRobotController:
         text_hint: str = "",
         surface: str = "robot_head",
         table_id: int = 1,
-        cart: Optional[List[Dict[str, object]]] = None,
+        cart: Optional[List[Dict[str, object]] ] = None,
+        manual_tap: bool = False,
     ) -> Dict[str, object]:
         """Full Hands-Free Voice AI turn for Robot Head (/), Customer Menu (/menu), and Kitchen (/kitchen)."""
         import base64
@@ -402,6 +403,7 @@ class WaiterRobotController:
             surface=surface,
             table_id=table_id,
             active_orders=active_orders,
+            manual_tap=manual_tap,
         )
         if ai.get("ignore"):
             return {"ok": True, "ignore": True}

@@ -345,7 +345,7 @@ def parse_voice_command(
 _GENAI_CLIENTS: Dict[str, object] = {}
 
 
-def _get_genai_client(api_key: str, vertex: bool):
+def _get_genai_client(api_key: str, vertex: bool = False):
     cache_id = f"{'v' if vertex else 'd'}:{api_key[:12]}"
     if cache_id in _GENAI_CLIENTS:
         return _GENAI_CLIENTS[cache_id]
@@ -356,8 +356,52 @@ def _get_genai_client(api_key: str, vertex: bool):
     return client
 
 
+def _extract_json_dict(raw_text: str) -> Optional[Dict[str, object]]:
+    txt = (raw_text or "").strip()
+    if not txt:
+        return None
+    if txt.startswith("```"):
+        txt = re.sub(r"^```(?:json)?\s*", "", txt, flags=re.IGNORECASE)
+        txt = re.sub(r"\s*```$", "", txt)
+    try:
+        obj = json.loads(txt)
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        m = re.search(r"\{.*\}", txt, flags=re.DOTALL)
+        if m:
+            try:
+                obj = json.loads(m.group(0))
+                return obj if isinstance(obj, dict) else None
+            except Exception:
+                return None
+    return None
+
+
+def _wav_has_speech_energy(wav_bytes: bytes) -> bool:
+    if not wav_bytes or wav_bytes[:4] != b"RIFF" or len(wav_bytes) < 2000:
+        return False
+    try:
+        with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+            pcm = wf.readframes(wf.getnframes())
+        if len(pcm) < 800:
+            return False
+        import array
+        import math
+
+        samples = array.array("h")
+        samples.frombytes(pcm[: len(pcm) - (len(pcm) % 2)])
+        if not samples:
+            return False
+        step = max(1, len(samples) // 2500)
+        sub = samples[::step]
+        rms = math.sqrt(sum(s * s for s in sub) / len(sub)) / 32768.0
+        return rms >= 0.018
+    except Exception:
+        return False
+
+
 def transcribe_wav_fallback(wav_bytes: bytes) -> str:
-    """Free SpeechRecognition fallback (si-LK -> en-US) when Gemini API key is unavailable."""
+    """Free SpeechRecognition fallback (si-LK -> en-US -> ta-LK) when Gemini API key is unavailable."""
     if not wav_bytes or wav_bytes[:4] != b"RIFF":
         return ""
     try:
@@ -386,8 +430,21 @@ def understand_voice_turn(
     surface: str = "robot_head",
     table_id: int = 1,
     active_orders: Optional[List[Dict[str, object]]] = None,
+    manual_tap: bool = False,
 ) -> Dict[str, object]:
-    """Process spoken audio or text using Gemini 2.5 Flash (if key exists) + local fallback."""
+    """Process spoken audio or text using Instant Local Fast-Path + Gemini 2.5 Flash + STT fallback."""
+    hint_clean = (text_hint or "").strip()
+
+    # Fast-Path: if text_hint (typed or WebSpeech) already cleanly matches a deterministic command or 56-item food, answer in <2ms!
+    if hint_clean and not audio_bytes:
+        fast_local = parse_voice_command(hint_clean, menu=menu, surface=surface)
+        if fast_local.get("intent") != "UNKNOWN":
+            fast_local["transcript"] = hint_clean
+            fast_local["lang"] = detect_language(hint_clean)
+            fast_local["ignore"] = False
+            fast_local["engine"] = "instant_local"
+            return fast_local
+
     wav_bytes, norm_mime = (
         normalize_mic_audio_to_wav16k(audio_bytes, audio_mime)
         if audio_bytes
@@ -395,7 +452,7 @@ def understand_voice_turn(
     )
 
     api_key = load_gemini_api_key()
-    if api_key and (wav_bytes or text_hint):
+    if api_key and (wav_bytes or hint_clean):
         try:
             from google.genai import types as gtypes
 
@@ -412,54 +469,79 @@ def understand_voice_turn(
                 f"Current screen surface: {surface} (default table: {table_id}). "
                 f"Active kitchen orders: {', '.join(orders_compact) or 'none'}. "
                 f"Full 56-item menu: {'; '.join(menu_compact)}. "
-                "Listen to the user's Sinhala, Tamil, or English speech and respond ONLY with valid JSON matching: "
+                "Listen carefully to the user's Sinhala, Tamil, or English speech (even if soft or accented) and respond ONLY with valid JSON matching: "
                 '{"ignore": false, "transcript": "what user said", "lang": "si|ta|en", '
                 '"reply": "short warm male robot response in same language", '
                 '"intent": "OPEN_MENU|CLOSE_MENU|ADD_TO_CART|PLACE_ORDER|GOTO_TABLE|RETURN_HOME|KITCHEN_DISPATCH|CONFIRM_PICKUP|EMERGENCY_STOP|CHAT", '
                 '"table_id": null_or_1_to_9, "items": [{"id": "exact_menu_id", "qty": 1}]}. '
-                "If audio is only background noise/cough/silence, set ignore=true."
+                "Only set ignore=true if the audio is pure silence or non-speech cough/static."
             )
 
             parts = []
             if wav_bytes:
                 parts.append(gtypes.Part.from_bytes(data=wav_bytes, mime_type=norm_mime))
-            if text_hint:
-                parts.append(f"Browser transcript hint: {text_hint}")
+                parts.append("Transcribe and answer the customer's spoken Sinhala/Tamil/English voice command above.")
+            if hint_clean:
+                parts.append(f"Browser transcript hint: {hint_clean}")
             if not parts:
                 parts.append("Hello")
 
-            # Try Vertex Express first if key starts with AQ., otherwise Gemini Developer API first
-            modes = [True, False] if api_key.startswith("AQ.") else [False, True]
-            for use_vertex in modes:
-                try:
-                    client = _get_genai_client(api_key, vertex=use_vertex)
-                    resp = client.models.generate_content(
-                        model="gemini-2.5-flash",
-                        contents=parts,
-                        config=gtypes.GenerateContentConfig(
-                            system_instruction=sys_inst,
-                            response_mime_type="application/json",
-                            temperature=0.2,
-                        ),
-                    )
-                    raw_json = (resp.text or "").strip()
-                    if raw_json:
-                        parsed = json.loads(raw_json)
-                        if isinstance(parsed, dict):
-                            parsed["engine"] = f"gemini-2.5-flash({'vertex' if use_vertex else 'ai_studio'})"
+            # Standard genai.Client(api_key=...) works directly on the Pi (even with AQ. keys); vertex=True is fallback
+            for use_vertex in (False, True):
+                for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"):
+                    try:
+                        client = _get_genai_client(api_key, vertex=use_vertex)
+                        cfg_kwargs = {
+                            "system_instruction": sys_inst,
+                            "response_mime_type": "application/json",
+                            "temperature": 0.2,
+                        }
+                        if model_name == "gemini-2.5-flash" and hasattr(gtypes, "ThinkingConfig"):
+                            cfg_kwargs["thinking_config"] = gtypes.ThinkingConfig(thinking_budget=30)
+                        try:
+                            resp = client.models.generate_content(
+                                model=model_name,
+                                contents=parts,
+                                config=gtypes.GenerateContentConfig(**cfg_kwargs),
+                            )
+                        except Exception:
+                            if "thinking_config" in cfg_kwargs:
+                                cfg_kwargs.pop("thinking_config", None)
+                                resp = client.models.generate_content(
+                                    model=model_name,
+                                    contents=parts,
+                                    config=gtypes.GenerateContentConfig(**cfg_kwargs),
+                                )
+                            else:
+                                raise
+                        parsed = _extract_json_dict(resp.text or "")
+                        if parsed is not None:
+                            if parsed.get("ignore") and hint_clean:
+                                break
+                            parsed["engine"] = f"{model_name}({'vertex' if use_vertex else 'direct'})"
                             return parsed
-                except Exception as inner_exc:
-                    logger.debug("Gemini call (vertex=%s) failed: %s", use_vertex, inner_exc)
-                    continue
+                    except Exception as inner_exc:
+                        logger.warning("Gemini (%s, vertex=%s) failed: %s", model_name, use_vertex, inner_exc)
+                        continue
         except Exception as exc:
             logger.warning("Gemini multimodal understanding unavailable (%s) — falling back.", exc)
 
     # Layer 2 & 3: Free SpeechRecognition WAV transcription + deterministic 56-item parser
-    transcript = text_hint.strip() if text_hint else ""
+    transcript = hint_clean
     if not transcript and wav_bytes:
         transcript = transcribe_wav_fallback(wav_bytes)
 
     if not transcript:
+        if manual_tap or _wav_has_speech_energy(wav_bytes):
+            return {
+                "ignore": False,
+                "transcript": "(කටහඬ ලැබුණා)",
+                "lang": "si",
+                "reply": "සමාවෙන්න, පොඩ්ඩක් පැහැදිලිව නැවත කියන්න.",
+                "intent": "CHAT",
+                "items": [],
+                "engine": "energy_prompt",
+            }
         return {"ignore": True, "transcript": "", "reply": "", "intent": "UNKNOWN", "items": []}
 
     parsed_local = parse_voice_command(transcript, menu=menu, surface=surface)

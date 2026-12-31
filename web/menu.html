@@ -153,7 +153,8 @@
         <strong style="font-size:1rem; color:var(--accent);">🍽️ සිරිදේවි හෝටලය — සම්පූර්ණ මෙනුව (56)</strong>
       </div>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-        <button id="menuVoiceBtn" class="voice-btn">🎤 කටහඬින් ඇණවුම් කරන්න</button>
+        <button id="menuTalkNowBtn" class="voice-btn">🎙️ දැන් කතා කරන්න</button>
+        <button id="menuVoiceBtn" class="voice-btn" style="background:#1c2847; color:#e2e8f0; border:1px solid rgba(255,255,255,0.2);">🎤 ස්වයංක්‍රීය හඬ ON</button>
         <select id="tableSelect">
           <option value="1">මේස 1</option>
           <option value="2">මේස 2</option>
@@ -171,7 +172,10 @@
       <input type="text" id="orderNote" style="flex:1;" placeholder="📝 විශේෂ සටහන් (සැර අඩුවෙන්...)" />
     </div>
     <div id="voiceReplyBar" class="voice-reply-bar">
-      🎙️ <b>කටහඬින් කියන්න:</b> "චිකන් කොත්තු දෙකයි කිරි තේ එකයි දාන්න" → "ඕඩර් එක දාන්න"
+      <div id="menuVoiceStatus">🎙️ <b>කටහඬින් කියන්න:</b> "චිකන් කොත්තු දෙකයි කිරි තේ එකයි දාන්න" → "ඕඩර් එක දාන්න"</div>
+      <div style="width:100%; height:6px; background:#070d1b; border-radius:99px; overflow:hidden; margin-top:5px;">
+        <div id="menuVadMeterBar" style="width:4%; height:100%; background:#00e5ff; transition:width 0.06s linear;"></div>
+      </div>
     </div>
   </header>
 
@@ -332,15 +336,18 @@
       } catch (_) {}
     }
 
-    // Initialize Hands-Free Voice Control on the Menu Screen!
+    // Initialize Hands-Free + Tap-to-Talk Voice Control on the Menu Screen!
     WaiterVoiceController.init({
       buttonId: 'menuVoiceBtn',
+      talkNowButtonId: 'menuTalkNowBtn',
+      meterBarId: 'menuVadMeterBar',
+      statusId: 'menuVoiceStatus',
       surface: 'menu',
       getTableId: () => parseInt(document.getElementById('tableSelect').value, 10) || 1,
       getCart: () => getCartArray(),
       onResponse: (data) => {
         if (data.reply) {
-          document.getElementById('voiceReplyBar').textContent =
+          document.getElementById('menuVoiceStatus').textContent =
             `🤖 "${data.transcript || ''}" → ${data.reply}`;
         }
         if (Array.isArray(data.cart_add) && data.cart_add.length) {

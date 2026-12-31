@@ -198,10 +198,21 @@ async def api_voice_audio(
     surface: str = Form(default="robot_head"),
     table_id: int = Form(default=1),
     cart: str = Form(default="[]"),
+    manual_tap: str = Form(default="0"),
 ):
     """Hands-Free Multimodal Voice Endpoint used by /, /menu, and /kitchen."""
     audio_bytes = await audio.read() if audio is not None else None
-    audio_mime = (audio.content_type if audio and audio.content_type else "audio/webm").split(";")[0]
+    audio_mime = (audio.content_type if audio and audio.content_type else "audio/webm").split(";")[0].strip().lower()
+    if audio_bytes:
+        if audio_bytes[:4] == b"\x1a\x45\xdf\xa3":
+            audio_mime = "audio/webm"
+        elif b"ftyp" in audio_bytes[:16]:
+            audio_mime = "audio/mp4"
+        elif audio_bytes[:4] == b"OggS":
+            audio_mime = "audio/ogg"
+        elif audio_bytes[:4] == b"RIFF":
+            audio_mime = "audio/wav"
+
     try:
         cart_list = json.loads(cart) if cart else []
     except Exception:
@@ -215,7 +226,51 @@ async def api_voice_audio(
         surface,
         table_id,
         cart_list,
+        manual_tap == "1",
     )
+
+
+@app.post("/api/voice_welcome")
+async def api_voice_welcome():
+    """Return instant HD Male Robot Voice welcome greeting when phone hardware is activated."""
+    import base64
+
+    welcome = "ආයුබෝවන්! මම සිරිදේවි හෝටලයේ රොබෝ සිරි. දැන් මට ඔබේ කටහඬත් කැමරාවත් හොඳින් වැඩ කරනවා. කෙලින්ම කතා කරන්න!"
+    audio_bytes, mime, engine = await asyncio.to_thread(synthesize_male_robot_voice, welcome, "si")
+    return {
+        "ok": True,
+        "reply": welcome,
+        "audio_b64": base64.b64encode(audio_bytes).decode("ascii") if audio_bytes else "",
+        "audio_mime": mime,
+        "voice_engine": engine,
+    }
+
+
+@app.post("/api/camera_frame")
+async def api_camera_frame(request: Request):
+    """HTTP JPEG frame ingestion fallback (100% immune to wss:// self-signed cert blocks on Android Chrome)."""
+    raw = await request.body()
+    if raw:
+        await asyncio.to_thread(robot.ingest_jpeg_frame, raw)
+    return {
+        "ok": True,
+        "detections": robot.latest_detections,
+        "fps": robot.fps,
+        "recommend_torch": bool(robot.latest_scene_info.get("low_light", False)),
+    }
+
+
+@app.get("/api/camera_latest.jpg")
+async def api_camera_latest_jpg():
+    frame = robot.latest_annotated_jpeg or _placeholder_jpeg()
+    return Response(content=frame, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/sensors")
+async def api_sensors_http(request: Request):
+    """HTTP sensor telemetry fallback when wss:// WebSocket is blocked by self-signed SSL."""
+    payload = await request.json()
+    return robot.ingest_phone_sensors(payload)
 
 
 @app.post("/api/camera_source")

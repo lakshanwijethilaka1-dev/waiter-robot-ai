@@ -220,3 +220,30 @@ def test_full_56_item_menu_and_voice_ordering_across_all_surfaces(tmp_path: Path
         assert r_kds["intent"] == "KITCHEN_DISPATCH"
         assert robot.state == RobotState.NAVIGATING_TO_TABLE
         assert robot.target_id == 5
+
+
+def test_http_camera_aruco_fallback_and_welcome_voice():
+    """Verify Android self-signed HTTPS HTTP fallbacks for camera ArUco vision, sensors, and Male Robot Voice."""
+    with TestClient(app) as client:
+        # Synthesize an image with ArUco Marker ID 2 and upload via HTTP POST /api/camera_frame
+        aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+        marker = cv2.aruco.generateImageMarker(aruco_dict, 2, 180)
+        canvas = np.full((360, 480), 240, dtype=np.uint8)
+        canvas[90:270, 150:330] = marker
+        bgr = cv2.cvtColor(canvas, cv2.COLOR_GRAY2BGR)
+        _, jpg = cv2.imencode(".jpg", bgr)
+
+        res = client.post("/api/camera_frame", content=jpg.tobytes()).json()
+        assert res["ok"] is True
+        assert any(d["id"] == 2 for d in res["detections"])
+
+        snap = client.get("/api/camera_latest.jpg")
+        assert snap.status_code == 200
+        assert snap.headers["content-type"].startswith("image/jpeg")
+
+        s_res = client.post("/api/sensors", json={"heading_deg": 120.0, "battery_pct": 88}).json()
+        assert s_res["ok"] is True
+
+        w_res = client.post("/api/voice_welcome").json()
+        assert w_res["ok"] is True
+        assert "රොබෝ සිරි" in w_res["reply"]

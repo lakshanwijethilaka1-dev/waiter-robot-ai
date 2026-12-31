@@ -105,7 +105,8 @@
       <strong style="font-size:1.04rem; color:var(--accent);">👨‍🍳 සිරිදේවි හෝටලය — කුස්සියේ ඇණවුම් පුවරුව (Voice KDS)</strong>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-      <button id="kitchenVoiceBtn" class="voice-btn">🎤 කුස්සියේ කටහඬ පාලනය ON</button>
+      <button id="kitchenTalkNowBtn" class="voice-btn">🎙️ දැන් කතා කරන්න</button>
+      <button id="kitchenVoiceBtn" class="voice-btn" style="background:#1c2847; color:#e2e8f0; border:1px solid rgba(255,255,255,0.2);">🎤 ස්වයංක්‍රීය හඬ ON</button>
       <span class="pill" id="robotStatePill">Robot: IDLE</span>
       <span class="pill" id="tabletBattPill">📱 Head: --</span>
       <button class="act btn-sec" style="flex:0 0 auto;" onclick="toggleAutoDispatch()" id="autoBtn">Auto-Dispatch: ON ✓</button>
@@ -114,7 +115,10 @@
 
   <main>
     <div id="kitchenVoiceReply" class="voice-bar">
-      🎙️ <b>කුස්සියේ කටහඬ විධාන:</b> "මේස 2 කෑම සූදානම් යවන්න" • "රොබෝව කුස්සියට එවන්න" • "නවතින්න"
+      <div id="kitchenVoiceStatus">🎙️ <b>කුස්සියේ කටහඬ විධාන:</b> "මේස 2 කෑම සූදානම් යවන්න" • "රොබෝව කුස්සියට එවන්න" • "නවතින්න"</div>
+      <div style="width:100%; height:6px; background:#070d1b; border-radius:99px; overflow:hidden; margin-top:6px;">
+        <div id="kitchenVadMeterBar" style="width:4%; height:100%; background:#00e5ff; transition:width 0.06s linear;"></div>
+      </div>
     </div>
 
     <div class="links-card">
@@ -218,12 +222,15 @@
 
     WaiterVoiceController.init({
       buttonId: 'kitchenVoiceBtn',
+      talkNowButtonId: 'kitchenTalkNowBtn',
+      meterBarId: 'kitchenVadMeterBar',
+      statusId: 'kitchenVoiceStatus',
       surface: 'kitchen',
       getTableId: () => 1,
       getCart: () => [],
       onResponse: (data) => {
         if (data.reply) {
-          document.getElementById('kitchenVoiceReply').textContent =
+          document.getElementById('kitchenVoiceStatus').textContent =
             `🤖 "${data.transcript || ''}" → ${data.reply}`;
         }
         refreshKitchen();
