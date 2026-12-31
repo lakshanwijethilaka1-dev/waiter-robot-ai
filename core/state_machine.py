@@ -272,8 +272,9 @@ class WaiterRobotController:
         self,
         marker_id: int,
         order_id: Optional[int] = None,
+        announce: bool = True,
     ) -> Dict[str, object]:
-        """Start autonomous navigation to a Table (ID 1..4) or Kitchen (ID 0)."""
+        """Start autonomous navigation to a Table (ID 1..8), Bar (ID 9), or Kitchen (ID 0)."""
         with self._lock:
             if marker_id not in self.cfg.destinations:
                 return {"ok": False, "error": f"Unknown destination ID {marker_id}"}
@@ -286,19 +287,21 @@ class WaiterRobotController:
 
             if marker_id == 0:
                 self.state = RobotState.RETURNING_HOME
-                self.announce(
-                    "මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා.",
-                    "Returning to the kitchen.",
-                    tone="info",
-                )
+                if announce:
+                    self.announce(
+                        "මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා.",
+                        "Returning to the kitchen.",
+                        tone="info",
+                    )
             else:
                 self.state = RobotState.NAVIGATING_TO_TABLE
-                order_tag_si = f", ඇණවුම් අංක {order_id} රැගෙන" if order_id else ""
-                self.announce(
-                    f"මම දැන් {dest['name_si']} වෙත{order_tag_si} පිටත් වෙනවා.",
-                    f"Navigating to {dest['name_en']}.",
-                    tone="info",
-                )
+                if announce:
+                    order_tag_si = f", ඇණවුම් අංක {order_id} රැගෙන" if order_id else ""
+                    self.announce(
+                        f"මම දැන් {dest['name_si']} වෙත{order_tag_si} පිටත් වෙනවා.",
+                        f"Navigating to {dest['name_en']}.",
+                        tone="info",
+                    )
             return {
                 "ok": True,
                 "state": self.state.value,
@@ -306,7 +309,7 @@ class WaiterRobotController:
                 "order_id": order_id,
             }
 
-    def try_dispatch_next_queued_order(self) -> Optional[Dict[str, object]]:
+    def try_dispatch_next_queued_order(self, announce: bool = True) -> Optional[Dict[str, object]]:
         """If robot is IDLE at the kitchen and auto-dispatch is enabled, launch next READY_FOR_ROBOT order."""
         with self._lock:
             if self.state != RobotState.IDLE or not self.cfg.auto_dispatch_ready_orders:
@@ -317,37 +320,39 @@ class WaiterRobotController:
             table_id = int(next_order["table_id"])
             order_id = int(next_order["order_id"])
             self._log_event(f"📦 Auto-dispatching queued Order #{order_id} -> Table {table_id}")
-            self.dispatch_to_destination(table_id, order_id=order_id)
+            self.dispatch_to_destination(table_id, order_id=order_id, announce=announce)
             return next_order
 
-    def confirm_order_picked_up(self) -> Dict[str, object]:
+    def confirm_order_picked_up(self, announce: bool = True) -> Dict[str, object]:
         """Triggered at table when guest takes food (via tablet button or voice)."""
         with self._lock:
             if self.target_id in range(1, 9):
                 self.orders.complete_delivering_for_table(self.target_id)
             self.active_order_id = None
-            self.announce(
-                "බොහොම ස්තූතියි! ඔබට සුබ ආහාර වේලක් වේවා. මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා.",
-                "Thank you very much! Enjoy your meal. Returning to the kitchen.",
-                tone="info",
-            )
+            if announce:
+                self.announce(
+                    "බොහොම ස්තූතියි! ඔබට සුබ ආහාර වේලක් වේවා. මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා.",
+                    "Thank you very much! Enjoy your meal. Returning to the kitchen.",
+                    tone="info",
+                )
             self.target_id = 0
             self._table_wait_started = None
             self.navigator.start_target()
             self.state = RobotState.RETURNING_HOME
             return {"ok": True, "state": self.state.value, "target_id": 0}
 
-    def emergency_stop(self) -> Dict[str, object]:
+    def emergency_stop(self, announce: bool = True) -> Dict[str, object]:
         with self._lock:
             self.motors.brake()
             self.target_id = None
             self._resume_nav_state = None
             self.state = RobotState.EMERGENCY_STOP
-            self.announce(
-                "ආරක්ෂාව සඳහා රොබෝ ගමන මේ මොහොතේ නතර කළා.",
-                "Emergency stop activated.",
-                tone="error",
-            )
+            if announce:
+                self.announce(
+                    "ආරක්ෂාව සඳහා රොබෝ ගමන මේ මොහොතේ නතර කළා.",
+                    "Emergency stop activated.",
+                    tone="error",
+                )
             return {"ok": True, "state": self.state.value}
 
     def reset_to_idle(self) -> Dict[str, object]:
@@ -420,22 +425,46 @@ class WaiterRobotController:
         lang = str(ai.get("lang") or "si")
         reply = str(ai.get("reply") or "").strip()
         target_tbl = ai.get("table_id") if ai.get("table_id") is not None else ai.get("target_id")
+
+        # Deterministic Sinhala phonetic parser fallback so spoken menu/food/order/table commands NEVER miss
+        det_fallback: Dict[str, object] = (
+            parse_voice_command(transcript, menu=self.orders.menu, surface=surface)
+            if transcript
+            else {"intent": "UNKNOWN", "items": []}
+        )
+        if intent in ("UNKNOWN", "CHAT") and str(det_fallback.get("intent") or "UNKNOWN") != "UNKNOWN":
+            intent = str(det_fallback["intent"]).upper()
+            if target_tbl is None and det_fallback.get("target_id") is not None:
+                target_tbl = det_fallback.get("target_id")
+            if not ai.get("filter_query") and det_fallback.get("filter_query") is not None:
+                ai["filter_query"] = det_fallback.get("filter_query")
+            if not ai.get("note") and det_fallback.get("note"):
+                ai["note"] = det_fallback.get("note")
+            if not ai.get("move_dir") and det_fallback.get("move_dir"):
+                ai["move_dir"] = det_fallback.get("move_dir")
+            if not ai.get("device_action") and det_fallback.get("device_action"):
+                ai["device_action"] = det_fallback.get("device_action")
+
         eff_table = int(target_tbl) if target_tbl in range(1, 9) else max(1, min(8, int(table_id or 1)))
         set_table: Optional[int] = int(target_tbl) if target_tbl in range(1, 9) else None
 
-        # Resolve menu items by exact id, Sinhala/English name, OR fallback transcript scan
+        # Resolve menu items by exact id, Sinhala/English name (phonetic-normalized), OR fallback transcript scan
+        from voice.voice_assistant import normalize_sinhala_phonetic
+
         menu_by_id = {m["id"]: m for m in self.orders.menu}
         resolved_items: List[Dict[str, object]] = []
-        for raw_it in ai.get("items") or []:
+        raw_candidates = list(ai.get("items") or []) or list(det_fallback.get("items") or [])
+        for raw_it in raw_candidates:
             mid = str(raw_it.get("id") or "").strip()
             meta = menu_by_id.get(mid)
             if meta is None and mid:
-                mid_low = mid.lower()
+                mid_norm = normalize_sinhala_phonetic(mid)
                 meta = next(
                     (
                         m
                         for m in self.orders.menu
-                        if m["name_si"].lower() == mid_low or m["name_en"].lower() == mid_low
+                        if normalize_sinhala_phonetic(m["name_si"]) == mid_norm
+                        or m["name_en"].lower() == mid.lower()
                     ),
                     None,
                 )
@@ -451,8 +480,13 @@ class WaiterRobotController:
                 )
         if not resolved_items and transcript:
             resolved_items = match_spoken_menu_items(transcript, self.orders.menu)
-            if resolved_items and intent in ("UNKNOWN", "CHAT"):
-                intent = "ADD_TO_CART"
+        if resolved_items and intent not in (
+            "ASK_PRICE",
+            "REMOVE_FROM_CART",
+            "PLACE_ORDER",
+            "PLACE_ORDER_DIRECT",
+        ):
+            intent = "ADD_TO_CART"
 
         # Hard guarantee: if guest explicitly asked for the menu ("මෙනු එක" / "menu") and didn't ask to close it
         if intent in ("UNKNOWN", "CHAT") and re.search(r"(මෙනු|මෙනූ|\bmenu\b|කෑම\s*ලැයිස්තුව|මොනවද\s*තියෙන්නේ|කන්න\s*මොනවද)", tr_low):
@@ -470,7 +504,7 @@ class WaiterRobotController:
         self._log_event(f"🎙️ [{surface}] '{transcript}' -> {intent}")
 
         if intent == "EMERGENCY_STOP":
-            self.emergency_stop()
+            self.emergency_stop(announce=False)
             reply = "හරි, ආරක්ෂාව සඳහා රොබෝ ගමන මේ මොහොතේම නතර කළා."
 
         elif intent == "DEVICE_CONTROL":
@@ -655,27 +689,27 @@ class WaiterRobotController:
         elif intent == "KITCHEN_DISPATCH":
             marked = self.orders.mark_table_latest_ready(eff_table)
             if marked:
-                self.try_dispatch_next_queued_order()
+                self.try_dispatch_next_queued_order(announce=False)
                 reply = f"බොහොම හොඳයි, මේස අංක {eff_table} ආහාර ඇණවුම රැගෙන මම දැන් පිටත් වෙනවා."
             else:
-                self.dispatch_to_destination(eff_table)
+                self.dispatch_to_destination(eff_table, announce=False)
                 reply = f"හරි, මම දැන් මේස අංක {eff_table} වෙත පිටත් වෙනවා."
 
         elif intent == "RETURN_HOME":
-            self.dispatch_to_destination(0)
+            self.dispatch_to_destination(0, announce=False)
             reply = "හරි, මම දැන් නැවත මුළුතැන්ගෙය වෙත පැමිණෙනවා."
 
         elif intent == "GOTO_TABLE" and target_tbl is not None:
             dest_id = int(target_tbl)
-            self.dispatch_to_destination(dest_id)
+            self.dispatch_to_destination(dest_id, announce=False)
             dname = self.cfg.destinations.get(dest_id, {}).get("name_si", f"මේස අංක {dest_id}")
             reply = f"හරි, මම දැන් {dname} වෙත පැමිණෙනවා."
 
         elif intent == "CONFIRM_PICKUP":
             if self.state == RobotState.WAITING_AT_TABLE:
-                self.confirm_order_picked_up()
+                self.confirm_order_picked_up(announce=False)
             else:
-                self.dispatch_to_destination(0)
+                self.dispatch_to_destination(0, announce=False)
             reply = "බොහොම ස්තූතියි! ඔබට සුබ ආහාර වේලක් වේවා. මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා."
 
         elif intent == "CHAT" and reply:
@@ -686,14 +720,10 @@ class WaiterRobotController:
         audio_out, out_mime, tts_engine = synthesize_male_robot_voice(reply, lang=lang)
         audio_b64 = base64.b64encode(audio_out).decode("ascii") if audio_out else ""
 
-        with self._lock:
-            self._speech_seq += 1
-            self.last_speech = {
-                "seq": self._speech_seq,
-                "text_si": reply,
-                "text_en": reply,
-                "tone": "info",
-            }
+        # NOTE: Do NOT increment self._speech_seq here!
+        # audio_b64 is returned directly to WaiterVoiceController; bumping _speech_seq would
+        # cause pollTelemetry() on /api/status to play a second overlapping <audio> echo!
+        self._log_event(f"🔊 [{tts_engine}] {reply}")
 
         return {
             "ok": True,

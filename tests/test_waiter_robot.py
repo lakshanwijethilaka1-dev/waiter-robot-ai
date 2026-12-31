@@ -306,3 +306,54 @@ def test_free_tables_full_voice_control_and_deep_clear_sinhala_speech():
         r_dev = client.post("/api/voice_audio", data={"text_hint": "ටෝච් එක දාන්න", "surface": "robot_head"}).json()
         assert r_dev["intent"] == "DEVICE_CONTROL"
         assert r_dev["ui_action"] == "TORCH_ON"
+
+
+def test_sinhala_stt_phonetic_menu_matching_and_no_double_echo_seq():
+    """Verify Google STT (si-LK) non-ZWJ / non-retroflex spellings match all 56 foods and never trigger double-echo seq bumps."""
+    with TestClient(app) as client:
+        seq_before = int(client.get("/api/status").json()["speech"]["seq"])
+
+        # 1. Google STT variation "මෙනූ එක" -> opens menu without bumping telemetry speech.seq
+        r_menu = client.post("/api/voice_audio", data={"text_hint": "මෙනූ එක", "surface": "robot_head"}).json()
+        assert r_menu["intent"] == "OPEN_MENU"
+        assert r_menu["ui_action"] == "OPEN_MENU"
+
+        # 2. Google STT non-retroflex & non-ZWJ food variations (එලවලු, මාලු, ෆ්රයිඩ්, ඉදිආප්ප, උලුදු, ආප්ප)
+        stt_cases = [
+            ("එලවලු බත් දෙකක්", "elawalu_bath", 2),
+            ("මාලු කරි එකයි", "maalu_curry", 1),
+            ("චිකන් ෆ්රයිඩ් රයිස් එකක්", "chicken_fried_rice", 1),
+            ("ඉදිආප්ප දෙකක්", "idi_appa", 2),
+            ("උලුදු වඩේ තුනක්", "uludu_wade", 3),
+            ("ආප්ප දෙකක්", "appa", 2),
+        ]
+        for phrase, expected_id, expected_qty in stt_cases:
+            res = client.post("/api/voice_audio", data={"text_hint": phrase, "surface": "robot_head"}).json()
+            assert res["intent"] == "ADD_TO_CART", f"Failed intent for {phrase}: {res}"
+            assert res["ui_action"] == "OPEN_MENU"
+            got = {i["id"]: i["qty"] for i in res["cart_add"]}
+            assert got.get(expected_id) == expected_qty, f"Mismatch for {phrase}: {got}"
+
+        # 3. Every single one of the 56 Siridevi Hotel foods must be voice-orderable by Sinhala name!
+        menu_items = client.get("/api/menu").json()["menu"]
+        assert len(menu_items) == 56
+        for item in menu_items:
+            parsed = parse_voice_command(f"{item['name_si']} දෙකක්", menu=menu_items, surface="menu")
+            assert parsed["intent"] == "ADD_TO_CART", f"Unmatched food: {item['id']} ({item['name_si']})"
+            matched_ids = {i["id"] for i in parsed["items"]}
+            assert item["id"] in matched_ids, f"Wrong match for {item['name_si']}: {matched_ids}"
+
+        # Verify none of the 7 menu/food voice turns incremented telemetry speech.seq
+        assert int(client.get("/api/status").json()["speech"]["seq"]) == seq_before
+
+        # 4. Even voice navigation ("මේස 2ට යන්න") must NOT bump telemetry speech.seq (avoids overlapping <audio> echo)
+        robot.reset_to_idle()
+        robot.latest_detections = []
+        seq_nav_before = int(client.get("/api/status").json()["speech"]["seq"])
+        r_go = client.post("/api/voice_audio", data={"text_hint": "මේස 2ට යන්න", "surface": "robot_head"}).json()
+        assert r_go["intent"] == "GOTO_TABLE"
+        seq_after = int(client.get("/api/status").json()["speech"]["seq"])
+        assert seq_after == seq_nav_before
+        robot.reset_to_idle()
+
+

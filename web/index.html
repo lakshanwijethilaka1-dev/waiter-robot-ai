@@ -1248,7 +1248,6 @@
           renderOverlayFoods();
           if (data.order) openMenuOverlay(false);
         }
-        if (data.audio_b64) lastSpeechSeq += 1;
       },
     });
 
@@ -1277,7 +1276,11 @@
         if (t.speech && t.speech.seq > lastSpeechSeq) {
           if (lastSpeechSeq > 0) {
             document.getElementById('speechSi').textContent = t.speech.text_si || '';
+            WaiterVoiceController.stopPlayback();
+            WaiterVoiceController.holdEchoMute(4500);
             const audio = document.getElementById('ttsAudio');
+            audio.pause();
+            audio.currentTime = 0;
             audio.src = `/api/tts?seq=${t.speech.seq}&text=${encodeURIComponent(t.speech.text_si)}`;
             audio.play().catch(() => {});
           }

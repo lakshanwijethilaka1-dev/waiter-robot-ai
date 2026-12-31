@@ -20,6 +20,19 @@ import subprocess
 import threading
 from typing import List, Optional
 
+# Raspberry Pi LAN networks often have broken IPv6 routes that stall aiohttp (edge-tts),
+# urllib (SpeechRecognition si-LK), and httpx (Gemini). Prefer IPv4 (AF_INET) globally.
+_orig_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_first_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+    res = _orig_getaddrinfo(host, port, family, type, proto, flags)
+    v4 = [r for r in res if r[0] == socket.AF_INET]
+    return v4 if v4 else res
+
+
+socket.getaddrinfo = _ipv4_first_getaddrinfo
+
 import cv2
 from fastapi import (
     FastAPI,
