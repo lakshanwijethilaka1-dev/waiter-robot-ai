@@ -1,36 +1,47 @@
-"""FastAPI + WebSocket server for the Raspberry Pi Waiter Robot AI.
+"""FastAPI + WebSocket server for Siridevi Hotel Waiter Robot AI (Robot Siri + ArUco Vision).
 
-Connects:
-  - Robot Head Phone/Tablet (Display, Camera, Auto-Torch, IMU Gyro, Accelerometer, Mic, Speaker, Battery)
-  - Customer QR Menu (/menu?table=1..4)
-  - Kitchen Order & Auto-Dispatch Screen (/kitchen)
-  - External Ordering Webhook API (POST /api/webhook/order)
-  - Printable ArUco & Calibration Sheet (/markers)
+Features:
+  - 100% Hands-Free Voice Control on ALL pages (/, /menu, /kitchen) via POST /api/voice_audio
+  - Guaranteed HD Male Robot Voice (si-LK-SameeraNeural @ -4Hz)
+  - Full 56-Item Siridevi Hotel Menu with Food Photos (/static/foods/*) shown all at once
+  - Tables 1..8 + Kitchen (ID 0) + Bar (ID 9) OpenCV ArUco 3D Pose + Full Phone/Tablet Sensor Suite
 """
 
 from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+import json
 import logging
 from pathlib import Path
 import socket
 import subprocess
 import threading
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 import cv2
-from fastapi import FastAPI, Header, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
+from fastapi import (
+    FastAPI,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 import uvicorn
 
 from config import BASE_DIR, MARKERS_DIR, SSL_CERT_FILE, SSL_KEY_FILE
 from core.state_machine import WaiterRobotController
 from vision.aruco_generator import generate_all_markers
-from voice.voice_assistant import synthesize_tts_mp3
+from voice.voice_assistant import load_gemini_api_key, synthesize_male_robot_voice
 
 logging.basicConfig(
     level=logging.INFO,
@@ -39,7 +50,9 @@ logging.basicConfig(
 logger = logging.getLogger("waiter_robot.server")
 
 WEB_DIR = BASE_DIR / "web"
+STATIC_DIR = BASE_DIR / "static"
 
+STATIC_DIR.mkdir(parents=True, exist_ok=True)
 MARKERS_DIR.mkdir(parents=True, exist_ok=True)
 generate_all_markers()
 
@@ -48,17 +61,26 @@ robot = WaiterRobotController()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    key = load_gemini_api_key()
+    logger.info(
+        "🍽️ Menu items loaded: %d | Gemini Voice Key: %s",
+        len(robot.orders.menu),
+        f"ACTIVE ({key[:8]}...)" if key else "Not set (using free SpeechRecognition + 56-item parser)",
+    )
     robot.start()
     yield
     robot.stop()
 
 
-app = FastAPI(title="Waiter Robot AI — Full Restaurant Suite", lifespan=lifespan)
+app = FastAPI(title="Robot Siri — Siridevi Hotel Full AI Waiter Suite", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.mount("/markers_static", StaticFiles(directory=str(MARKERS_DIR)), name="markers_static")
 
 
 class VoiceRequest(BaseModel):
     transcript: str
+    surface: str = "robot_head"
+    table_id: int = 1
 
 
 class ListeningRequest(BaseModel):
@@ -96,16 +118,14 @@ class AutoDispatchToggleRequest(BaseModel):
     enabled: bool
 
 
-# ------------------------------------------------------------------
-# Web UI Pages
-# ------------------------------------------------------------------
 @app.get("/", response_class=HTMLResponse)
 async def index_page():
     return FileResponse(WEB_DIR / "index.html")
 
 
 @app.get("/menu", response_class=HTMLResponse)
-async def menu_page():
+@app.get("/table/{table_num}", response_class=HTMLResponse)
+async def menu_page(table_num: Optional[int] = None):
     return FileResponse(WEB_DIR / "menu.html")
 
 
@@ -115,13 +135,11 @@ async def kitchen_page():
 
 
 @app.get("/markers", response_class=HTMLResponse)
+@app.get("/qr", response_class=HTMLResponse)
 async def markers_page():
     return FileResponse(WEB_DIR / "markers.html")
 
 
-# ------------------------------------------------------------------
-# Robot Control & Calibration API
-# ------------------------------------------------------------------
 @app.get("/api/status")
 async def api_status():
     return robot.get_telemetry()
@@ -160,7 +178,42 @@ async def api_listening(req: ListeningRequest):
 
 @app.post("/api/voice")
 async def api_voice(req: VoiceRequest):
-    return robot.handle_voice_transcript(req.transcript)
+    return await asyncio.to_thread(
+        robot.handle_voice_interaction,
+        None,
+        "audio/webm",
+        req.transcript,
+        req.surface,
+        req.table_id,
+        [],
+    )
+
+
+@app.post("/api/voice_audio")
+async def api_voice_audio(
+    audio: Optional[UploadFile] = File(default=None),
+    text_hint: str = Form(default=""),
+    surface: str = Form(default="robot_head"),
+    table_id: int = Form(default=1),
+    cart: str = Form(default="[]"),
+):
+    """Hands-Free Multimodal Voice Endpoint used by /, /menu, and /kitchen."""
+    audio_bytes = await audio.read() if audio is not None else None
+    audio_mime = (audio.content_type if audio and audio.content_type else "audio/webm").split(";")[0]
+    try:
+        cart_list = json.loads(cart) if cart else []
+    except Exception:
+        cart_list = []
+
+    return await asyncio.to_thread(
+        robot.handle_voice_interaction,
+        audio_bytes,
+        audio_mime,
+        text_hint,
+        surface,
+        table_id,
+        cart_list,
+    )
 
 
 @app.post("/api/camera_source")
@@ -174,12 +227,12 @@ async def api_camera_source(req: CameraSourceRequest):
 async def api_calibrate_capture():
     frame = robot.latest_raw_bgr
     if frame is None:
-        return {"ok": False, "message": "කැමරා රූපයක් තවම ලැබී නැත (No camera frame available yet)."}
+        return {"ok": False, "message": "කැමරා රූපයක් තවම ලැබී නැත."}
     found, _ = robot.calibrator.add_frame(frame)
     count = len(robot.calibrator.img_points)
     if found:
-        return {"ok": True, "samples": count, "message": f"Chessboard හඳුනාගත්තා! සාම්පල ගණන: {count} (අවම 4ක් අවශ්‍යයි)."}
-    return {"ok": False, "samples": count, "message": "Chessboard කොටු පැහැදිලිව පෙනුණේ නැත. ආලෝකය සහ කෝණය වෙනස් කර නැවත උත්සාහ කරන්න."}
+        return {"ok": True, "samples": count, "message": f"Chessboard හඳුනාගත්තා! සාම්පල ගණන: {count}."}
+    return {"ok": False, "samples": count, "message": "Chessboard කොටු පැහැදිලිව පෙනුණේ නැත."}
 
 
 @app.post("/api/calibrate/solve")
@@ -187,29 +240,22 @@ async def api_calibrate_solve():
     try:
         res = robot.calibrator.calibrate_and_save()
         robot.detector.reload_calibration()
-        return {
-            "ok": True,
-            **res,
-            "message": f"Camera Calibration සාර්ථකයි! (RMS error: {res['rms_error']})",
-        }
+        return {"ok": True, **res, "message": f"Camera Calibration සාර්ථකයි! (RMS: {res['rms_error']})"}
     except Exception as exc:
         return {"ok": False, "message": str(exc)}
 
 
 @app.get("/api/tts")
-async def api_tts(text: str = Query(..., max_length=300)):
-    mp3 = await asyncio.to_thread(synthesize_tts_mp3, text, "si")
-    if mp3 is None:
+async def api_tts(text: str = Query(..., max_length=350)):
+    audio_bytes, mime, _ = await asyncio.to_thread(synthesize_male_robot_voice, text, "si")
+    if not audio_bytes:
         return Response(status_code=204)
-    return Response(content=mp3, media_type="audio/mpeg")
+    return Response(content=audio_bytes, media_type=mime)
 
 
-# ------------------------------------------------------------------
-# Ordering System, Kitchen Queue & External POS Webhook API
-# ------------------------------------------------------------------
 @app.get("/api/menu")
 async def api_menu():
-    return {"ok": True, "menu": robot.orders.menu}
+    return {"ok": True, "count": len(robot.orders.menu), "menu": robot.orders.menu}
 
 
 @app.get("/api/orders")
@@ -232,7 +278,7 @@ async def api_create_order(req: CreateOrderRequest):
             source="qr_menu",
             mark_ready=req.auto_dispatch,
         )
-        robot._log_event(f"🧾 New QR Order #{order['order_id']} from Table {req.table_id}")
+        robot._log_event(f"🧾 New Order #{order['order_id']} -> Table {req.table_id}")
         dispatched = robot.try_dispatch_next_queued_order() if req.auto_dispatch else None
         return {"ok": True, "order": order, "dispatched": dispatched is not None}
     except ValueError as exc:
@@ -244,7 +290,6 @@ async def api_webhook_order(
     req: CreateOrderRequest,
     x_webhook_secret: Optional[str] = Header(default=None),
 ):
-    """External POS / Ordering System Webhook that queues or immediately dispatches the robot."""
     if robot.cfg.webhook_secret and x_webhook_secret != robot.cfg.webhook_secret:
         raise HTTPException(status_code=401, detail="Invalid webhook secret")
     try:
@@ -255,9 +300,6 @@ async def api_webhook_order(
             note=req.note,
             source="webhook",
             mark_ready=req.auto_dispatch,
-        )
-        robot._log_event(
-            f"🔗 Webhook Order #{order['order_id']} -> Table {req.table_id} (ready={req.auto_dispatch})"
         )
         dispatched = robot.try_dispatch_next_queued_order() if req.auto_dispatch else None
         return {
@@ -275,9 +317,7 @@ async def api_update_order_status(order_id: int, req: OrderStatusRequest):
     updated = robot.orders.update_status(order_id, req.status)
     if updated is None:
         raise HTTPException(status_code=404, detail="Order not found")
-    dispatched = None
-    if req.status == "READY_FOR_ROBOT":
-        dispatched = robot.try_dispatch_next_queued_order()
+    dispatched = robot.try_dispatch_next_queued_order() if req.status == "READY_FOR_ROBOT" else None
     return {"ok": True, "order": updated, "dispatched": dispatched is not None}
 
 
@@ -289,38 +329,32 @@ async def api_toggle_auto_dispatch(req: AutoDispatchToggleRequest):
     return {"ok": True, "auto_dispatch_ready_orders": req.enabled, "dispatched": dispatched is not None}
 
 
-# ------------------------------------------------------------------
-# Phone / Tablet WebSockets: Camera Stream & Full Sensor Fusion
-# ------------------------------------------------------------------
 @app.websocket("/ws/camera")
 async def ws_camera(ws: WebSocket):
     await ws.accept()
-    logger.info("Phone/Tablet camera connected over WebSocket.")
     try:
         while True:
             data = await ws.receive_bytes()
             await asyncio.to_thread(robot.ingest_jpeg_frame, data)
             await ws.send_json({"ok": True, "detections": len(robot.latest_detections)})
     except WebSocketDisconnect:
-        logger.info("Phone/Tablet camera disconnected.")
-    except Exception as exc:
-        logger.debug("Camera WebSocket closed: %s", exc)
+        pass
+    except Exception:
+        pass
 
 
 @app.websocket("/ws/sensors")
 async def ws_sensors(ws: WebSocket):
-    """Receives 10 Hz IMU Gyroscope, Accelerometer, Battery, Torch & Mic telemetry from Phone/Tablet."""
     await ws.accept()
-    logger.info("Phone/Tablet IMU & hardware sensors connected over WebSocket.")
     try:
         while True:
             payload = await ws.receive_json()
             reply = robot.ingest_phone_sensors(payload)
             await ws.send_json(reply)
     except WebSocketDisconnect:
-        logger.info("Phone/Tablet sensor stream disconnected.")
-    except Exception as exc:
-        logger.debug("Sensor WebSocket closed: %s", exc)
+        pass
+    except Exception:
+        pass
 
 
 def _placeholder_jpeg() -> bytes:
@@ -332,18 +366,8 @@ def _placeholder_jpeg() -> bytes:
         (42, 175),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.68,
-        (56, 189, 248),
+        (0, 229, 255),
         2,
-        cv2.LINE_AA,
-    )
-    cv2.putText(
-        img,
-        "Tap 'Activate All Phone/Tab Sensors' on Robot Screen",
-        (26, 210),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.46,
-        (180, 190, 210),
-        1,
         cv2.LINE_AA,
     )
     _, buf = cv2.imencode(".jpg", img)
@@ -380,30 +404,17 @@ def ensure_self_signed_ssl(cert_path: Path = SSL_CERT_FILE, key_path: Path = SSL
     try:
         subprocess.run(
             [
-                "openssl",
-                "req",
-                "-x509",
-                "-newkey",
-                "rsa:2048",
-                "-nodes",
-                "-keyout",
-                str(key_path),
-                "-out",
-                str(cert_path),
-                "-days",
-                "825",
-                "-subj",
-                f"/CN={ip}",
-                "-addext",
-                f"subjectAltName=IP:{ip},DNS:waiter-robot.local,DNS:localhost",
+                "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                "-keyout", str(key_path), "-out", str(cert_path), "-days", "825",
+                "-subj", f"/CN={ip}",
+                "-addext", f"subjectAltName=IP:{ip},DNS:waiter-robot.local,DNS:localhost",
             ],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         return True
-    except Exception as exc:
-        logger.warning("Could not generate self-signed SSL cert (%s)", exc)
+    except Exception:
         return False
 
 
@@ -418,11 +429,11 @@ def main() -> None:
 
         threading.Thread(target=_run_http, daemon=True).start()
         logger.info("==========================================================")
-        logger.info("🤖 WAITER ROBOT AI — FULL RESTAURANT SUITE READY!")
-        logger.info("📱 Robot Head (All Phone/Tab Sensors): https://%s:%d", ip, cfg.https_port)
-        logger.info("👨‍🍳 Kitchen Order & Queue Display     : http://%s:%d/kitchen", ip, cfg.http_port)
-        logger.info("🍽️ Customer QR Table Menu            : http://%s:%d/menu?table=1", ip, cfg.http_port)
-        logger.info("🖨️ Printable ArUco Markers           : http://%s:%d/markers", ip, cfg.http_port)
+        logger.info("🤖 ROBOT SIRI — SIRIDEVI HOTEL FULL AI SUITE READY!")
+        logger.info("📱 Robot Face (Voice + Sensors) : https://%s:%d", ip, cfg.https_port)
+        logger.info("🍽️ All 56 Foods Voice Menu      : https://%s:%d/menu?table=1", ip, cfg.https_port)
+        logger.info("👨‍🍳 Kitchen Voice KDS            : https://%s:%d/kitchen", ip, cfg.https_port)
+        logger.info("🖨️ Printable ArUco 0-9 Sheet    : https://%s:%d/markers", ip, cfg.https_port)
         logger.info("==========================================================")
         uvicorn.run(
             app,

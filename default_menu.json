@@ -1,0 +1,562 @@
+[
+  {
+    "id": "biththara_samosa",
+    "name": "Biththara Samosa",
+    "name_si": "බිත්තර සමෝසා",
+    "name_ta": "முட்டை சமோசா",
+    "price": 80,
+    "category": "Short Eats",
+    "photo": "/static/foods/biththara_samosa.jpg",
+    "available": true
+  },
+  {
+    "id": "crispy_samosa",
+    "name": "Crispy Samosa",
+    "name_si": "ක්‍රිස්පි සමෝසා",
+    "name_ta": "மொறுமொறு சமோசா",
+    "price": 80,
+    "category": "Short Eats",
+    "photo": "/static/foods/crispy_samosa.jpg",
+    "available": true
+  },
+  {
+    "id": "uludu_wade",
+    "name": "Uludu Wade",
+    "name_si": "උළුඳු වඩේ",
+    "name_ta": "உளுந்து வடை",
+    "price": 80,
+    "category": "Short Eats",
+    "photo": "/static/foods/uludu_wade.jpg",
+    "available": true
+  },
+  {
+    "id": "parippu_wade",
+    "name": "Parippu Wade",
+    "name_si": "පරිප්පු වඩේ",
+    "name_ta": "பருப்பு வடை",
+    "price": 20,
+    "category": "Short Eats",
+    "photo": "/static/foods/parippu_wade.jpg",
+    "available": true
+  },
+  {
+    "id": "chicken_roll",
+    "name": "Chicken Roll",
+    "name_si": "චිකන් රෝල්",
+    "name_ta": "சிக்கன் ரோல்",
+    "price": 120,
+    "category": "Short Eats",
+    "photo": "/static/foods/chicken_roll.jpg",
+    "available": true
+  },
+  {
+    "id": "maalu_rolls",
+    "name": "Fish Roll",
+    "name_si": "මාළු රෝල්ස්",
+    "name_ta": "மீன் ரோல்",
+    "price": 100,
+    "category": "Short Eats",
+    "photo": "/static/foods/chicken_roll.jpg",
+    "available": true
+  },
+  {
+    "id": "chicken_roti_roll",
+    "name": "Chicken Roti Roll",
+    "name_si": "චිකන් රොටි රෝල්",
+    "name_ta": "சிக்கன் ரொட்டி ரோல்",
+    "price": 150,
+    "category": "Short Eats",
+    "photo": "/static/foods/chicken_roti_roll.jpg",
+    "available": true
+  },
+  {
+    "id": "biththara_patties",
+    "name": "Egg Patties",
+    "name_si": "බිත්තර පැටිස්",
+    "name_ta": "முட்டை பற்றீஸ்",
+    "price": 80,
+    "category": "Short Eats",
+    "photo": "/static/foods/crispy_samosa.jpg",
+    "available": true
+  },
+  {
+    "id": "elawalu_roti",
+    "name": "Vegetable Roti",
+    "name_si": "එළවළු රොටි",
+    "name_ta": "மரக்கறி ரொட்டி",
+    "price": 80,
+    "category": "Short Eats",
+    "photo": "/static/foods/crispy_samosa.jpg",
+    "available": true
+  },
+  {
+    "id": "maalu_roti",
+    "name": "Fish Roti",
+    "name_si": "මාළු රොටි",
+    "name_ta": "மீன் ரொட்டி",
+    "price": 100,
+    "category": "Short Eats",
+    "photo": "/static/foods/crispy_samosa.jpg",
+    "available": true
+  },
+  {
+    "id": "grill_chicken_sub",
+    "name": "Grill Chicken Sub",
+    "name_si": "චිකන් සබ්මැරීන්",
+    "name_ta": "கிரில் சிக்கன் சப்",
+    "price": 650,
+    "category": "Buns & Subs",
+    "photo": "/static/foods/grill_chicken_sub.jpg",
+    "available": true
+  },
+  {
+    "id": "omelette_burger_bun",
+    "name": "Omelette Burger Bun",
+    "name_si": "ඔම්ලට් බර්ගර් බන්",
+    "name_ta": "ஆம்லெட் பர்கர் பன்",
+    "price": 250,
+    "category": "Buns & Subs",
+    "photo": "/static/foods/grill_chicken_sub.jpg",
+    "available": true
+  },
+  {
+    "id": "hot_dog",
+    "name": "Hot Dog",
+    "name_si": "හොට් ඩෝග්",
+    "name_ta": "ஹாட் டாக்",
+    "price": 300,
+    "category": "Buns & Subs",
+    "photo": "/static/foods/grill_chicken_sub.jpg",
+    "available": true
+  },
+  {
+    "id": "elawalu_bath",
+    "name": "Elawalu Bath Eka",
+    "name_si": "එළවළු බත් එක",
+    "name_ta": "மரக்கறி சோறு",
+    "price": 350,
+    "category": "Rice & Curry",
+    "photo": "/static/foods/elawalu_bath.jpg",
+    "available": true
+  },
+  {
+    "id": "biththara_bath",
+    "name": "Biththara Bath Eka",
+    "name_si": "බිත්තර බත් එක",
+    "name_ta": "முட்டை சோறு",
+    "price": 400,
+    "category": "Rice & Curry",
+    "photo": "/static/foods/biththara_bath.jpg",
+    "available": true
+  },
+  {
+    "id": "biththara_curry_bath",
+    "name": "Biththara Curry Bath",
+    "name_si": "බිත්තර කරි බත්",
+    "name_ta": "முட்டை கறி சோறு",
+    "price": 420,
+    "category": "Rice & Curry",
+    "photo": "/static/foods/biththara_curry_bath.jpg",
+    "available": true
+  },
+  {
+    "id": "haalmesso_bath",
+    "name": "Haalmesso Bath Eka",
+    "name_si": "හාල්මැස්සෝ බත් එක",
+    "name_ta": "நெத்தலி சோறு",
+    "price": 400,
+    "category": "Rice & Curry",
+    "photo": "/static/foods/haalmesso_bath.jpg",
+    "available": true
+  },
+  {
+    "id": "maalu_bath",
+    "name": "Maalu Bath Eka",
+    "name_si": "මාළු බත් එක",
+    "name_ta": "மீன் சோறு",
+    "price": 450,
+    "category": "Rice & Curry",
+    "photo": "/static/foods/maalu_bath.jpg",
+    "available": true
+  },
+  {
+    "id": "chicken_bath",
+    "name": "Chicken Bath Eka",
+    "name_si": "චිකන් බත් එක",
+    "name_ta": "சிக்கன் சோறு",
+    "price": 500,
+    "category": "Rice & Curry",
+    "photo": "/static/foods/chicken_bath.jpg",
+    "available": true
+  },
+  {
+    "id": "special_chicken_bath",
+    "name": "Special Chicken Bath",
+    "name_si": "ස්පෙෂල් චිකන් බත්",
+    "name_ta": "ஸ்பெஷல் சிக்கன் சோறு",
+    "price": 650,
+    "category": "Rice & Curry",
+    "photo": "/static/foods/special_chicken_bath.jpg",
+    "available": true
+  },
+  {
+    "id": "biththara_kottu",
+    "name": "Egg Kottu",
+    "name_si": "බිත්තර කොත්තු",
+    "name_ta": "முட்டை கொத்து",
+    "price": 700,
+    "category": "Kottu",
+    "photo": "/static/foods/biththara_idi_appa_kottu.jpg",
+    "available": true
+  },
+  {
+    "id": "chicken_kottu",
+    "name": "Chicken Kottu",
+    "name_si": "චිකන් කොත්තු",
+    "name_ta": "சிக்கன் கொத்து",
+    "price": 900,
+    "category": "Kottu",
+    "photo": "/static/foods/chicken_kottu.jpg",
+    "available": true
+  },
+  {
+    "id": "biththara_idi_appa_kottu",
+    "name": "Biththara Idi Appa Kottu",
+    "name_si": "බිත්තර ඉඳි ආප්ප කොත්තු",
+    "name_ta": "முட்டை இடியாப்ப கொத்து",
+    "price": 700,
+    "category": "Kottu",
+    "photo": "/static/foods/biththara_idi_appa_kottu.jpg",
+    "available": true
+  },
+  {
+    "id": "chicken_idi_appa_kottu",
+    "name": "Chicken Idi Appa Kottu",
+    "name_si": "චිකන් ඉඳි ආප්ප කොත්තු",
+    "name_ta": "சிக்கன் இடியாப்ப கொத்து",
+    "price": 850,
+    "category": "Kottu",
+    "photo": "/static/foods/chicken_idi_appa_kottu.jpg",
+    "available": true
+  },
+  {
+    "id": "seafood_kottu",
+    "name": "Seafood Kottu",
+    "name_si": "සීෆුඩ් කොත්තු",
+    "name_ta": "கடலுணவு கொத்து",
+    "price": 950,
+    "category": "Kottu",
+    "photo": "/static/foods/seafood_kottu.jpg",
+    "available": true
+  },
+  {
+    "id": "mix_kottu",
+    "name": "Mix Kottu",
+    "name_si": "මික්ස් කොත්තු",
+    "name_ta": "மிக்ஸ் கொத்து",
+    "price": 1000,
+    "category": "Kottu",
+    "photo": "/static/foods/mix_kottu.jpg",
+    "available": true
+  },
+  {
+    "id": "special_kottu",
+    "name": "Special Kottu",
+    "name_si": "ස්පෙෂල් කොත්තු",
+    "name_ta": "ஸ்பெஷல் கொத்து",
+    "price": 1100,
+    "category": "Kottu",
+    "photo": "/static/foods/mix_kottu.jpg",
+    "available": true
+  },
+  {
+    "id": "biththara_fried_rice",
+    "name": "Egg Fried Rice",
+    "name_si": "බිත්තර ෆ්‍රයිඩ් රයිස්",
+    "name_ta": "முட்டை பிரைட் ரைஸ்",
+    "price": 700,
+    "category": "Fried Rice",
+    "photo": "/static/foods/omelette_fried_rice.jpg",
+    "available": true
+  },
+  {
+    "id": "omelette_fried_rice",
+    "name": "Omelette Fried Rice",
+    "name_si": "ඔම්ලට් ෆ්‍රයිඩ් රයිස්",
+    "name_ta": "ஆம்லெட் பிரைட் ரைஸ்",
+    "price": 750,
+    "category": "Fried Rice",
+    "photo": "/static/foods/omelette_fried_rice.jpg",
+    "available": true
+  },
+  {
+    "id": "chicken_fried_rice",
+    "name": "Chicken Fried Rice",
+    "name_si": "චිකන් ෆ්‍රයිඩ් රයිස්",
+    "name_ta": "சிக்கன் பிரைட் ரைஸ்",
+    "price": 900,
+    "category": "Fried Rice",
+    "photo": "/static/foods/chicken_fried_rice.jpg",
+    "available": true
+  },
+  {
+    "id": "seafood_fried_rice",
+    "name": "Seafood Fried Rice",
+    "name_si": "සීෆුඩ් ෆ්‍රයිඩ් රයිස්",
+    "name_ta": "கடலுணவு பிரைட் ரைஸ்",
+    "price": 950,
+    "category": "Fried Rice",
+    "photo": "/static/foods/seafood_fried_rice.jpg",
+    "available": true
+  },
+  {
+    "id": "mix_fried_rice",
+    "name": "Mix Fried Rice",
+    "name_si": "මික්ස් ෆ්‍රයිඩ් රයිස්",
+    "name_ta": "மிக்ஸ் பிரைட் ரைஸ்",
+    "price": 1000,
+    "category": "Fried Rice",
+    "photo": "/static/foods/mix_fried_rice.jpg",
+    "available": true
+  },
+  {
+    "id": "special_fried_rice",
+    "name": "Special Fried Rice",
+    "name_si": "ස්පෙෂල් ෆ්‍රයිඩ් රයිස්",
+    "name_ta": "ஸ்பெஷல் பிரைட் ரைஸ்",
+    "price": 1100,
+    "category": "Fried Rice",
+    "photo": "/static/foods/mix_fried_rice.jpg",
+    "available": true
+  },
+  {
+    "id": "egg_noodles",
+    "name": "Egg Noodles",
+    "name_si": "එග් නූඩ්ල්ස්",
+    "name_ta": "முட்டை நூடுல்ஸ்",
+    "price": 450,
+    "category": "Noodles",
+    "photo": "/static/foods/chicken_noodles.jpg",
+    "available": true
+  },
+  {
+    "id": "chicken_noodles",
+    "name": "Chicken Noodles",
+    "name_si": "චිකන් නූඩ්ල්ස්",
+    "name_ta": "சிக்கன் நூடுல்ஸ்",
+    "price": 520,
+    "category": "Noodles",
+    "photo": "/static/foods/chicken_noodles.jpg",
+    "available": true
+  },
+  {
+    "id": "seafood_noodles",
+    "name": "Seafood Noodles",
+    "name_si": "සීෆුඩ් නූඩ්ල්ස්",
+    "name_ta": "கடலுணவு நூடுல்ஸ்",
+    "price": 850,
+    "category": "Noodles",
+    "photo": "/static/foods/seafood_noodles.jpg",
+    "available": true
+  },
+  {
+    "id": "idi_appa",
+    "name": "Idi Appa (String Hoppers)",
+    "name_si": "ඉඳි ආප්ප",
+    "name_ta": "இடியாப்பம்",
+    "price": 200,
+    "category": "Roti & Hoppers",
+    "photo": "/static/foods/idi_appa.jpg",
+    "available": true
+  },
+  {
+    "id": "appa",
+    "name": "Hoppers (2 pcs)",
+    "name_si": "ආප්ප (2ක්)",
+    "name_ta": "அப்பம் (2)",
+    "price": 180,
+    "category": "Roti & Hoppers",
+    "photo": "/static/foods/appa.svg",
+    "available": true
+  },
+  {
+    "id": "pol_roti",
+    "name": "Pol Roti",
+    "name_si": "පොල් රොටි",
+    "name_ta": "தேங்காய் ரொட்டி",
+    "price": 100,
+    "category": "Roti & Hoppers",
+    "photo": "/static/foods/pol_roti.jpg",
+    "available": true
+  },
+  {
+    "id": "parata",
+    "name": "Parata",
+    "name_si": "පරාටා",
+    "name_ta": "பரோட்டா",
+    "price": 50,
+    "category": "Roti & Hoppers",
+    "photo": "/static/foods/parata.jpg",
+    "available": true
+  },
+  {
+    "id": "biththara_roti",
+    "name": "Egg Roti",
+    "name_si": "බිත්තර රොටි",
+    "name_ta": "முட்டை ரொட்டி",
+    "price": 110,
+    "category": "Roti & Hoppers",
+    "photo": "/static/foods/parata.jpg",
+    "available": true
+  },
+  {
+    "id": "masala_thosai",
+    "name": "Masala Thosai",
+    "name_si": "මසාලා තෝසේ",
+    "name_ta": "மசாலா தோசை",
+    "price": 250,
+    "category": "Roti & Hoppers",
+    "photo": "/static/foods/masala_thosai.jpg",
+    "available": true
+  },
+  {
+    "id": "plain_thosai",
+    "name": "Plain Thosai",
+    "name_si": "තෝසේ",
+    "name_ta": "தோசை",
+    "price": 60,
+    "category": "Roti & Hoppers",
+    "photo": "/static/foods/masala_thosai.jpg",
+    "available": true
+  },
+  {
+    "id": "roast_paan",
+    "name": "Roast Paan",
+    "name_si": "රෝස් පාන්",
+    "name_ta": "ரோஸ்ட் பாண்",
+    "price": 80,
+    "category": "Roti & Hoppers",
+    "photo": "/static/foods/roast_paan.jpg",
+    "available": true
+  },
+  {
+    "id": "parippu_curry",
+    "name": "Parippu Curry",
+    "name_si": "පරිප්පු කරි",
+    "name_ta": "பருப்பு கறி",
+    "price": 130,
+    "category": "Curries",
+    "photo": "/static/foods/parippu_curry.jpg",
+    "available": true
+  },
+  {
+    "id": "ala_kiri_hodi",
+    "name": "Ala Kiri Hodi",
+    "name_si": "අල කිරි හොදි",
+    "name_ta": "உருளைக்கிழங்கு சொதி",
+    "price": 130,
+    "category": "Curries",
+    "photo": "/static/foods/ala_kiri_hodi.jpg",
+    "available": true
+  },
+  {
+    "id": "maalu_curry",
+    "name": "Fish Curry",
+    "name_si": "මාළු කරි",
+    "name_ta": "மீன் கறி",
+    "price": 250,
+    "category": "Curries",
+    "photo": "/static/foods/fish_curry.jpg",
+    "available": true
+  },
+  {
+    "id": "chicken_curry",
+    "name": "Chicken Curry",
+    "name_si": "චිකන් කරි",
+    "name_ta": "சிக்கன் கறி",
+    "price": 300,
+    "category": "Curries",
+    "photo": "/static/foods/chicken_curry.jpg",
+    "available": true
+  },
+  {
+    "id": "maalu_ambul_thiyal",
+    "name": "Fish Ambul Thiyal",
+    "name_si": "මාළු ඇඹුල් තියල්",
+    "name_ta": "மீன் அம்புல்தியல்",
+    "price": 450,
+    "category": "Curries",
+    "photo": "/static/foods/fish_curry.jpg",
+    "available": true
+  },
+  {
+    "id": "raabu_kirata",
+    "name": "Radish White Curry",
+    "name_si": "රාබු කිරට",
+    "name_ta": "முள்ளங்கி பால் கறி",
+    "price": 350,
+    "category": "Curries",
+    "photo": "/static/foods/ala_kiri_hodi.jpg",
+    "available": true
+  },
+  {
+    "id": "raabu_thel_daala",
+    "name": "Tempered Radish",
+    "name_si": "රාබු තෙල් දාලා",
+    "name_ta": "முள்ளங்கி பிரட்டல்",
+    "price": 380,
+    "category": "Curries",
+    "photo": "/static/foods/parippu_curry.jpg",
+    "available": true
+  },
+  {
+    "id": "dambala_thel_daala",
+    "name": "Tempered Winged Beans",
+    "name_si": "දඹල තෙල් දාලා",
+    "name_ta": "சிறகவரை பிரட்டல்",
+    "price": 380,
+    "category": "Curries",
+    "photo": "/static/foods/parippu_curry.jpg",
+    "available": true
+  },
+  {
+    "id": "tea",
+    "name": "Plain Tea",
+    "name_si": "තේ",
+    "name_ta": "தேநீர்",
+    "price": 100,
+    "category": "Drinks",
+    "photo": "/static/foods/tea.svg",
+    "available": true
+  },
+  {
+    "id": "kiri_tea",
+    "name": "Milk Tea",
+    "name_si": "කිරි තේ",
+    "name_ta": "பால் தேநீர்",
+    "price": 150,
+    "category": "Drinks",
+    "photo": "/static/foods/kiri_tea.svg",
+    "available": true
+  },
+  {
+    "id": "soda",
+    "name": "Soda",
+    "name_si": "සෝඩා",
+    "name_ta": "சோடா",
+    "price": 200,
+    "category": "Drinks",
+    "photo": "/static/foods/soda.svg",
+    "available": true
+  },
+  {
+    "id": "coca_cola",
+    "name": "Coca-Cola",
+    "name_si": "කොකා කෝලා",
+    "name_ta": "கொக்காகோலா",
+    "price": 250,
+    "category": "Drinks",
+    "photo": "/static/foods/coca_cola.svg",
+    "available": true
+  }
+]

@@ -170,3 +170,53 @@ def test_dark_scene_auto_torch_and_webhook_fifo_order_queue(tmp_path: Path):
         # Because Table 3 was queued READY_FOR_ROBOT, returning to kitchen auto-dispatches Table 3!
         assert robot.state == RobotState.NAVIGATING_TO_TABLE
         assert robot.target_id == 3
+
+
+def test_full_56_item_menu_and_voice_ordering_across_all_surfaces(tmp_path: Path):
+    robot.orders = OrderManager(db_path=tmp_path / "siri_voice_orders.json")
+    robot.reset_to_idle()
+
+    with TestClient(app) as client:
+        menu_res = client.get("/api/menu").json()
+        assert menu_res["ok"] is True
+        assert menu_res["count"] == 56
+
+        # 1. Customer says "මෙනු එක පෙන්නන්න" -> opens all-56-foods menu
+        r_open = client.post(
+            "/api/voice_audio",
+            data={"text_hint": "මෙනු එක පෙන්නන්න", "surface": "robot_head", "table_id": "5"},
+        ).json()
+        assert r_open["ui_action"] == "OPEN_MENU"
+
+        # 2. Customer says "චිකන් කොත්තු දෙකයි කිරි තේ එකයි දාන්න" -> adds both items to cart!
+        r_add = client.post(
+            "/api/voice_audio",
+            data={"text_hint": "චිකන් කොත්තු දෙකයි කිරි තේ එකයි දාන්න", "surface": "menu", "table_id": "5"},
+        ).json()
+        assert r_add["intent"] == "ADD_TO_CART"
+        added_ids = {i["id"]: i["qty"] for i in r_add["cart_add"]}
+        assert added_ids.get("chicken_kottu") == 2
+        assert added_ids.get("kiri_tea") == 1
+
+        # 3. Customer says "ඕඩර් එක දාන්න" -> submits order for Table 5!
+        import json
+        r_place = client.post(
+            "/api/voice_audio",
+            data={
+                "text_hint": "ඕඩර් එක දාන්න",
+                "surface": "menu",
+                "table_id": "5",
+                "cart": json.dumps([{"id": "chicken_kottu", "qty": 2}, {"id": "kiri_tea", "qty": 1}]),
+            },
+        ).json()
+        assert r_place["clear_cart"] is True
+        assert r_place["order"]["table_id"] == 5
+
+        # 4. Chef in Kitchen says "මේස 5 කෑම සූදානම් යවන්න" -> dispatches Robot Siri to Table 5!
+        r_kds = client.post(
+            "/api/voice_audio",
+            data={"text_hint": "මේස 5 කෑම සූදානම් යවන්න", "surface": "kitchen"},
+        ).json()
+        assert r_kds["intent"] == "KITCHEN_DISPATCH"
+        assert robot.state == RobotState.NAVIGATING_TO_TABLE
+        assert robot.target_id == 5

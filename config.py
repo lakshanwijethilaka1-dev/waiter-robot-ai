@@ -1,8 +1,10 @@
-"""Central configuration for the Raspberry Pi Waiter Robot AI system.
+"""Central configuration for Siridevi Hotel Waiter Robot AI (Robot Siri + ArUco Vision).
 
-Supports Raspberry Pi 4 and Raspberry Pi 5 with a TB6612FNG dual motor driver,
-1-to-3 HC-SR04 ultrasonic sensors, OpenCV ArUco pose + visual free-space analysis,
-automated QR Ordering Webhook/Queue, and Phone/Tablet Wi-Fi control.
+Supports:
+  - Raspberry Pi 4 / 5 direct GPIO TB6612FNG dual motor driver + optional ESP32 UDP (4210) bridge
+  - 1-to-3 HC-SR04 ultrasonic sensors + OpenCV ArUco 3D pose + visual floor obstacle analysis
+  - 10 destinations: ID 0 = Kitchen, IDs 1..8 = Tables 1..8, ID 9 = Bar
+  - Full 56-item Siridevi Hotel menu + Hands-Free Gemini 2.5 Flash Voice AI & HD Male Robot Voice
 """
 
 from __future__ import annotations
@@ -15,13 +17,16 @@ from typing import Dict, Optional
 
 
 BASE_DIR = Path(__file__).resolve().parent
+HOME_DIR = Path.home()
 DATA_DIR = BASE_DIR / "data"
 MARKERS_DIR = DATA_DIR / "markers"
+TTS_CACHE_DIR = DATA_DIR / "tts_cache"
+DEFAULT_MENU_FILE = BASE_DIR / "default_menu.json"
 CALIBRATION_FILE = DATA_DIR / "camera_calibration.npz"
 RUNTIME_CONFIG_FILE = DATA_DIR / "runtime_config.json"
 ORDERS_DB_FILE = DATA_DIR / "orders_history.json"
-SSL_CERT_FILE = DATA_DIR / "cert.pem"
-SSL_KEY_FILE = DATA_DIR / "key.pem"
+SSL_CERT_FILE = HOME_DIR / "cert.pem" if (HOME_DIR / "cert.pem").exists() else DATA_DIR / "cert.pem"
+SSL_KEY_FILE = HOME_DIR / "key.pem" if (HOME_DIR / "key.pem").exists() else DATA_DIR / "key.pem"
 
 
 def _opt_int_env(name: str) -> Optional[int]:
@@ -31,24 +36,23 @@ def _opt_int_env(name: str) -> Optional[int]:
 
 @dataclass
 class TB6612Config:
-    """BCM GPIO pin mapping for TB6612FNG dual H-bridge motor driver."""
+    """BCM GPIO pin mapping for TB6612FNG dual motor driver + optional ESP32 UDP mirror."""
 
-    # Left motor (Channel A)
-    pwma: int = int(os.getenv("ROBOT_PWMA", "12"))   # Hardware PWM0
+    pwma: int = int(os.getenv("ROBOT_PWMA", "12"))
     ain1: int = int(os.getenv("ROBOT_AIN1", "5"))
     ain2: int = int(os.getenv("ROBOT_AIN2", "6"))
-    # Right motor (Channel B)
-    pwmb: int = int(os.getenv("ROBOT_PWMB", "13"))   # Hardware PWM1
+    pwmb: int = int(os.getenv("ROBOT_PWMB", "13"))
     bin1: int = int(os.getenv("ROBOT_BIN1", "20"))
     bin2: int = int(os.getenv("ROBOT_BIN2", "21"))
-    # Standby pin (HIGH = enabled)
     stby: int = int(os.getenv("ROBOT_STBY", "16"))
-    # Trim / polarity adjustments for chassis wiring
     invert_left: bool = os.getenv("ROBOT_INVERT_LEFT", "false").lower() == "true"
     invert_right: bool = os.getenv("ROBOT_INVERT_RIGHT", "false").lower() == "true"
     left_trim: float = float(os.getenv("ROBOT_LEFT_TRIM", "1.0"))
     right_trim: float = float(os.getenv("ROBOT_RIGHT_TRIM", "1.0"))
     max_speed: float = float(os.getenv("ROBOT_MAX_SPEED", "0.65"))
+    # Optional ESP32 Wi-Fi motor controller mirror (UDP port 4210)
+    esp32_ip: str = os.getenv("ROBOT_ESP32_IP", "")
+    esp32_udp_port: int = int(os.getenv("ROBOT_ESP32_PORT", "4210"))
 
 
 @dataclass
@@ -57,11 +61,10 @@ class UltrasonicConfig:
 
     front_trig: int = int(os.getenv("ROBOT_US_TRIG", "23"))
     front_echo: int = int(os.getenv("ROBOT_US_ECHO", "24"))
-    # Optional left/right HC-SR04 sensors for multi-zone obstacle bypass (None = disabled)
-    left_trig: Optional[int] = _opt_int_env("ROBOT_US_LEFT_TRIG")   # e.g. GPIO 17
-    left_echo: Optional[int] = _opt_int_env("ROBOT_US_LEFT_ECHO")   # e.g. GPIO 27
-    right_trig: Optional[int] = _opt_int_env("ROBOT_US_RIGHT_TRIG") # e.g. GPIO 22
-    right_echo: Optional[int] = _opt_int_env("ROBOT_US_RIGHT_ECHO") # e.g. GPIO 25
+    left_trig: Optional[int] = _opt_int_env("ROBOT_US_LEFT_TRIG")
+    left_echo: Optional[int] = _opt_int_env("ROBOT_US_LEFT_ECHO")
+    right_trig: Optional[int] = _opt_int_env("ROBOT_US_RIGHT_TRIG")
+    right_echo: Optional[int] = _opt_int_env("ROBOT_US_RIGHT_ECHO")
     max_distance_m: float = 2.5
     stop_distance_cm: float = float(os.getenv("ROBOT_OBSTACLE_STOP_CM", "35.0"))
     slow_distance_cm: float = float(os.getenv("ROBOT_OBSTACLE_SLOW_CM", "65.0"))
@@ -93,32 +96,37 @@ class NavigationConfig:
     marker_lost_grace_sec: float = 1.2
     search_timeout_sec: float = 25.0
     table_wait_timeout_sec: float = 60.0
-    # Active obstacle avoidance ("smart_bypass" goes around persistent obstacles; "pause_only" waits)
     obstacle_mode: str = os.getenv("ROBOT_OBSTACLE_MODE", "smart_bypass")
     bypass_wait_sec: float = float(os.getenv("ROBOT_BYPASS_WAIT_SEC", "2.0"))
     bypass_turn_sec: float = float(os.getenv("ROBOT_BYPASS_TURN_SEC", "0.85"))
     bypass_forward_sec: float = float(os.getenv("ROBOT_BYPASS_FWD_SEC", "1.1"))
 
 
+def _default_destinations() -> Dict[int, Dict[str, str]]:
+    dests: Dict[int, Dict[str, str]] = {
+        0: {"name_si": "මුළුතැන්ගෙය", "name_en": "Kitchen (Home Base)", "role": "home"},
+    }
+    for t in range(1, 9):
+        dests[t] = {"name_si": f"මේස අංක {t}", "name_en": f"Table {t}", "role": "table"}
+    dests[9] = {"name_si": "බාර් එක", "name_en": "Bar Counter", "role": "bar"}
+    return dests
+
+
 @dataclass
 class RobotConfig:
     """Top-level configuration container with JSON persistence."""
 
+    hotel_name_si: str = "සිරිදේවි හෝටලය"
+    hotel_name_en: str = "Siridevi Hotel"
+    robot_name_si: str = "රොබෝ සිරි"
+    whatsapp_number: str = "94768886814"
     tb6612: TB6612Config = field(default_factory=TB6612Config)
     ultrasonic: UltrasonicConfig = field(default_factory=UltrasonicConfig)
     vision: VisionConfig = field(default_factory=VisionConfig)
     navigation: NavigationConfig = field(default_factory=NavigationConfig)
     webhook_secret: str = os.getenv("ROBOT_WEBHOOK_SECRET", "")
     auto_dispatch_ready_orders: bool = True
-    destinations: Dict[int, Dict[str, str]] = field(
-        default_factory=lambda: {
-            0: {"name_si": "කුස්සිය", "name_en": "Kitchen (Home Base)", "role": "home"},
-            1: {"name_si": "මේස අංක 1", "name_en": "Table 1", "role": "table"},
-            2: {"name_si": "මේස අංක 2", "name_en": "Table 2", "role": "table"},
-            3: {"name_si": "මේස අංක 3", "name_en": "Table 3", "role": "table"},
-            4: {"name_si": "මේස අංක 4", "name_en": "Table 4", "role": "table"},
-        }
-    )
+    destinations: Dict[int, Dict[str, str]] = field(default_factory=_default_destinations)
     host: str = os.getenv("ROBOT_HOST", "0.0.0.0")
     https_port: int = int(os.getenv("ROBOT_HTTPS_PORT", "8443"))
     http_port: int = int(os.getenv("ROBOT_HTTP_PORT", "8080"))

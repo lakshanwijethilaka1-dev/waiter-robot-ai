@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# setup_pi.sh — Waiter Robot AI Fast Installer for Raspberry Pi 4/5 (64-bit)
+# setup_pi.sh — Robot Siri + ArUco AI Fast Installer for Raspberry Pi 4/5 (64-bit)
 # Bypasses broken third-party apt repos (e.g. ngrok.list) & slow piwheels mirror!
 # =============================================================================
 set -e
@@ -10,28 +10,26 @@ cd "$PROJECT_DIR"
 VENV_DIR="$PROJECT_DIR/.venv"
 
 echo "=========================================================="
-echo "🤖 Waiter Robot AI — Raspberry Pi 4/5 Setup (64-bit)"
+echo "🤖 රොබෝ සිරි (Siridevi Hotel AI + ArUco) — Raspberry Pi Setup"
 echo "=========================================================="
 
-# 0. Disable broken IPv6 if present so downloads don't stall
 if command -v sysctl >/dev/null 2>&1; then
   sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1 || true
 fi
 
-# 1. Install only missing system packages (ignoring broken third-party sourceparts like ngrok.list!)
-echo "[1/4] Checking Raspberry Pi system packages (GPIO, OpenSSL, Audio, OpenCV libs)..."
+echo "[1/4] Checking Raspberry Pi system packages (GPIO, FFmpeg, OpenSSL, Audio)..."
 if command -v apt-get >/dev/null 2>&1; then
   MISSING_PKGS=""
   python3 -m venv --help >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS python3-venv"
   python3 -c "import lgpio" >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS python3-lgpio"
   python3 -c "import gpiozero" >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS python3-gpiozero"
+  command -v ffmpeg >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS ffmpeg"
   command -v openssl >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS openssl"
   command -v espeak-ng >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS espeak-ng"
 
   if [ -n "$MISSING_PKGS" ]; then
     echo "   ↳ Installing missing system tools:$MISSING_PKGS ..."
     sudo apt-get -o Acquire::ForceIPv4=true install -y $MISSING_PKGS 2>/dev/null || {
-      # Bypass broken third-party /etc/apt/sources.list.d/*.list (such as unsigned ngrok repo)
       sudo apt-get -o Acquire::ForceIPv4=true -o Dir::Etc::sourceparts="-" update || true
       sudo apt-get -o Acquire::ForceIPv4=true install -y $MISSING_PKGS || true
     }
@@ -40,8 +38,7 @@ if command -v apt-get >/dev/null 2>&1; then
   fi
 fi
 
-# 2. Create .venv & install Python packages from fast PyPI Cloudflare CDN (bypassing slow piwheels.org)
-echo "[2/4] Creating Python virtual environment (.venv) & installing AI packages..."
+echo "[2/4] Updating Python packages (.venv — OpenCV ArUco, Gemini Voice AI, HD Male Voice)..."
 if [ ! -x "$VENV_DIR/bin/python" ]; then
   python3 -m venv --system-site-packages "$VENV_DIR"
 fi
@@ -65,30 +62,28 @@ pip_install_fast() {
     sleep 2
     attempt=$((attempt + 1))
   done
-  echo "   ❌ Failed to download $label. Please check Wi-Fi and run again."
   return 1
 }
 
-if "$VENV_DIR/bin/python" -c "import cv2, numpy, fastapi, uvicorn, gtts" >/dev/null 2>&1 && \
-   "$VENV_DIR/bin/python" -c "import cv2.aruco" >/dev/null 2>&1; then
-  echo "   ✅ සියලුම Python පැකේජ (.venv) දැනටමත් ස්ථාපනය වී ඇත!"
-else
-  pip_install_fast "[2.1/3] OpenCV ArUco Vision & NumPy" "opencv-contrib-python-headless>=4.8.0" "numpy>=1.24.0"
-  pip_install_fast "[2.2/3] FastAPI + WebSocket Server" "fastapi>=0.110.0" "uvicorn[standard]>=0.29.0" "python-multipart>=0.0.9"
-  pip_install_fast "[2.3/3] GPIO & Sinhala Voice/TTS" "gpiozero>=2.0" "SpeechRecognition>=3.10.0" "gTTS>=2.5.0" "pyttsx3>=2.90"
+if ! "$VENV_DIR/bin/python" -c "import cv2.aruco, fastapi, uvicorn" >/dev/null 2>&1; then
+  pip_install_fast "[2.1/3] OpenCV ArUco Vision & FastAPI" "opencv-contrib-python-headless>=4.8.0" "numpy>=1.24.0" "fastapi>=0.110.0" "uvicorn[standard]>=0.29.0" "python-multipart>=0.0.9"
 fi
 
-# 3. Generate printable ArUco markers & Calibration Chessboard
-echo "[3/4] Generating printable ArUco markers & Calibration Chessboard..."
+if ! "$VENV_DIR/bin/python" -c "import edge_tts; from google import genai; import speech_recognition" >/dev/null 2>&1; then
+  pip_install_fast "[2.2/3] HD Male Robot Voice (edge-tts) & Gemini 2.5 Flash AI" "edge-tts>=7.0.0" "google-genai>=1.0.0" "SpeechRecognition>=3.10.0" "gpiozero>=2.0"
+else
+  echo "   ✅ සියලුම AI සහ පිරිමි රොබෝ කටහඬ පැකේජ සූදානම්!"
+fi
+
+echo "[3/4] Generating printable ArUco markers (ID 0 Kitchen, ID 1-8 Tables, ID 9 Bar)..."
 "$VENV_DIR/bin/python" -m vision.aruco_generator
 
-# 4. Optional systemd service registration
 if [ "${1:-}" = "--service" ]; then
-  echo "[4/4] Registering systemd auto-start service (waiter-robot.service)..."
+  echo "[4/4] Registering & restarting systemd auto-start service (waiter-robot.service)..."
   SERVICE_FILE="/etc/systemd/system/waiter-robot.service"
   sudo tee "$SERVICE_FILE" >/dev/null <<EOF
 [Unit]
-Description=Waiter Robot AI Server (TB6612FNG + OpenCV ArUco + Full Phone/Tablet UI)
+Description=Siridevi Hotel Robot Siri + ArUco Full Voice AI Server
 After=network-online.target
 Wants=network-online.target
 
@@ -104,8 +99,9 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
   sudo systemctl daemon-reload
-  sudo systemctl enable --now waiter-robot.service
-  echo "   ✅ systemd service started! Check logs: sudo journalctl -u waiter-robot -f"
+  sudo systemctl enable waiter-robot.service
+  sudo systemctl restart waiter-robot.service
+  echo "   ✅ Auto-Start Service එක සජීවීව ක්‍රියාත්මකයි!"
 else
   echo "[4/4] Setup complete!"
 fi
@@ -115,11 +111,10 @@ PI_IP="${PI_IP:-10.101.40.210}"
 
 echo ""
 echo "=========================================================="
-echo "✅ ස්ථාපනය 100% සාර්ථකයි!"
+echo "✅ ස්ථාපනය 100% සාර්ථකයි! සියලු පිටු HTTPS හරහා 100% Voice Controlled!"
 echo ""
-echo "📱 Phone හෝ Tablet බ්‍රව්සරයෙන් (Chrome) විවෘත කරන්න:"
-echo "   👉 https://${PI_IP}:8443          (රොබෝ මුහුණත + සියලු සෙන්සර්)"
-echo "   👉 http://${PI_IP}:8080/kitchen   (කුස්සියේ ඇණවුම් පුවරුව)"
-echo "   👉 http://${PI_IP}:8080/menu?table=1 (පාරිභෝගික QR මෙනුව)"
-echo "   👉 http://${PI_IP}:8080/markers   (ArUco මාකර් මුද්‍රණය කිරීමට)"
+echo "📱 රොබෝ මුහුණත (Voice + කෑම 56 + Sensors): https://${PI_IP}:8443"
+echo "🍽️ පාරිභෝගික මෙනුව (කෑම 56ම එකවර + Voice): https://${PI_IP}:8443/menu?table=1"
+echo "👨‍🍳 කුස්සියේ ඇණවුම් පුවරුව (Voice KDS)    : https://${PI_IP}:8443/kitchen"
+echo "🖨️ මේස 1-8 ArUco මාකර් මුද්‍රණය කිරීමට     : https://${PI_IP}:8443/markers"
 echo "=========================================================="

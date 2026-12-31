@@ -113,9 +113,25 @@ class TB6612MotorDriver:
 
             self._apply_channel(l_cmd, self._ain1, self._ain2, self._pwma)
             self._apply_channel(r_cmd, self._bin1, self._bin2, self._pwmb)
+            self._mirror_esp32_udp(l_cmd, r_cmd)
 
             self.left_speed = round(l_cmd, 3)
             self.right_speed = round(r_cmd, 3)
+
+    def _mirror_esp32_udp(self, l_cmd: float, r_cmd: float) -> None:
+        if not self.cfg.esp32_ip:
+            return
+        try:
+            import json
+            import socket
+
+            lpwm = int(round(max(-1.0, min(1.0, l_cmd)) * 255))
+            rpwm = int(round(max(-1.0, min(1.0, r_cmd)) * 255))
+            pkt = json.dumps({"L": lpwm, "R": rpwm}).encode("utf-8")
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.sendto(pkt, (self.cfg.esp32_ip, self.cfg.esp32_udp_port))
+        except Exception:
+            pass
 
     def forward(self, speed: float = 0.45) -> None:
         self.drive(abs(speed), abs(speed))

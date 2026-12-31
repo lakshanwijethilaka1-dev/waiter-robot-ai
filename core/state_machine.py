@@ -30,7 +30,12 @@ from orders.order_manager import OrderManager
 from vision.calibration import ChessboardCalibrator
 from vision.detector import ArucoPoseDetector
 from vision.floor_analyzer import analyze_scene_and_floor
-from voice.voice_assistant import LocalSpeakerTTS, parse_voice_command
+from voice.voice_assistant import (
+    LocalSpeakerTTS,
+    parse_voice_command,
+    synthesize_male_robot_voice,
+    understand_voice_turn,
+)
 
 logger = logging.getLogger("waiter_robot.core")
 
@@ -316,11 +321,11 @@ class WaiterRobotController:
     def confirm_order_picked_up(self) -> Dict[str, object]:
         """Triggered at table when guest takes food (via tablet button or voice)."""
         with self._lock:
-            if self.target_id in (1, 2, 3, 4):
+            if self.target_id in range(1, 9):
                 self.orders.complete_delivering_for_table(self.target_id)
             self.active_order_id = None
             self.announce(
-                "ස්තූතියි! සුබ දවසක්. මම නැවත කුස්සියට යමි.",
+                "ස්තූතියි! සුබ ආහාර වේලක්. මම නැවත මුළුතැන්ගෙයට යමි.",
                 "Thank you! Enjoy your meal. Returning to the kitchen.",
                 tone="info",
             )
@@ -376,33 +381,147 @@ class WaiterRobotController:
                 self.motors.stop()
             return {"ok": True, "state": self.state.value, "motors": self.motors.status()}
 
-    def handle_voice_transcript(self, transcript: str) -> Dict[str, object]:
-        parsed = parse_voice_command(transcript)
-        intent = parsed["intent"]
-        self._log_event(f"🎤 Voice: '{transcript}' -> {intent}")
+    def handle_voice_interaction(
+        self,
+        audio_bytes: Optional[bytes] = None,
+        audio_mime: str = "audio/webm",
+        text_hint: str = "",
+        surface: str = "robot_head",
+        table_id: int = 1,
+        cart: Optional[List[Dict[str, object]]] = None,
+    ) -> Dict[str, object]:
+        """Full Hands-Free Voice AI turn for Robot Head (/), Customer Menu (/menu), and Kitchen (/kitchen)."""
+        import base64
+
+        active_orders = self.orders.list_orders(active_only=True)
+        ai = understand_voice_turn(
+            audio_bytes=audio_bytes,
+            audio_mime=audio_mime,
+            text_hint=text_hint,
+            menu=self.orders.menu,
+            surface=surface,
+            table_id=table_id,
+            active_orders=active_orders,
+        )
+        if ai.get("ignore"):
+            return {"ok": True, "ignore": True}
+
+        intent = str(ai.get("intent") or "UNKNOWN").upper()
+        transcript = str(ai.get("transcript") or text_hint or "").strip()
+        lang = str(ai.get("lang") or "si")
+        reply = str(ai.get("reply") or "").strip()
+        target_tbl = ai.get("table_id") if ai.get("table_id") is not None else ai.get("target_id")
+        eff_table = int(target_tbl) if target_tbl in range(1, 9) else max(1, min(8, int(table_id or 1)))
+
+        menu_by_id = {m["id"]: m for m in self.orders.menu}
+        resolved_items: List[Dict[str, object]] = []
+        for raw_it in ai.get("items") or []:
+            mid = str(raw_it.get("id") or "")
+            meta = menu_by_id.get(mid)
+            if meta:
+                resolved_items.append(
+                    {
+                        "id": meta["id"],
+                        "name_si": meta["name_si"],
+                        "name_en": meta["name_en"],
+                        "price_lkr": meta["price_lkr"],
+                        "qty": max(1, int(raw_it.get("qty") or 1)),
+                    }
+                )
+
+        ui_action: Optional[str] = None
+        created_order: Optional[Dict[str, object]] = None
+        clear_cart = False
+
+        self._log_event(f"🎙️ [{surface}] '{transcript}' -> {intent}")
 
         if intent == "EMERGENCY_STOP":
-            res = self.emergency_stop()
+            self.emergency_stop()
+            reply = reply or "හදිසි නැවතුම ක්‍රියාත්මක කළා."
+        elif intent == "OPEN_MENU":
+            ui_action = "OPEN_MENU"
+            reply = reply or "සිරිදේවි හෝටලයේ ආහාර වර්ග පනස් හයම තිරයේ පෙන්වනවා. ඔබට අවශ්‍ය කෑම කටහඬින් කියන්න."
+        elif intent == "CLOSE_MENU":
+            ui_action = "CLOSE_MENU"
+            reply = reply or "හරි, මෙනුව වැසුවා."
+        elif intent == "ADD_TO_CART" and resolved_items:
+            ui_action = "OPEN_MENU"
+            names_si = ", ".join(f"{i['name_si']} {i['qty']}" for i in resolved_items)
+            reply = reply or f"හරි, {names_si} ඇණවුමට එක් කළා. තහවුරු කිරීමට ඕඩර් එක දාන්න කියා කියන්න."
+        elif intent in ("PLACE_ORDER", "PLACE_ORDER_DIRECT"):
+            order_items = resolved_items if resolved_items else (cart or [])
+            if order_items:
+                created_order = self.orders.create_order(
+                    table_id=eff_table,
+                    items=order_items,
+                    source="voice_ai",
+                    mark_ready=False,
+                )
+                clear_cart = True
+                reply = reply or f"හරි! මේස අංක {eff_table} සඳහා ඔබේ ඇණවුම කුස්සියට යැව්වා. ඇණවුම් අංකය {created_order['order_id']}."
+            else:
+                ui_action = "OPEN_MENU"
+                reply = reply or "කරුණාකර පළමුව ඔබට අවශ්‍ය ආහාර වර්ග කටහඬින් කියන්න."
+        elif intent == "KITCHEN_DISPATCH":
+            marked = self.orders.mark_table_latest_ready(eff_table)
+            if marked:
+                self.try_dispatch_next_queued_order()
+                reply = reply or f"හරි! මේස අංක {eff_table} ඇණවුම රැගෙන රොබෝ සිරි දැන් පිටත් වෙනවා."
+            else:
+                self.dispatch_to_destination(eff_table)
+                reply = reply or f"මේස අංක {eff_table} වෙත රොබෝ සිරි පිටත් වෙනවා."
         elif intent == "RETURN_HOME":
-            res = self.dispatch_to_destination(0)
-        elif intent == "GOTO_TABLE" and parsed["target_id"] is not None:
-            res = self.dispatch_to_destination(int(parsed["target_id"]))
+            self.dispatch_to_destination(0)
+            reply = reply or "මම නැවත මුළුතැන්ගෙය වෙත යමින් සිටිමි."
+        elif intent == "GOTO_TABLE" and target_tbl is not None:
+            dest_id = int(target_tbl)
+            self.dispatch_to_destination(dest_id)
+            dname = self.cfg.destinations.get(dest_id, {}).get("name_si", f"මේස අංක {dest_id}")
+            reply = reply or f"මම {dname} වෙත යමින් සිටිමි."
         elif intent == "CONFIRM_PICKUP":
             if self.state == RobotState.WAITING_AT_TABLE:
-                res = self.confirm_order_picked_up()
+                self.confirm_order_picked_up()
             else:
-                res = self.dispatch_to_destination(0)
+                self.dispatch_to_destination(0)
+            reply = reply or "ස්තූතියි! සුබ ආහාර වේලක්. මම නැවත මුළුතැන්ගෙයට යමි."
+        elif intent == "CHAT" and reply:
+            pass
         else:
-            if self.state == RobotState.LISTENING:
-                self.state = RobotState.IDLE
-            self.announce(
-                "සමාවන්න, විධානය පැහැදිලි නැත. කරුණාකර මේස අංකය නැවත කියන්න.",
-                "Sorry, command not recognized. Please state the table number.",
-                tone="warn",
-            )
-            res = {"ok": False, "error": "Unrecognized voice command"}
+            reply = reply or "ආයුබෝවන්! මම සිරිදේවි හෝටලයේ රොබෝ සිරි. කෑම ඇණවුම් කිරීමට මෙනු එක කියන්න, නැතිනම් මේස අංකය කියන්න."
 
-        return {**parsed, **res}
+        audio_out, out_mime, tts_engine = synthesize_male_robot_voice(reply, lang=lang)
+        audio_b64 = base64.b64encode(audio_out).decode("ascii") if audio_out else ""
+
+        with self._lock:
+            self._speech_seq += 1
+            self.last_speech = {
+                "seq": self._speech_seq,
+                "text_si": reply,
+                "text_en": reply,
+                "tone": "info",
+            }
+
+        return {
+            "ok": True,
+            "ignore": False,
+            "transcript": transcript,
+            "reply": reply,
+            "lang": lang,
+            "intent": intent,
+            "table_id": eff_table,
+            "ui_action": ui_action,
+            "cart_add": resolved_items if intent == "ADD_TO_CART" else [],
+            "clear_cart": clear_cart,
+            "order": created_order,
+            "audio_b64": audio_b64,
+            "audio_mime": out_mime,
+            "voice_engine": tts_engine,
+            "ai_engine": ai.get("engine", "local"),
+            "state": self.state.value,
+        }
+
+    def handle_voice_transcript(self, transcript: str) -> Dict[str, object]:
+        return self.handle_voice_interaction(text_hint=transcript, surface="robot_head")
 
     # ------------------------------------------------------------------
     # Background 20 Hz Control Loop & Optional IP Webcam Capture Loop

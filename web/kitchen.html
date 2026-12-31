@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>කුස්සියේ ඇණවුම් සහ රොබෝ යැවීමේ පුවරුව — Kitchen Display</title>
+  <title>සිරිදේවි හෝටලය — කුස්සියේ ඇණවුම් සහ කටහඬ පාලන පුවරුව</title>
   <style>
     :root {
-      --bg: #0b1020;
-      --card: #151c33;
-      --card2: #1f2a4a;
-      --accent: #38bdf8;
+      --bg: #070b16;
+      --card: #131c33;
+      --card2: #1e2a4a;
+      --accent: #00e5ff;
       --green: #22c55e;
       --amber: #f59e0b;
       --text: #f1f5f9;
@@ -24,8 +24,8 @@
     }
     header {
       background: var(--card);
-      padding: 14px 18px;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding: 13px 16px;
+      border-bottom: 1px solid rgba(0,229,255,0.22);
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -36,13 +36,34 @@
       padding: 6px 12px;
       border-radius: 999px;
       background: var(--card2);
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 700;
     }
-    main { max-width: 1150px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .voice-btn {
+      padding: 9px 15px;
+      border-radius: 999px;
+      border: 1.5px solid var(--accent);
+      background: rgba(0, 229, 255, 0.16);
+      color: #7ef4ff;
+      font-weight: 800;
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
+    .voice-btn[data-vstate="listening"] { background: rgba(34,197,94,0.24); border-color: var(--green); color: #86efac; }
+    .voice-btn[data-vstate="recording"] { background: rgba(239,68,68,0.3); border-color: #ef4444; color: #fecaca; }
+
+    main { max-width: 1250px; margin: 0 auto; padding: 15px; display: grid; gap: 14px; }
+    .voice-bar {
+      background: rgba(0, 229, 255, 0.1);
+      border: 1px solid rgba(0, 229, 255, 0.28);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      color: #bae6fd;
+    }
     .orders-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
       gap: 14px;
     }
     .order-card {
@@ -56,11 +77,11 @@
     .order-card.ready { border-color: var(--amber); }
     .order-card.delivering { border-color: var(--green); }
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    button {
-      padding: 10px 13px;
+    button.act {
+      padding: 10px 12px;
       border-radius: 10px;
       border: none;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
       flex: 1;
     }
@@ -70,44 +91,55 @@
     .links-card {
       background: var(--card);
       border-radius: 14px;
-      padding: 14px;
+      padding: 13px 15px;
       border: 1px solid rgba(255,255,255,0.08);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
+      line-height: 1.7;
     }
-    a { color: var(--accent); text-decoration: none; font-weight: 600; margin-right: 14px; }
-    code { background: #090d1a; padding: 3px 7px; border-radius: 6px; font-size: 0.8rem; }
+    a { color: var(--accent); text-decoration: none; font-weight: 700; margin-right: 11px; }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <strong>👨‍🍳 කුස්සියේ ඇණවුම් පුවරුව (Kitchen Order & Robot Queue)</strong>
+      <strong style="font-size:1.04rem; color:var(--accent);">👨‍🍳 සිරිදේවි හෝටලය — කුස්සියේ ඇණවුම් පුවරුව (Voice KDS)</strong>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <button id="kitchenVoiceBtn" class="voice-btn">🎤 කුස්සියේ කටහඬ පාලනය ON</button>
       <span class="pill" id="robotStatePill">Robot: IDLE</span>
-      <span class="pill" id="tabletBattPill">📱 Head Battery: --</span>
-      <button class="btn-sec" style="flex:0 0 auto;" onclick="toggleAutoDispatch()" id="autoBtn">Auto-Dispatch: ON</button>
+      <span class="pill" id="tabletBattPill">📱 Head: --</span>
+      <button class="act btn-sec" style="flex:0 0 auto;" onclick="toggleAutoDispatch()" id="autoBtn">Auto-Dispatch: ON ✓</button>
     </div>
   </header>
 
   <main>
+    <div id="kitchenVoiceReply" class="voice-bar">
+      🎙️ <b>කුස්සියේ කටහඬ විධාන:</b> "මේස 2 කෑම සූදානම් යවන්න" • "රොබෝව කුස්සියට එවන්න" • "නවතින්න"
+    </div>
+
     <div class="links-card">
-      <strong>🔗 මේස සඳහා QR Menu ලිපින:</strong>
+      <strong>🔗 මේස 1–8 QR මෙනු ලිපින (ආහාර 56ම + Voice):</strong>
       <a href="/menu?table=1" target="_blank">මේස 1</a>
       <a href="/menu?table=2" target="_blank">මේස 2</a>
       <a href="/menu?table=3" target="_blank">මේස 3</a>
       <a href="/menu?table=4" target="_blank">මේස 4</a>
-      <a href="/" target="_blank">🤖 Robot Console</a>
-      <div style="margin-top:6px; color:var(--muted);">
-        බාහිර POS / Webhook API: <code>POST /api/webhook/order</code>
-        <code>{"table_id": 2, "items": [{"name": "Chicken Kottu", "qty": 1}], "auto_dispatch": true}</code>
-      </div>
+      <a href="/menu?table=5" target="_blank">මේස 5</a>
+      <a href="/menu?table=6" target="_blank">මේස 6</a>
+      <a href="/menu?table=7" target="_blank">මේස 7</a>
+      <a href="/menu?table=8" target="_blank">මේස 8</a>
+      <a href="/" target="_blank">🤖 රොබෝ මුහුණත</a>
+      <a href="/markers" target="_blank">🖨️ ArUco මාකර් 0–9</a>
     </div>
 
     <div id="ordersGrid" class="orders-grid"></div>
   </main>
 
+  <script src="/static/voice_control.js"></script>
   <script>
+    if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+      location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
+    }
+
     let autoDispatch = true;
 
     async function setOrderStatus(orderId, status) {
@@ -117,6 +149,12 @@
         body: JSON.stringify({ status }),
       });
       refreshKitchen();
+    }
+
+    function sendWhatsApp(order) {
+      const lines = (order.items || []).map((i) => `• ${i.name} x${i.qty}`).join('%0A');
+      const msg = `*සිරිදේවි හෝටලය - ඇණවුම් #${order.order_id} (මේස ${order.table_id})*%0A${lines}%0A*එකතුව: රු.${order.total_lkr}*`;
+      window.open(`https://wa.me/94768886814?text=${msg}`, '_blank');
     }
 
     async function toggleAutoDispatch() {
@@ -149,7 +187,7 @@
         const orders = ordData.orders || [];
         if (!orders.length) {
           document.getElementById('ordersGrid').innerHTML =
-            '<div class="links-card">දැනට සක්‍රිය ඇණවුම් කිසිවක් නැත. පාරිභෝගිකයින් QR මෙනුවෙන් ඇණවුම් කළ සැණින් මෙහි දිස්වේ.</div>';
+            '<div class="links-card">දැනට සක්‍රිය ඇණවුම් කිසිවක් නැත. පාරිභෝගිකයින් හඬින් හෝ QR මෙනුවෙන් ඇණවුම් කළ සැණින් මෙහි දිස්වේ.</div>';
           return;
         }
 
@@ -161,21 +199,36 @@
           return `
             <div class="order-card ${cls}">
               <div style="display:flex; justify-content:space-between; align-items:center;">
-                <strong style="font-size:1.1rem;">🍽️ මේස අංක ${o.table_id} (#${o.order_id})</strong>
+                <strong style="font-size:1.08rem;">🍽️ මේස අංක ${o.table_id} (#${o.order_id})</strong>
                 <span class="pill">${o.status}</span>
               </div>
               <div style="font-size:0.92rem; line-height:1.5;">${itemsHtml}</div>
               ${o.note ? `<div style="color:#fde68a; font-size:0.83rem;">📝 ${o.note}</div>` : ''}
               <div style="font-size:0.78rem; color:var(--muted);">රු. ${o.total_lkr} • ${o.created_at} (${o.source})</div>
               <div class="btn-row">
-                ${o.status === 'PENDING' ? `<button class="btn-prep" onclick="setOrderStatus(${o.order_id}, 'PREPARING')">👨‍🍳 පිසිමින්</button>` : ''}
-                ${(o.status === 'PENDING' || o.status === 'PREPARING') ? `<button class="btn-ready" onclick="setOrderStatus(${o.order_id}, 'READY_FOR_ROBOT')">🤖 රොබෝවා යවන්න</button>` : ''}
-                ${o.status === 'DELIVERING' ? `<button class="btn-sec" onclick="setOrderStatus(${o.order_id}, 'DELIVERED')">✅ ලබා දුන්නා</button>` : ''}
+                ${o.status === 'PENDING' ? `<button class="act btn-prep" onclick="setOrderStatus(${o.order_id}, 'PREPARING')">👨‍🍳 පිසිමින්</button>` : ''}
+                ${(o.status === 'PENDING' || o.status === 'PREPARING') ? `<button class="act btn-ready" onclick='setOrderStatus(${o.order_id}, "READY_FOR_ROBOT")'>🤖 රොබෝවා යවන්න</button>` : ''}
+                ${o.status === 'DELIVERING' ? `<button class="act btn-sec" onclick="setOrderStatus(${o.order_id}, 'DELIVERED')">✅ ලබා දුන්නා</button>` : ''}
+                <button class="act btn-sec" style="flex:0 0 auto;" onclick='sendWhatsApp(${JSON.stringify(o)})'>📲 WhatsApp</button>
               </div>
             </div>`;
         }).join('');
       } catch (_) {}
     }
+
+    WaiterVoiceController.init({
+      buttonId: 'kitchenVoiceBtn',
+      surface: 'kitchen',
+      getTableId: () => 1,
+      getCart: () => [],
+      onResponse: (data) => {
+        if (data.reply) {
+          document.getElementById('kitchenVoiceReply').textContent =
+            `🤖 "${data.transcript || ''}" → ${data.reply}`;
+        }
+        refreshKitchen();
+      },
+    });
 
     setInterval(refreshKitchen, 1500);
     refreshKitchen();

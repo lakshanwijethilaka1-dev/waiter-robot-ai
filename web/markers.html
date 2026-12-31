@@ -2,53 +2,23 @@
 <html lang="si">
 <head>
   <meta charset="UTF-8" />
-  <title>Printable ArUco Markers & Calibration Sheet — Waiter Robot AI</title>
+  <title>සිරිදේවි හෝටලය — ArUco මාකර් (0–9) සහ Calibration පත්‍රිකාව</title>
   <style>
-    body {
-      font-family: system-ui, -apple-system, "Noto Sans Sinhala", sans-serif;
-      margin: 20px;
-      color: #111;
-      background: #f8fafc;
-    }
+    body { font-family: system-ui, -apple-system, "Noto Sans Sinhala", sans-serif; margin: 20px; color: #111; background: #f8fafc; }
     .toolbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #0f172a;
-      color: #fff;
-      padding: 12px 18px;
-      border-radius: 12px;
-      margin-bottom: 20px;
+      display: flex; justify-content: space-between; align-items: center;
+      background: #0f172a; color: #fff; padding: 12px 18px; border-radius: 12px; margin-bottom: 20px;
     }
     .toolbar button {
-      padding: 10px 18px;
-      border-radius: 8px;
-      border: none;
-      background: #38bdf8;
-      color: #04121f;
-      font-weight: 700;
-      cursor: pointer;
+      padding: 10px 18px; border-radius: 8px; border: none;
+      background: #00e5ff; color: #04121f; font-weight: 800; cursor: pointer;
     }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 22px;
-    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
     .marker-box {
-      background: #fff;
-      border: 2px dashed #94a3b8;
-      border-radius: 12px;
-      padding: 16px;
-      text-align: center;
-      page-break-inside: avoid;
+      background: #fff; border: 2px dashed #94a3b8; border-radius: 12px;
+      padding: 16px; text-align: center; page-break-inside: avoid;
     }
-    .marker-box img {
-      width: 16cm;
-      max-width: 100%;
-      height: auto;
-    }
-    .marker-box h3 { margin: 8px 0 4px; }
-    .marker-box p { margin: 0; color: #475569; font-size: 0.9rem; }
+    .marker-box img { width: 15cm; max-width: 100%; height: auto; }
     @media print {
       body { background: #fff; margin: 0; }
       .toolbar { display: none; }
@@ -59,43 +29,24 @@
 <body>
   <div class="toolbar">
     <div>
-      <strong>🖨️ ArUco Markers (DICT_4X4_50) & 9x6 Chessboard</strong><br />
-      <small>මේසවල සහ කුස්සියේ රොබෝවාගේ කැමරා මට්ටමට (උසට) සවි කරන්න.</small>
+      <strong>🖨️ සිරිදේවි හෝටලය — ArUco මාකර් (ID 0 කුස්සිය, ID 1–8 මේස, ID 9 බාර් එක)</strong><br />
+      <small>රොබෝවාගේ කැමරා මට්ටමට පෙනෙන සේ මුද්‍රණය කර අලවන්න.</small>
     </div>
-    <button onclick="window.print()">Print / Save as PDF</button>
+    <button onclick="window.print()">Print / Save PDF</button>
   </div>
 
   <div class="grid">
-    <div class="marker-box">
-      <img src="/markers_static/aruco_id_0.png" alt="ArUco ID 0" />
-      <h3>ID 0 — කුස්සිය (Kitchen / Home Base)</h3>
-      <p>රොබෝවා ආහාර රැගෙන පිටත් වන සහ ආපසු පැමිණෙන ස්ථානය</p>
-    </div>
-    <div class="marker-box">
-      <img src="/markers_static/aruco_id_1.png" alt="ArUco ID 1" />
-      <h3>ID 1 — මේස අංක 1 (Table 1)</h3>
-      <p>පළමු මේසයේ ඉදිරිපස සවි කරන්න</p>
-    </div>
-    <div class="marker-box">
-      <img src="/markers_static/aruco_id_2.png" alt="ArUco ID 2" />
-      <h3>ID 2 — මේස අංක 2 (Table 2)</h3>
-      <p>දෙවන මේසයේ ඉදිරිපස සවි කරන්න</p>
-    </div>
-    <div class="marker-box">
-      <img src="/markers_static/aruco_id_3.png" alt="ArUco ID 3" />
-      <h3>ID 3 — මේස අංක 3 (Table 3)</h3>
-      <p>තෙවන මේසයේ ඉදිරිපස සවි කරන්න</p>
-    </div>
-    <div class="marker-box">
-      <img src="/markers_static/aruco_id_4.png" alt="ArUco ID 4" />
-      <h3>ID 4 — මේස අංක 4 (Table 4)</h3>
-      <p>සිව්වන මේසයේ ඉදිරිපස සවි කරන්න</p>
-    </div>
-    <div class="marker-box">
-      <img src="/markers_static/calibration_chessboard_9x6.png" alt="9x6 Chessboard" />
-      <h3>Camera Calibration Chessboard (9x6 Inner Corners)</h3>
-      <p>කැමරාව Calibrate කිරීමට විවිධ කෝණ 5–8කින් ඡායාරූප ගන්න</p>
-    </div>
+    <div class="marker-box"><img src="/markers_static/aruco_id_0.png" /><h3>ID 0 — මුළුතැන්ගෙය (Kitchen)</h3></div>
+    <div class="marker-box"><img src="/markers_static/aruco_id_1.png" /><h3>ID 1 — මේස අංක 1</h3></div>
+    <div class="marker-box"><img src="/markers_static/aruco_id_2.png" /><h3>ID 2 — මේස අංක 2</h3></div>
+    <div class="marker-box"><img src="/markers_static/aruco_id_3.png" /><h3>ID 3 — මේස අංක 3</h3></div>
+    <div class="marker-box"><img src="/markers_static/aruco_id_4.png" /><h3>ID 4 — මේස අංක 4</h3></div>
+    <div class="marker-box"><img src="/markers_static/aruco_id_5.png" /><h3>ID 5 — මේස අංක 5</h3></div>
+    <div class="marker-box"><img src="/markers_static/aruco_id_6.png" /><h3>ID 6 — මේස අංක 6</h3></div>
+    <div class="marker-box"><img src="/markers_static/aruco_id_7.png" /><h3>ID 7 — මේස අංක 7</h3></div>
+    <div class="marker-box"><img src="/markers_static/aruco_id_8.png" /><h3>ID 8 — මේස අංක 8</h3></div>
+    <div class="marker-box"><img src="/markers_static/aruco_id_9.png" /><h3>ID 9 — බාර් එක (Bar)</h3></div>
+    <div class="marker-box"><img src="/markers_static/calibration_chessboard_9x6.png" /><h3>9x6 Camera Calibration Chessboard</h3></div>
   </div>
 </body>
 </html>

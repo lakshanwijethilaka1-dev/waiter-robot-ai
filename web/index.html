@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Waiter Robot AI — Full Phone/Tablet Head & Control Suite</title>
+  <title>රොබෝ සිරි — සිරිදේවි හෝටලය (Full Voice AI + ArUco + All Phone/Tab Sensors)</title>
   <style>
     :root {
-      --bg: #0b1020;
-      --panel: #151c33;
-      --panel-2: #1d2747;
+      --bg: #070b16;
+      --panel: #131c33;
+      --panel-2: #1c2847;
       --text: #f1f5f9;
       --muted: #94a3b8;
-      --accent: #38bdf8;
+      --accent: #00e5ff;
       --green: #22c55e;
       --amber: #f59e0b;
       --red: #ef4444;
@@ -31,55 +31,55 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 11px 15px;
+      padding: 10px 14px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
       z-index: 20;
     }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1rem; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1rem; color: var(--accent); }
     .badge {
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
       background: var(--panel-2);
       border: 1px solid var(--border);
     }
-    .badge.nav { background: rgba(56, 189, 248, 0.18); color: var(--accent); border-color: var(--accent); }
+    .badge.nav { background: rgba(0, 229, 255, 0.18); color: var(--accent); border-color: var(--accent); }
     .badge.wait { background: rgba(34, 197, 94, 0.2); color: var(--green); border-color: var(--green); }
     .badge.stop { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border-color: var(--red); }
 
     .tabs {
       display: flex;
-      gap: 8px;
-      padding: 10px 15px 0;
-      max-width: 1120px;
+      gap: 7px;
+      padding: 9px 14px 0;
+      max-width: 1180px;
       margin: 0 auto;
       flex-wrap: wrap;
     }
     .tab-btn {
-      flex: 1 1 150px;
-      padding: 10px 12px;
+      flex: 1 1 140px;
+      padding: 10px 11px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--panel);
       color: var(--muted);
-      font-weight: 700;
-      font-size: 0.88rem;
+      font-weight: 800;
+      font-size: 0.85rem;
       cursor: pointer;
       text-align: center;
       text-decoration: none;
     }
-    .tab-btn.active { background: var(--accent); color: #06121f; border-color: var(--accent); }
+    .tab-btn.active { background: var(--accent); color: #04131c; border-color: var(--accent); }
 
     main {
-      max-width: 1120px;
+      max-width: 1180px;
       margin: 0 auto;
-      padding: 13px 15px 36px;
+      padding: 12px 14px 36px;
       display: grid;
-      gap: 13px;
+      gap: 12px;
     }
     .card {
       background: var(--panel);
@@ -89,8 +89,7 @@
     }
     .card h3 {
       margin: 0 0 10px;
-      font-size: 0.96rem;
-      color: #e2e8f0;
+      font-size: 0.95rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -99,91 +98,74 @@
     }
     .hidden { display: none !important; }
 
-    /* Robot Animated Face Display */
+    /* Robot Siri Animated Face */
     .face-box {
-      background: radial-gradient(circle at 50% 35%, #19254a, #080c18);
+      background: radial-gradient(circle at 50% 35%, #13294b, #060913);
       border-radius: 22px;
-      padding: 24px 16px;
+      padding: 22px 16px;
       text-align: center;
-      border: 1px solid var(--border);
+      border: 1px solid rgba(0, 229, 255, 0.25);
     }
     .eyes {
       display: flex;
       justify-content: center;
-      gap: 50px;
+      gap: 52px;
       margin: 8px 0 16px;
     }
     .eye {
-      width: 72px;
-      height: 72px;
+      width: 74px;
+      height: 74px;
       background: var(--accent);
       border-radius: 50%;
-      box-shadow: 0 0 30px rgba(56, 189, 248, 0.7);
-      transition: transform 0.18s ease, height 0.15s ease, background 0.25s ease;
+      box-shadow: 0 0 34px rgba(0, 229, 255, 0.75);
+      transition: transform 0.16s ease, height 0.14s ease, background 0.25s ease;
     }
-    .eye.blink { height: 8px !important; margin-top: 32px; margin-bottom: 32px; }
-    .face-box.warn .eye { background: var(--amber); box-shadow: 0 0 30px rgba(245, 158, 11, 0.75); }
-    .face-box.stop .eye { background: var(--red); box-shadow: 0 0 30px rgba(239, 68, 68, 0.75); }
+    .eye.blink { height: 8px !important; margin-top: 33px; margin-bottom: 33px; }
+    .face-box.warn .eye { background: var(--amber); box-shadow: 0 0 32px rgba(245, 158, 11, 0.75); }
+    .face-box.stop .eye { background: var(--red); box-shadow: 0 0 32px rgba(239, 68, 68, 0.75); }
     .face-box.happy .eye {
       background: var(--green);
       height: 38px;
       border-radius: 42px 42px 12px 12px;
-      box-shadow: 0 0 30px rgba(34, 197, 94, 0.75);
+      box-shadow: 0 0 32px rgba(34, 197, 94, 0.75);
     }
-    .speech-line { font-size: 1.18rem; font-weight: 700; margin: 8px 0 4px; min-height: 1.5em; }
-    .speech-sub { color: var(--muted); font-size: 0.86rem; }
+    .speech-line { font-size: 1.16rem; font-weight: 800; margin: 6px 0 4px; min-height: 1.5em; color: #e0f2fe; }
+    .speech-sub { color: var(--muted); font-size: 0.83rem; }
 
-    .pickup-row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 15px;
-    }
+    .pickup-row { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 14px; }
     .pickup-btn {
       flex: 2 1 220px;
-      padding: 17px;
-      font-size: 1.12rem;
+      padding: 16px;
+      font-size: 1.08rem;
       font-weight: 800;
       border: none;
-      border-radius: 15px;
+      border-radius: 14px;
       background: var(--green);
       color: #04130a;
       cursor: pointer;
-      box-shadow: 0 0 24px rgba(34, 197, 94, 0.4);
     }
     .menu-open-btn {
-      flex: 1 1 160px;
-      padding: 17px;
-      font-size: 1rem;
+      flex: 1 1 180px;
+      padding: 15px;
+      font-size: 0.98rem;
       font-weight: 800;
-      border: 1px solid var(--accent);
-      border-radius: 15px;
-      background: rgba(56, 189, 248, 0.16);
-      color: var(--accent);
+      border: 1.5px solid var(--accent);
+      border-radius: 14px;
+      background: rgba(0, 229, 255, 0.14);
+      color: #7ef4ff;
       cursor: pointer;
     }
 
-    /* Sensor strip showing all active Phone/Tablet hardware */
-    .sensor-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      justify-content: center;
-      margin-top: 14px;
-    }
+    .sensor-pills { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 13px; }
     .s-pill {
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       padding: 4px 9px;
       border-radius: 999px;
       background: rgba(255,255,255,0.06);
       color: var(--muted);
       border: 1px solid var(--border);
     }
-    .s-pill.on {
-      background: rgba(34, 197, 94, 0.16);
-      color: #86efac;
-      border-color: rgba(34, 197, 94, 0.45);
-    }
+    .s-pill.on { background: rgba(34, 197, 94, 0.18); color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
 
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
     button.btn {
@@ -192,39 +174,36 @@
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--text);
-      font-weight: 600;
-      font-size: 0.89rem;
+      font-weight: 700;
+      font-size: 0.88rem;
       cursor: pointer;
       flex: 1 1 135px;
     }
     button.btn.primary { background: var(--accent); color: #04121f; border-color: var(--accent); font-weight: 800; }
     button.btn.success { background: var(--green); color: #04130a; border-color: var(--green); font-weight: 800; }
     button.btn.danger { background: var(--red); color: #fff; border-color: var(--red); font-weight: 800; }
-    button.btn.active-toggle { outline: 2px solid var(--green); background: rgba(34, 197, 94, 0.2); }
+    button.btn.active-toggle, button.btn[data-vstate="listening"] { outline: 2px solid var(--green); background: rgba(34, 197, 94, 0.22); color: #86efac; }
+    button.btn[data-vstate="recording"] { outline: 2px solid var(--red); background: rgba(239, 68, 68, 0.28); }
 
     .tables-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-      gap: 9px;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 8px;
     }
     .table-card {
-      padding: 14px 10px;
-      border-radius: 14px;
+      padding: 12px 8px;
+      border-radius: 13px;
       background: var(--panel-2);
       border: 1px solid var(--border);
       color: var(--text);
-      font-weight: 700;
-      font-size: 0.96rem;
+      font-weight: 800;
+      font-size: 0.9rem;
       cursor: pointer;
       text-align: center;
     }
-    .table-card span { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 500; margin-top: 3px; }
+    .table-card span { display: block; font-size: 0.7rem; color: var(--muted); font-weight: 500; margin-top: 2px; }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 13px;
-    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 13px; }
     .video-wrap {
       background: #050811;
       border-radius: 12px;
@@ -239,8 +218,8 @@
 
     .dpad {
       display: grid;
-      grid-template-columns: repeat(3, 72px);
-      grid-template-rows: repeat(3, 60px);
+      grid-template-columns: repeat(3, 70px);
+      grid-template-rows: repeat(3, 58px);
       gap: 8px;
       justify-content: center;
       margin: 8px auto;
@@ -257,15 +236,10 @@
     }
     .dpad button:active { background: var(--accent); color: #04121f; }
 
-    .stat-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      font-size: 0.84rem;
-    }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: 0.83rem; }
     .stat-item { background: var(--panel-2); padding: 8px 10px; border-radius: 10px; }
-    .stat-item label { display: block; color: var(--muted); font-size: 0.72rem; }
-    .stat-item strong { font-size: 0.94rem; }
+    .stat-item label { display: block; color: var(--muted); font-size: 0.71rem; }
+    .stat-item strong { font-size: 0.92rem; }
 
     input[type="text"], select {
       width: 100%;
@@ -274,32 +248,74 @@
       border: 1px solid var(--border);
       background: #0d1326;
       color: var(--text);
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
     .input-group { display: flex; gap: 8px; margin-top: 8px; }
-    .notice {
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(245, 158, 11, 0.45);
-      color: #fde68a;
-      padding: 10px 12px;
-      border-radius: 12px;
-      font-size: 0.83rem;
-      line-height: 1.45;
+    .log-list { max-height: 150px; overflow-y: auto; font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
+    a.link { color: var(--accent); text-decoration: none; font-weight: 700; }
+
+    /* FULL-SCREEN ALL-56-FOODS-AT-ONCE VOICE MENU OVERLAY RIGHT ON ROBOT HEAD */
+    .menu-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(5, 9, 18, 0.98);
+      display: flex;
+      flex-direction: column;
     }
-    .log-list {
-      max-height: 155px;
+    .menu-overlay-hdr {
+      padding: 10px 14px;
+      background: #11192e;
+      border-bottom: 1px solid rgba(0,229,255,0.3);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .menu-overlay-body {
+      flex: 1;
       overflow-y: auto;
-      font-size: 0.79rem;
-      color: var(--muted);
-      display: grid;
-      gap: 4px;
+      padding: 12px;
     }
-    a.link { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .all-foods-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+      gap: 9px;
+    }
+    .fcard {
+      background: #131d36;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .fcard.in-cart { border: 2px solid var(--green); box-shadow: 0 0 14px rgba(34,197,94,0.3); }
+    .fcard img { width: 100%; height: 84px; object-fit: cover; background: #090e1c; }
+    .fcard-b { padding: 7px 8px; }
+    .fcard-si { font-weight: 800; font-size: 0.85rem; }
+    .fcard-en { font-size: 0.7rem; color: var(--muted); }
+    .fcard-ft { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px 8px; }
+    .fcard-ft button {
+      width: 27px; height: 27px; border-radius: 7px; border: none;
+      background: var(--accent); color: #03121c; font-weight: 800; cursor: pointer;
+    }
+    .menu-overlay-ftr {
+      padding: 10px 14px;
+      background: #0e1528;
+      border-top: 1px solid rgba(0,229,255,0.3);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">🤖 Waiter Robot AI</div>
+    <div class="brand">🤖 රොබෝ සිරි — සිරිදේවි හෝටලය</div>
     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
       <span id="queueBadge" class="badge">Queue: 0</span>
       <span id="fpsBadge" class="badge">0 FPS</span>
@@ -308,41 +324,38 @@
   </header>
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('onboard')" id="tabOnboard">📱 රොබෝ මුහුණත (All Phone/Tab Sensors)</button>
-    <button class="tab-btn" onclick="switchTab('console')" id="tabConsole">🎛️ පාලන සහ Vision HUD</button>
-    <a class="tab-btn" href="/kitchen" target="_blank">👨‍🍳 කුස්සිය (Kitchen Queue)</a>
-    <a class="tab-btn" href="/menu?table=1" target="_blank">🍽️ QR Menu</a>
+    <button class="tab-btn active" onclick="switchTab('onboard')" id="tabOnboard">📱 රොබෝ මුහුණත (Voice + Sensors)</button>
+    <button class="tab-btn" onclick="openMenuOverlay(true)">🍽️ ආහාර 56 මෙනුව (එකවර)</button>
+    <button class="tab-btn" onclick="switchTab('console')" id="tabConsole">🎛️ Vision HUD & පාලනය</button>
+    <a class="tab-btn" href="/kitchen" target="_blank">👨‍🍳 කුස්සිය (Voice KDS)</a>
   </div>
 
   <main>
-    <div id="httpsNotice" class="notice hidden"></div>
-
-    <!-- ONBOARD ROBOT HEAD DISPLAY + FULL PHONE/TABLET HARDWARE SUITE -->
+    <!-- ONBOARD ROBOT HEAD DISPLAY + HANDS-FREE VOICE + ALL SENSORS -->
     <section id="panelOnboard" class="card">
       <div id="faceBox" class="face-box">
         <div class="eyes">
           <div class="eye" id="leftEye"></div>
           <div class="eye" id="rightEye"></div>
         </div>
-        <div class="speech-line" id="speechSi">වේටර් රොබෝ පද්ධතිය සූදානම්.</div>
-        <div class="speech-sub" id="speechEn">Waiter robot system is ready.</div>
+        <div class="speech-line" id="speechSi">ආයුබෝවන්! මම සිරිදේවි හෝටලයේ රොබෝ සිරි.</div>
+        <div class="speech-sub" id="speechEn">"මෙනු එක", "චිකන් කොත්තු දෙකක්", "මේස 2ට යන්න", "කුස්සියට එන්න" කටහඬින් කියන්න!</div>
 
         <div class="pickup-row">
           <button id="pickupBtn" class="pickup-btn hidden" onclick="confirmPickup()">
             ✅ ආහාර ලබා ගත්තා — ආපසු කුස්සියට යවන්න
           </button>
-          <button class="menu-open-btn" onclick="openTouchMenu()">
-            🍽️ තිරයෙන් ආහාර ඇණවුම් කරන්න
+          <button class="menu-open-btn" onclick="openMenuOverlay(true)">
+            🍽️ ආහාර 56 මෙනුව මෙතැනම විවෘත කරන්න ("මෙනු එක")
           </button>
         </div>
 
-        <!-- Live Phone/Tablet Hardware Utilization Strip -->
         <div class="sensor-pills">
+          <span class="s-pill" id="pillVoice">🎙️ Voice: OFF</span>
           <span class="s-pill" id="pillCam">📷 Camera: OFF</span>
           <span class="s-pill" id="pillTorch">🔦 Auto-Torch: OFF</span>
           <span class="s-pill" id="pillImu">🧭 IMU Gyro: --</span>
           <span class="s-pill" id="pillAccel">💥 Bump Guard: OFF</span>
-          <span class="s-pill" id="pillMic">🎤 Mic dB: --</span>
           <span class="s-pill" id="pillWake">🔆 WakeLock: OFF</span>
           <span class="s-pill" id="pillBatt">🔋 Battery: --</span>
         </div>
@@ -350,26 +363,32 @@
 
       <div style="margin-top:12px;" class="btn-row">
         <button id="activateAllBtn" class="btn success" onclick="activateAllPhoneHardware()">
-          🚀 රොබෝ මුහුණතේ සියලු සෙන්සර් ON කරන්න (Cam + IMU + Mic + WakeLock + Fullscreen)
+          🚀 රොබෝ සිරි ආරම්භ කරන්න (Hands-Free පිරිමි කටහඬ + Camera + IMU + WakeLock ON)
         </button>
       </div>
 
       <div style="margin-top:8px;" class="btn-row">
-        <button id="camToggleBtn" class="btn primary" onclick="togglePhoneCamera()">📷 Camera ON/OFF</button>
-        <select id="camFacing" style="flex:0 1 150px;">
+        <button id="headVoiceBtn" class="btn primary">🎤 Hands-Free කටහඬ ON/OFF</button>
+        <button id="camToggleBtn" class="btn" onclick="togglePhoneCamera()">📷 Camera ON/OFF</button>
+        <select id="camFacing" style="flex:0 1 140px;">
           <option value="environment">Rear Camera</option>
           <option value="user">Front Camera</option>
         </select>
-        <button id="torchBtn" class="btn" style="flex:0 1 135px;" onclick="toggleTorchManual()">🔦 Torch</button>
-        <button id="micBtn" class="btn" onclick="toggleVoiceRecognition()">🎤 හඬ විධාන (Speak)</button>
-        <select id="voiceLang" style="flex:0 1 135px;">
-          <option value="si-LK">සිංහල (si-LK)</option>
-          <option value="en-US">English (en-US)</option>
+        <button id="torchBtn" class="btn" style="flex:0 1 115px;" onclick="toggleTorchManual()">🔦 Torch</button>
+        <select id="activeTableSelect" style="flex:0 1 120px;">
+          <option value="1">මේස 1</option>
+          <option value="2">මේස 2</option>
+          <option value="3">මේස 3</option>
+          <option value="4">මේස 4</option>
+          <option value="5">මේස 5</option>
+          <option value="6">මේස 6</option>
+          <option value="7">මේස 7</option>
+          <option value="8">මේස 8</option>
         </select>
       </div>
 
       <div class="input-group">
-        <input type="text" id="voiceTextInput" placeholder='විධානයක් කියන්න හෝ ලියන්න ("මේස අංක 2", "කුස්සියට එන්න", "නවතින්න")' onkeydown="if(event.key==='Enter')sendTextCommand()" />
+        <input type="text" id="voiceTextInput" placeholder='කටහඬින් කියන්න හෝ මෙහි ලියන්න ("මෙනු එක", "චිකන් කොත්තු 2ක් දාන්න", "මේස 3ට යන්න")' onkeydown="if(event.key==='Enter')sendTextCommand()" />
         <button class="btn primary" style="flex:0 0 auto;" onclick="sendTextCommand()">යවන්න</button>
       </div>
 
@@ -377,39 +396,44 @@
       <canvas id="captureCanvas" width="480" height="360" class="hidden"></canvas>
     </section>
 
-    <!-- QUICK TABLE DISPATCH & EMERGENCY STOP -->
+    <!-- ALL 8 TABLES + KITCHEN + BAR DISPATCH -->
     <section class="card">
       <h3>
-        <span>🍽️ මේස වෙත යැවීම (ArUco + Obstacle Bypass)</span>
-        <a class="link" href="/markers" target="_blank">🖨️ Print ArUco Markers</a>
+        <span>🍽️ මේස 1–8 සහ මුළුතැන්ගෙය වෙත යැවීම (ArUco Navigation)</span>
+        <a class="link" href="/markers" target="_blank">🖨️ Print ArUco 0–9</a>
       </h3>
       <div class="tables-grid">
-        <button class="table-card" onclick="dispatchTable(1)">මේස අංක 1<span>ArUco ID 1</span></button>
-        <button class="table-card" onclick="dispatchTable(2)">මේස අංක 2<span>ArUco ID 2</span></button>
-        <button class="table-card" onclick="dispatchTable(3)">මේස අංක 3<span>ArUco ID 3</span></button>
-        <button class="table-card" onclick="dispatchTable(4)">මේස අංක 4<span>ArUco ID 4</span></button>
-        <button class="table-card" style="border-color:rgba(56,189,248,0.45);" onclick="dispatchTable(0)">🏠 කුස්සිය (Home)<span>ArUco ID 0</span></button>
+        <button class="table-card" onclick="dispatchTable(1)">මේස 1<span>ID 1</span></button>
+        <button class="table-card" onclick="dispatchTable(2)">මේස 2<span>ID 2</span></button>
+        <button class="table-card" onclick="dispatchTable(3)">මේස 3<span>ID 3</span></button>
+        <button class="table-card" onclick="dispatchTable(4)">මේස 4<span>ID 4</span></button>
+        <button class="table-card" onclick="dispatchTable(5)">මේස 5<span>ID 5</span></button>
+        <button class="table-card" onclick="dispatchTable(6)">මේස 6<span>ID 6</span></button>
+        <button class="table-card" onclick="dispatchTable(7)">මේස 7<span>ID 7</span></button>
+        <button class="table-card" onclick="dispatchTable(8)">මේස 8<span>ID 8</span></button>
+        <button class="table-card" style="border-color:rgba(0,229,255,0.5);" onclick="dispatchTable(0)">🏠 කුස්සිය<span>ID 0</span></button>
+        <button class="table-card" onclick="dispatchTable(9)">🍹 බාර් එක<span>ID 9</span></button>
       </div>
-      <div class="btn-row" style="margin-top:11px;">
-        <button class="btn danger" onclick="emergencyStop()">🛑 හදිසි නැවතුම (EMERGENCY STOP)</button>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn danger" onclick="emergencyStop()">🛑 හදිසි නැවතුම (STOP)</button>
         <button class="btn" style="flex:0 1 150px;" onclick="resetIdle()">↺ Reset IDLE</button>
       </div>
     </section>
 
-    <!-- FULL CONSOLE: OPEN-CV HUD, MANUAL D-PAD, TELEMETRY -->
+    <!-- CONSOLE HUD & MANUAL D-PAD -->
     <section id="panelConsole" class="grid-2 hidden">
       <div class="card">
         <h3>
-          <span>👁️ OpenCV ArUco + Floor Free-Space HUD</span>
+          <span>👁️ OpenCV ArUco 3D Pose HUD</span>
           <span id="calibBadge" class="badge">Default Lens</span>
         </h3>
         <div class="video-wrap">
           <img id="hudStream" src="/api/video_feed" alt="OpenCV ArUco Feed" />
         </div>
-        <div style="margin-top:9px; font-size:0.82rem; color:var(--muted);" id="detectedList">
+        <div style="margin-top:8px; font-size:0.82rem; color:var(--muted);" id="detectedList">
           Detected markers: none
         </div>
-        <div class="input-group" style="margin-top:9px;">
+        <div class="input-group" style="margin-top:8px;">
           <input type="text" id="ipWebcamUrl" placeholder="IP Webcam URL (http://10.101.40.55:8080/video හෝ phone_browser)" />
           <button class="btn" style="flex:0 0 auto;" onclick="saveCameraSource()">Save</button>
         </div>
@@ -420,7 +444,7 @@
       </div>
 
       <div class="card">
-        <h3>🕹️ Manual D-Pad & Full Sensor Telemetry</h3>
+        <h3>🕹️ Manual D-Pad & Telemetry</h3>
         <div class="dpad">
           <div></div>
           <button onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▲</button>
@@ -432,80 +456,72 @@
           <button onpointerdown="manualMove('backward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▼</button>
           <div></div>
         </div>
-
         <div class="stat-grid" style="margin-top:10px;">
-          <div class="stat-item">
-            <label>TB6612FNG Motors (L / R)</label>
-            <strong id="motorStat">0.00 / 0.00</strong>
-          </div>
-          <div class="stat-item">
-            <label>Ultrasonic ඉදිරි දුර</label>
-            <strong id="ultraStat">-- cm</strong>
-          </div>
-          <div class="stat-item">
-            <label>Phone IMU Heading / Roll</label>
-            <strong id="imuStat">--</strong>
-          </div>
-          <div class="stat-item">
-            <label>Navigation / Bypass</label>
-            <strong id="navActionStat">IDLE</strong>
-          </div>
+          <div class="stat-item"><label>Motors (L / R)</label><strong id="motorStat">0.00 / 0.00</strong></div>
+          <div class="stat-item"><label>Ultrasonic දුර</label><strong id="ultraStat">-- cm</strong></div>
+          <div class="stat-item"><label>Phone IMU Gyro</label><strong id="imuStat">--</strong></div>
+          <div class="stat-item"><label>Navigation</label><strong id="navActionStat">IDLE</strong></div>
         </div>
-
-        <h3 style="margin-top:13px;">📜 ක්‍රියාකාරකම් සටහන (Events)</h3>
+        <h3 style="margin-top:12px;">📜 Events</h3>
         <div id="eventLog" class="log-list"></div>
       </div>
     </section>
   </main>
 
+  <!-- FULL-SCREEN ALL-56-ITEMS-AT-ONCE VOICE MENU DRAWER -->
+  <section id="menuOverlay" class="menu-overlay hidden">
+    <div class="menu-overlay-hdr">
+      <div>
+        <strong style="color:var(--accent); font-size:1rem;">🍽️ සිරිදේවි හෝටලය — ආහාර වර්ග 56ම එකවර</strong>
+        <span id="overlayVoiceHint" style="font-size:0.78rem; color:#86efac; margin-left:8px;">🎙️ කෑම නම කටහඬින් කියන්න ("චිකන් කොත්තු දෙකක්")</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="text" id="overlaySearch" placeholder="සොයන්න..." style="width:140px; padding:6px 10px;" oninput="renderOverlayFoods()" />
+        <button class="btn" style="flex:0 0 auto; padding:7px 12px;" onclick="openMenuOverlay(false)">🤖 ආපසු මුහුණට</button>
+      </div>
+    </div>
+    <div class="menu-overlay-body">
+      <div id="overlayFoodsGrid" class="all-foods-grid"></div>
+    </div>
+    <div class="menu-overlay-ftr">
+      <div>
+        <div id="overlayCartSummary" style="font-size:0.76rem; color:var(--muted);">කිසිවක් තෝරා නැත</div>
+        <strong id="overlayTotal" style="font-size:1.12rem; color:var(--accent);">රු. 0</strong>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" style="flex:0 0 auto;" onclick="headCart={}; renderOverlayFoods();">මකන්න</button>
+        <button class="btn success" style="flex:0 0 auto;" onclick="submitHeadOrder()">✅ ඇණවුම යවන්න ("ඕඩර් එක දාන්න")</button>
+      </div>
+    </div>
+  </section>
+
   <audio id="ttsAudio" preload="auto"></audio>
-
+  <script src="/static/voice_control.js"></script>
   <script>
-    let camStream = null;
-    let camWs = null;
-    let camTimer = null;
-    let sensorWs = null;
-    let sensorTimer = null;
-    let wakeLockObj = null;
-    let audioCtx = null;
-    let micAnalyser = null;
-    let torchActive = false;
-    let manualTorchOverride = null;
-    let lastSpeechSeq = 0;
-    let recognition = null;
-    let isListening = false;
-    let currentTargetTable = 1;
-
-    // Live Phone/Tablet hardware state streamed at 10 Hz to Raspberry Pi
-    const phoneTelemetry = {
-      heading_deg: null,
-      pitch_deg: 0,
-      roll_deg: 0,
-      accel_g: 0,
-      impact: false,
-      battery_pct: null,
-      charging: false,
-      mic_level: 0,
-      torch_on: false,
-      wake_lock: false,
-    };
-
-    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-      const httpsUrl = `https://${location.hostname}:8443`;
-      const el = document.getElementById('httpsNotice');
-      el.classList.remove('hidden');
-      el.innerHTML = `💡 Phone/Tab හි <b>Camera, Mic, Torch, Gyroscope, Accelerometer, WakeLock</b> සියල්ල ක්‍රියාත්මක කිරීමට HTTPS ලිපිනය විවෘත කරන්න: <a class="link" href="${httpsUrl}">${httpsUrl}</a> (Advanced → Proceed තෝරන්න).`;
+    if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+      location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
     }
 
-    // Natural robot eye blinking every 4s
+    let camStream = null, camWs = null, camTimer = null;
+    let sensorWs = null, sensorTimer = null;
+    let torchActive = false, manualTorchOverride = null;
+    let lastSpeechSeq = 0;
+    let allMenuItems = [];
+    let headCart = {};
+
+    const phoneTelemetry = {
+      heading_deg: null, pitch_deg: 0, roll_deg: 0, accel_g: 0, impact: false,
+      battery_pct: null, charging: false, mic_level: 0, torch_on: false, wake_lock: false,
+    };
+
     setInterval(() => {
       document.getElementById('leftEye').classList.add('blink');
       document.getElementById('rightEye').classList.add('blink');
       setTimeout(() => {
         document.getElementById('leftEye').classList.remove('blink');
         document.getElementById('rightEye').classList.remove('blink');
-      }, 150);
-    }, 4200);
+      }, 145);
+    }, 4100);
 
     function switchTab(mode) {
       document.getElementById('tabOnboard').classList.toggle('active', mode === 'onboard');
@@ -514,9 +530,81 @@
       document.getElementById('panelConsole').classList.toggle('hidden', mode !== 'console');
     }
 
-    function openTouchMenu() {
-      const tbl = (currentTargetTable >= 1 && currentTargetTable <= 4) ? currentTargetTable : 1;
-      window.open(`/menu?table=${tbl}`, '_blank');
+    async function loadHeadMenu() {
+      const res = await fetch('/api/menu');
+      const data = await res.json();
+      allMenuItems = data.menu || [];
+      renderOverlayFoods();
+    }
+
+    function openMenuOverlay(show) {
+      document.getElementById('menuOverlay').classList.toggle('hidden', !show);
+      if (show) renderOverlayFoods();
+    }
+
+    function changeHeadQty(id, delta) {
+      headCart[id] = Math.max(0, (headCart[id] || 0) + delta);
+      renderOverlayFoods();
+    }
+
+    function getHeadCartArray() {
+      return Object.entries(headCart).filter(([_, q]) => q > 0).map(([id, qty]) => ({ id, qty }));
+    }
+
+    function renderOverlayFoods() {
+      const q = (document.getElementById('overlaySearch').value || '').trim().toLowerCase();
+      let total = 0;
+      const parts = [];
+      allMenuItems.forEach((m) => {
+        const qty = headCart[m.id] || 0;
+        if (qty > 0) {
+          total += qty * m.price_lkr;
+          parts.push(`${m.name_si} ×${qty}`);
+        }
+      });
+
+      const list = allMenuItems.filter((m) => !q ||
+        m.name_si.toLowerCase().includes(q) ||
+        m.name_en.toLowerCase().includes(q) ||
+        m.category.toLowerCase().includes(q)
+      );
+
+      document.getElementById('overlayFoodsGrid').innerHTML = list.map((m) => {
+        const qty = headCart[m.id] || 0;
+        return `
+          <div class="fcard ${qty > 0 ? 'in-cart' : ''}">
+            <div>
+              <img src="${m.photo || '/static/foods/chicken_kottu.jpg'}" alt="${m.name_si}" loading="lazy" />
+              <div class="fcard-b">
+                <div class="fcard-si">${m.name_si}</div>
+                <div class="fcard-en">${m.name_en}</div>
+              </div>
+            </div>
+            <div class="fcard-ft">
+              <strong style="color:#7ef4ff; font-size:0.84rem;">රු.${m.price_lkr}</strong>
+              <div style="display:flex; align-items:center; gap:4px;">
+                ${qty > 0 ? `<button style="background:#334155;color:#fff;" onclick="changeHeadQty('${m.id}', -1)">−</button><b>${qty}</b>` : ''}
+                <button onclick="changeHeadQty('${m.id}', 1)">+</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      document.getElementById('overlayTotal').textContent = `රු. ${total}`;
+      document.getElementById('overlayCartSummary').textContent = parts.length ? parts.join(', ') : 'කිසිවක් තෝරා නැත';
+    }
+
+    async function submitHeadOrder() {
+      const items = getHeadCartArray();
+      if (!items.length) return alert('කරුණාකර ආහාරයක් තෝරන්න හෝ කටහඬින් කියන්න!');
+      const table_id = parseInt(document.getElementById('activeTableSelect').value, 10) || 1;
+      const res = await apiPost('/api/orders', { table_id, items });
+      if (res.ok) {
+        headCart = {};
+        renderOverlayFoods();
+        openMenuOverlay(false);
+        document.getElementById('speechSi').textContent = `ඇණවුම #${res.order.order_id} (මේස ${table_id}) කුස්සියට යැව්වා!`;
+      }
     }
 
     async function apiPost(path, body = {}) {
@@ -542,61 +630,20 @@
       const txt = inp.value.trim();
       if (!txt) return;
       inp.value = '';
-      await apiPost('/api/voice', { transcript: txt });
+      await WaiterVoiceController.sendTextTurn(txt);
     }
 
-    // ---------------------------------------------------------
-    // WebAudio Chimes (Works 100% offline through Phone Speaker!)
-    // ---------------------------------------------------------
-    function ensureAudioContext() {
-      if (!audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) audioCtx = new AC();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    }
-
-    function playChime(tone = 'info') {
-      try {
-        ensureAudioContext();
-        if (!audioCtx) return;
-        const notes = tone === 'arrival' ? [523.25, 659.25, 783.99]
-                    : tone === 'warn'    ? [440, 349.23]
-                    : tone === 'error'   ? [311.13, 233.08]
-                    : [587.33, 739.99];
-        notes.forEach((freq, idx) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = tone === 'error' ? 'sawtooth' : 'sine';
-          osc.frequency.value = freq;
-          gain.gain.setValueAtTime(0.12, audioCtx.currentTime + idx * 0.13);
-          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.13 + 0.22);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(audioCtx.currentTime + idx * 0.13);
-          osc.stop(audioCtx.currentTime + idx * 0.13 + 0.24);
-        });
-      } catch (_) {}
-    }
-
-    // ---------------------------------------------------------
-    // Master Activator: Unlocks ALL Phone/Tablet Hardware Sensors!
-    // ---------------------------------------------------------
+    // Master One-Tap Activator: Hands-Free Voice + Camera + IMU + WakeLock + Fullscreen!
     async function activateAllPhoneHardware() {
-      ensureAudioContext();
-      playChime('arrival');
-
-      // 1. Fullscreen Display
       try {
         if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
           await document.documentElement.requestFullscreen();
         }
       } catch (_) {}
 
-      // 2. Screen WakeLock (never sleep while mounted on robot)
       try {
         if ('wakeLock' in navigator) {
-          wakeLockObj = await navigator.wakeLock.request('screen');
+          await navigator.wakeLock.request('screen');
           phoneTelemetry.wake_lock = true;
           const p = document.getElementById('pillWake');
           p.textContent = '🔆 WakeLock: ON';
@@ -604,7 +651,6 @@
         }
       } catch (_) {}
 
-      // 3. Battery Telemetry
       try {
         if ('getBattery' in navigator) {
           const bat = await navigator.getBattery();
@@ -621,20 +667,18 @@
         }
       } catch (_) {}
 
-      // 4. 9-Axis IMU Gyroscope & Compass + 3-Axis Accelerometer Bump Guard
       await startImuAndAccelerometer();
-
-      // 5. Camera + Auto-Torch WebSocket Stream
       if (!camStream) await togglePhoneCamera();
-
-      // 6. Microphone Ambient dB Level Meter
-      await startMicLevelMeter();
-
-      // 7. Start 10 Hz Sensor Fusion WebSocket to Raspberry Pi
+      const voiceOk = await WaiterVoiceController.enableHandsFree();
+      if (voiceOk) {
+        const pv = document.getElementById('pillVoice');
+        pv.textContent = '🎙️ Hands-Free: ON';
+        pv.classList.add('on');
+      }
       startSensorWebSocket();
 
       const btn = document.getElementById('activateAllBtn');
-      btn.textContent = '✅ රොබෝ මුහුණතේ සියලුම Phone/Tab සෙන්සර් සක්‍රියයි!';
+      btn.textContent = '✅ රොබෝ සිරි සජීවීව ක්‍රියාත්මකයි (කෙලින්ම කතා කරන්න!)';
       btn.classList.add('active-toggle');
     }
 
@@ -662,40 +706,14 @@
       window.addEventListener('devicemotion', (e) => {
         const acc = e.acceleration || e.accelerationIncludingGravity;
         if (!acc) return;
-        const ax = acc.x || 0, ay = acc.y || 0, az = acc.z || 0;
-        // Linear acceleration magnitude in g (subtract ~1g if gravity included)
-        const rawMag = Math.sqrt(ax * ax + ay * ay + az * az);
+        const rawMag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
         const linG = e.acceleration ? (rawMag / 9.81) : Math.abs(rawMag - 9.81) / 9.81;
         phoneTelemetry.accel_g = linG;
-        if (linG >= 2.45) {
-          phoneTelemetry.impact = true;
-          if (navigator.vibrate) navigator.vibrate(250);
-        }
+        if (linG >= 2.45) phoneTelemetry.impact = true;
         const p = document.getElementById('pillAccel');
         p.textContent = `💥 Bump: ${linG.toFixed(1)}g`;
         p.classList.add('on');
       });
-    }
-
-    async function startMicLevelMeter() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-      try {
-        const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-        ensureAudioContext();
-        const src = audioCtx.createMediaStreamSource(audioStream);
-        micAnalyser = audioCtx.createAnalyser();
-        micAnalyser.fftSize = 256;
-        src.connect(micAnalyser);
-        const buf = new Uint8Array(micAnalyser.frequencyBinCount);
-        setInterval(() => {
-          micAnalyser.getByteFrequencyData(buf);
-          const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
-          phoneTelemetry.mic_level = Math.round(avg);
-          const p = document.getElementById('pillMic');
-          p.textContent = `🎤 Mic: ${phoneTelemetry.mic_level}`;
-          p.classList.add('on');
-        }, 250);
-      } catch (_) {}
     }
 
     function startSensorWebSocket() {
@@ -705,7 +723,6 @@
       sensorWs.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          // Auto-Torch control when OpenCV detects low restaurant lighting
           if (manualTorchOverride === null && msg.recommend_torch !== undefined) {
             setCameraTorch(!!msg.recommend_torch);
           }
@@ -717,19 +734,15 @@
           sensorWs.send(JSON.stringify(phoneTelemetry));
           phoneTelemetry.impact = false;
         }
-      }, 120);
+      }, 130);
     }
 
-    // ---------------------------------------------------------
-    // Phone / Tablet Camera + Rear LED Flashlight (Torch)
-    // ---------------------------------------------------------
     async function setCameraTorch(enable) {
       if (!camStream || torchActive === enable) return;
       const track = camStream.getVideoTracks()[0];
       if (!track || !track.getCapabilities) return;
       try {
-        const caps = track.getCapabilities();
-        if (caps.torch) {
+        if (track.getCapabilities().torch) {
           await track.applyConstraints({ advanced: [{ torch: enable }] });
           torchActive = enable;
           phoneTelemetry.torch_on = enable;
@@ -748,15 +761,12 @@
     async function togglePhoneCamera() {
       const btn = document.getElementById('camToggleBtn');
       if (camStream) {
-        stopPhoneCamera();
+        if (camTimer) clearInterval(camTimer);
+        if (camWs) camWs.close();
+        camStream.getTracks().forEach((t) => t.stop());
+        camStream = null;
         btn.textContent = '📷 Camera ON/OFF';
         btn.classList.remove('active-toggle');
-        document.getElementById('pillCam').textContent = '📷 Camera: OFF';
-        document.getElementById('pillCam').classList.remove('on');
-        return;
-      }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        alert('කැමරාව විවෘත කිරීමට https://<raspberry-pi-ip>:8443 වෙත පිවිසෙන්න.');
         return;
       }
       try {
@@ -768,14 +778,12 @@
         const video = document.getElementById('localVideo');
         video.srcObject = camStream;
         await video.play();
-
         await apiPost('/api/camera_source', { source: 'phone_browser' });
         startSensorWebSocket();
 
         const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         camWs = new WebSocket(`${wsProto}//${location.host}/ws/camera`);
         camWs.binaryType = 'arraybuffer';
-
         const canvas = document.getElementById('captureCanvas');
         const ctx = canvas.getContext('2d');
 
@@ -792,107 +800,70 @@
           }, 'image/jpeg', 0.68);
         }, 95);
 
-        btn.textContent = '🟢 Camera Streaming';
+        btn.textContent = '🟢 Camera LIVE';
         btn.classList.add('active-toggle');
         const p = document.getElementById('pillCam');
         p.textContent = '📷 Camera: LIVE';
         p.classList.add('on');
       } catch (err) {
-        alert('කැමරාව ලබාගත නොහැක: ' + err.message);
-        stopPhoneCamera();
+        alert('Camera error: ' + err.message);
       }
-    }
-
-    function stopPhoneCamera() {
-      if (camTimer) { clearInterval(camTimer); camTimer = null; }
-      if (camWs) { camWs.close(); camWs = null; }
-      if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
-      torchActive = false;
-    }
-
-    // ---------------------------------------------------------
-    // Sinhala / English Voice Recognition & Speaker Output
-    // ---------------------------------------------------------
-    function toggleVoiceRecognition() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        alert('Chrome (HTTPS) භාවිත කරන්න හෝ පහළ කොටුවේ විධානය ලියන්න.');
-        return;
-      }
-      const btn = document.getElementById('micBtn');
-      if (isListening && recognition) {
-        recognition.stop();
-        return;
-      }
-      recognition = new SR();
-      recognition.lang = document.getElementById('voiceLang').value;
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-
-      recognition.onstart = () => {
-        isListening = true;
-        btn.textContent = '🔴 Listening...';
-        btn.classList.add('active-toggle');
-        apiPost('/api/listening', { active: true });
-      };
-      recognition.onresult = async (ev) => {
-        const transcript = ev.results[0][0].transcript;
-        document.getElementById('voiceTextInput').value = transcript;
-        await apiPost('/api/voice', { transcript });
-      };
-      recognition.onend = () => {
-        isListening = false;
-        btn.textContent = '🎤 හඬ විධාන (Speak)';
-        btn.classList.remove('active-toggle');
-        apiPost('/api/listening', { active: false });
-      };
-      recognition.onerror = () => {
-        isListening = false;
-        btn.textContent = '🎤 හඬ විධාන (Speak)';
-        btn.classList.remove('active-toggle');
-      };
-      recognition.start();
-    }
-
-    function speakAnnouncement(speechObj) {
-      if (!speechObj || speechObj.seq <= lastSpeechSeq) return;
-      lastSpeechSeq = speechObj.seq;
-      playChime(speechObj.tone || 'info');
-      const audio = document.getElementById('ttsAudio');
-      audio.src = `/api/tts?seq=${speechObj.seq}&text=${encodeURIComponent(speechObj.text_si)}`;
-      audio.play().catch(() => {
-        if ('speechSynthesis' in window) {
-          const utter = new SpeechSynthesisUtterance(speechObj.text_en);
-          utter.lang = 'en-US';
-          window.speechSynthesis.speak(utter);
-        }
-      });
     }
 
     async function saveCameraSource() {
       const val = document.getElementById('ipWebcamUrl').value.trim();
       if (!val) return;
       await apiPost('/api/camera_source', { source: val });
-      alert('Camera source updated to: ' + val);
+      alert('Camera source saved: ' + val);
     }
-
     async function captureChessboard() {
       const res = await apiPost('/api/calibrate/capture');
       alert(res.message || JSON.stringify(res));
     }
-
     async function runCalibration() {
       const res = await apiPost('/api/calibrate/solve');
       alert(res.message || JSON.stringify(res));
     }
 
+    // Wire Hands-Free Voice Controller to Robot Face + Full 56-Item Menu Overlay!
+    WaiterVoiceController.init({
+      buttonId: 'headVoiceBtn',
+      surface: 'robot_head',
+      getTableId: () => parseInt(document.getElementById('activeTableSelect').value, 10) || 1,
+      getCart: () => getHeadCartArray(),
+      onMicLevel: (lvl) => { phoneTelemetry.mic_level = lvl; },
+      onResponse: (data) => {
+        if (data.speech || data.reply) {
+          document.getElementById('speechSi').textContent = data.reply || '';
+          document.getElementById('speechEn').textContent = data.transcript ? `ඔබ කීවේ: "${data.transcript}"` : '';
+        }
+        if (data.ui_action === 'OPEN_MENU') openMenuOverlay(true);
+        if (data.ui_action === 'CLOSE_MENU') openMenuOverlay(false);
+        if (Array.isArray(data.cart_add) && data.cart_add.length) {
+          data.cart_add.forEach((it) => {
+            headCart[it.id] = (headCart[it.id] || 0) + (it.qty || 1);
+          });
+          openMenuOverlay(true);
+          renderOverlayFoods();
+        }
+        if (data.clear_cart) {
+          headCart = {};
+          renderOverlayFoods();
+          openMenuOverlay(false);
+        }
+        // Prevent duplicate playback from status poll
+        if (data.audio_b64) lastSpeechSeq += 1;
+      },
+    });
+
     async function pollTelemetry() {
       try {
         const res = await fetch('/api/status');
         const t = await res.json();
-
         const st = t.state || 'IDLE';
-        if (t.target_id) currentTargetTable = t.target_id;
+        if (t.target_id >= 1 && t.target_id <= 8) {
+          document.getElementById('activeTableSelect').value = String(t.target_id);
+        }
         const sb = document.getElementById('stateBadge');
         sb.textContent = st;
         sb.className = 'badge ' + (
@@ -901,15 +872,17 @@
           st === 'EMERGENCY_STOP' || st === 'OBSTACLE_PAUSED' ? 'stop' : ''
         );
 
-        const qCount = t.orders_queue?.ready_count || 0;
-        document.getElementById('queueBadge').textContent = `Queue: ${qCount}`;
+        document.getElementById('queueBadge').textContent = `Queue: ${t.orders_queue?.ready_count || 0}`;
         document.getElementById('fpsBadge').textContent = `${t.fps || 0} FPS`;
-        document.getElementById('speechSi').textContent = t.speech?.text_si || '';
-        document.getElementById('speechEn').textContent = t.speech?.text_en || '';
-        if (lastSpeechSeq === 0 && t.speech) {
+
+        if (t.speech && t.speech.seq > lastSpeechSeq) {
+          if (lastSpeechSeq > 0) {
+            document.getElementById('speechSi').textContent = t.speech.text_si || '';
+            const audio = document.getElementById('ttsAudio');
+            audio.src = `/api/tts?seq=${t.speech.seq}&text=${encodeURIComponent(t.speech.text_si)}`;
+            audio.play().catch(() => {});
+          }
           lastSpeechSeq = t.speech.seq;
-        } else {
-          speakAnnouncement(t.speech);
         }
 
         const face = document.getElementById('faceBox');
@@ -925,8 +898,7 @@
         document.getElementById('rightEye').style.transform = `translateX(${steerShift}px)`;
 
         document.getElementById('motorStat').textContent =
-          `${(t.motors?.left_speed || 0).toFixed(2)} / ${(t.motors?.right_speed || 0).toFixed(2)}` +
-          (t.motors?.simulated ? ' (Sim)' : '');
+          `${(t.motors?.left_speed || 0).toFixed(2)} / ${(t.motors?.right_speed || 0).toFixed(2)}`;
         document.getElementById('ultraStat').textContent =
           `${t.ultrasonic?.distance_cm ?? '--'} cm (${t.ultrasonic?.zone || ''})`;
         const ps = t.phone_sensors || {};
@@ -939,7 +911,7 @@
 
         const dets = t.detections || [];
         document.getElementById('detectedList').textContent = dets.length
-          ? 'Detected ArUco: ' + dets.map((d) => `ID ${d.id} (${d.distance_cm}cm, err ${d.x_error})`).join(' | ')
+          ? 'Detected ArUco: ' + dets.map((d) => `ID ${d.id} (${d.distance_cm}cm)`).join(' | ')
           : 'Detected markers: none';
 
         document.getElementById('eventLog').innerHTML = (t.events || [])
@@ -948,7 +920,8 @@
       } catch (_) {}
     }
 
-    setInterval(pollTelemetry, 350);
+    loadHeadMenu();
+    setInterval(pollTelemetry, 400);
     pollTelemetry();
   </script>
 </body>
