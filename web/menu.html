@@ -336,8 +336,9 @@
       } catch (_) {}
     }
 
-    // Initialize Hands-Free + Tap-to-Talk Voice Control on the Menu Screen!
+    // 100% Automatic Full Voice Control on the Customer 56-Item Menu Screen!
     WaiterVoiceController.init({
+      autoStart: true,
       buttonId: 'menuVoiceBtn',
       talkNowButtonId: 'menuTalkNowBtn',
       meterBarId: 'menuVadMeterBar',
@@ -346,18 +347,38 @@
       getTableId: () => parseInt(document.getElementById('tableSelect').value, 10) || 1,
       getCart: () => getCartArray(),
       onResponse: (data) => {
+        if (data.set_table >= 1 && data.set_table <= 8) {
+          document.getElementById('tableSelect').value = String(data.set_table);
+        }
+        if (data.order_note) {
+          document.getElementById('orderNote').value = data.order_note;
+        }
         if (data.reply) {
           document.getElementById('menuVoiceStatus').textContent =
             `🤖 "${data.transcript || ''}" → ${data.reply}`;
         }
+        if (data.ui_action === 'FILTER_MENU' || (data.ui_action === 'OPEN_MENU' && data.filter_query !== undefined && data.filter_query !== null)) {
+          document.getElementById('searchBox').value = data.filter_query || '';
+          renderAllFoods();
+        }
+        if (data.ui_action === 'SCROLL_DOWN') window.scrollBy({ top: 380, behavior: 'smooth' });
+        if (data.ui_action === 'SCROLL_UP') window.scrollBy({ top: -380, behavior: 'smooth' });
+        if (data.ui_action === 'VOL_UP') WaiterVoiceController.adjustVolume(0.25);
+        if (data.ui_action === 'VOL_DOWN') WaiterVoiceController.adjustVolume(-0.25);
+
         if (Array.isArray(data.cart_add) && data.cart_add.length) {
           data.cart_add.forEach((it) => {
             cart[it.id] = (cart[it.id] || 0) + (it.qty || 1);
           });
           renderAllFoods();
         }
+        if (Array.isArray(data.cart_remove) && data.cart_remove.length) {
+          data.cart_remove.forEach((id) => { delete cart[id]; });
+          renderAllFoods();
+        }
         if (data.clear_cart) {
           cart = {};
+          if (data.order) document.getElementById('orderNote').value = '';
           renderAllFoods();
         }
         if (data.order) {

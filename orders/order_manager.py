@@ -51,6 +51,7 @@ class OrderManager:
         self.menu = load_full_restaurant_menu()
         self._next_id = 101
         self.orders: List[Dict[str, object]] = []
+        self.occupied_tables: set[int] = set()
         self._load()
 
     def _load(self) -> None:
@@ -59,6 +60,9 @@ class OrderManager:
         try:
             data = json.loads(self.db_path.read_text(encoding="utf-8"))
             self.orders = data.get("orders", [])
+            self.occupied_tables = {
+                int(t) for t in (data.get("occupied_tables") or []) if int(t) in range(1, 9)
+            }
             if self.orders:
                 self._next_id = max(int(o["order_id"]) for o in self.orders) + 1
         except Exception:
@@ -68,7 +72,14 @@ class OrderManager:
         try:
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
             self.db_path.write_text(
-                json.dumps({"orders": self.orders[-120:]}, indent=2, ensure_ascii=False),
+                json.dumps(
+                    {
+                        "orders": self.orders[-120:],
+                        "occupied_tables": sorted(self.occupied_tables),
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                ),
                 encoding="utf-8",
             )
         except Exception:
@@ -137,6 +148,7 @@ class OrderManager:
             }
             self._next_id += 1
             self.orders.append(order)
+            self.occupied_tables.add(int(table_id))
             self._save()
             return dict(order)
 
@@ -146,9 +158,68 @@ class OrderManager:
                 if int(order["order_id"]) == int(order_id):
                     order["status"] = new_status
                     order["updated_at"] = time.strftime("%H:%M:%S")
+                    if new_status == "CANCELLED":
+                        tbl = int(order["table_id"])
+                        still_active = any(
+                            int(o["table_id"]) == tbl and o["status"] not in ("DELIVERED", "CANCELLED")
+                            for o in self.orders
+                        )
+                        if not still_active:
+                            self.occupied_tables.discard(tbl)
                     self._save()
                     return dict(order)
         return None
+
+    def set_table_occupied(self, table_id: int, occupied: bool) -> Dict[str, object]:
+        """Mark Table 1..8 as occupied (guest seated) or free (table cleared)."""
+        tbl = int(table_id)
+        if tbl not in range(1, 9):
+            raise ValueError(f"Invalid table_id {table_id} (expected 1..8).")
+        with self._lock:
+            if occupied:
+                self.occupied_tables.add(tbl)
+            else:
+                self.occupied_tables.discard(tbl)
+                # Also mark any lingering DELIVERED/active state cleared if staff explicitly freed the table
+                for o in self.orders:
+                    if int(o["table_id"]) == tbl and o["status"] not in ("DELIVERED", "CANCELLED"):
+                        o["status"] = "DELIVERED"
+                        o["updated_at"] = time.strftime("%H:%M:%S")
+            self._save()
+            return self.get_table_availability()
+
+    def get_table_availability(self) -> Dict[str, object]:
+        """Return live Free vs Occupied status for all 8 restaurant tables."""
+        with self._lock:
+            active_by_table: Dict[int, List[int]] = {t: [] for t in range(1, 9)}
+            for o in self.orders:
+                tbl = int(o["table_id"])
+                if tbl in active_by_table and o["status"] not in ("DELIVERED", "CANCELLED"):
+                    active_by_table[tbl].append(int(o["order_id"]))
+
+            tables_info: List[Dict[str, object]] = []
+            free_tables: List[int] = []
+            busy_tables: List[int] = []
+            for t in range(1, 9):
+                is_busy = (t in self.occupied_tables) or bool(active_by_table[t])
+                if is_busy:
+                    busy_tables.append(t)
+                else:
+                    free_tables.append(t)
+                tables_info.append(
+                    {
+                        "table_id": t,
+                        "free": not is_busy,
+                        "status": "FREE" if not is_busy else "OCCUPIED",
+                        "active_order_ids": active_by_table[t],
+                    }
+                )
+            return {
+                "tables": tables_info,
+                "free_tables": free_tables,
+                "occupied_tables": busy_tables,
+                "recommended_table": free_tables[0] if free_tables else None,
+            }
 
     def mark_table_latest_ready(self, table_id: int) -> Optional[Dict[str, object]]:
         """Allow chef voice command ('මේස 2 කෑම ලෑස්තියි යවන්න') to ready the active order for table_id."""

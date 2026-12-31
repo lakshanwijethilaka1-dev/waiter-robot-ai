@@ -32,6 +32,8 @@ from vision.detector import ArucoPoseDetector
 from vision.floor_analyzer import analyze_scene_and_floor
 from voice.voice_assistant import (
     LocalSpeakerTTS,
+    format_sinhala_number_list,
+    match_spoken_menu_items,
     parse_voice_command,
     synthesize_male_robot_voice,
     understand_voice_turn,
@@ -285,15 +287,15 @@ class WaiterRobotController:
             if marker_id == 0:
                 self.state = RobotState.RETURNING_HOME
                 self.announce(
-                    "මම නැවත කුස්සිය වෙත යමින් සිටිමි.",
+                    "මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා.",
                     "Returning to the kitchen.",
                     tone="info",
                 )
             else:
                 self.state = RobotState.NAVIGATING_TO_TABLE
-                order_tag_si = f" (ඇණවුම් අංක {order_id})" if order_id else ""
+                order_tag_si = f", ඇණවුම් අංක {order_id} රැගෙන" if order_id else ""
                 self.announce(
-                    f"මම {dest['name_si']} වෙත යමින් සිටිමි{order_tag_si}.",
+                    f"මම දැන් {dest['name_si']} වෙත{order_tag_si} පිටත් වෙනවා.",
                     f"Navigating to {dest['name_en']}.",
                     tone="info",
                 )
@@ -325,8 +327,8 @@ class WaiterRobotController:
                 self.orders.complete_delivering_for_table(self.target_id)
             self.active_order_id = None
             self.announce(
-                "ස්තූතියි! සුබ ආහාර වේලක්. මම නැවත මුළුතැන්ගෙයට යමි.",
-                "Thank you! Enjoy your meal. Returning to the kitchen.",
+                "බොහොම ස්තූතියි! ඔබට සුබ ආහාර වේලක් වේවා. මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා.",
+                "Thank you very much! Enjoy your meal. Returning to the kitchen.",
                 tone="info",
             )
             self.target_id = 0
@@ -342,7 +344,7 @@ class WaiterRobotController:
             self._resume_nav_state = None
             self.state = RobotState.EMERGENCY_STOP
             self.announce(
-                "රොබෝවා හදිසි නැවතුමකට ලක් විය.",
+                "ආරක්ෂාව සඳහා රොබෝ ගමන මේ මොහොතේ නතර කළා.",
                 "Emergency stop activated.",
                 tone="error",
             )
@@ -388,13 +390,15 @@ class WaiterRobotController:
         text_hint: str = "",
         surface: str = "robot_head",
         table_id: int = 1,
-        cart: Optional[List[Dict[str, object]] ] = None,
+        cart: Optional[List[Dict[str, object]]] = None,
         manual_tap: bool = False,
     ) -> Dict[str, object]:
-        """Full Hands-Free Voice AI turn for Robot Head (/), Customer Menu (/menu), and Kitchen (/kitchen)."""
+        """100% Automatic Voice AI handler for Menu, Full Voice Ordering, Free Table Finder, and Kitchen."""
         import base64
+        import re
 
         active_orders = self.orders.list_orders(active_only=True)
+        table_avail = self.orders.get_table_availability()
         ai = understand_voice_turn(
             audio_bytes=audio_bytes,
             audio_mime=audio_mime,
@@ -404,22 +408,37 @@ class WaiterRobotController:
             table_id=table_id,
             active_orders=active_orders,
             manual_tap=manual_tap,
+            cart=cart or [],
+            table_availability=table_avail,
         )
         if ai.get("ignore"):
             return {"ok": True, "ignore": True}
 
         intent = str(ai.get("intent") or "UNKNOWN").upper()
         transcript = str(ai.get("transcript") or text_hint or "").strip()
+        tr_low = transcript.lower()
         lang = str(ai.get("lang") or "si")
         reply = str(ai.get("reply") or "").strip()
         target_tbl = ai.get("table_id") if ai.get("table_id") is not None else ai.get("target_id")
         eff_table = int(target_tbl) if target_tbl in range(1, 9) else max(1, min(8, int(table_id or 1)))
+        set_table: Optional[int] = int(target_tbl) if target_tbl in range(1, 9) else None
 
+        # Resolve menu items by exact id, Sinhala/English name, OR fallback transcript scan
         menu_by_id = {m["id"]: m for m in self.orders.menu}
         resolved_items: List[Dict[str, object]] = []
         for raw_it in ai.get("items") or []:
-            mid = str(raw_it.get("id") or "")
+            mid = str(raw_it.get("id") or "").strip()
             meta = menu_by_id.get(mid)
+            if meta is None and mid:
+                mid_low = mid.lower()
+                meta = next(
+                    (
+                        m
+                        for m in self.orders.menu
+                        if m["name_si"].lower() == mid_low or m["name_en"].lower() == mid_low
+                    ),
+                    None,
+                )
             if meta:
                 resolved_items.append(
                     {
@@ -430,66 +449,239 @@ class WaiterRobotController:
                         "qty": max(1, int(raw_it.get("qty") or 1)),
                     }
                 )
+        if not resolved_items and transcript:
+            resolved_items = match_spoken_menu_items(transcript, self.orders.menu)
+            if resolved_items and intent in ("UNKNOWN", "CHAT"):
+                intent = "ADD_TO_CART"
+
+        # Hard guarantee: if guest explicitly asked for the menu ("මෙනු එක" / "menu") and didn't ask to close it
+        if intent in ("UNKNOWN", "CHAT") and re.search(r"(මෙනු|මෙනූ|\bmenu\b|කෑම\s*ලැයිස්තුව|මොනවද\s*තියෙන්නේ|කන්න\s*මොනවද)", tr_low):
+            if not re.search(r"(වහන්න|close|hide)", tr_low):
+                intent = "OPEN_MENU"
 
         ui_action: Optional[str] = None
+        filter_query: Optional[str] = None
+        order_note: Optional[str] = str(ai.get("note") or "").strip() or None
         created_order: Optional[Dict[str, object]] = None
         clear_cart = False
+        cart_add: List[Dict[str, object]] = []
+        cart_remove: List[str] = []
 
         self._log_event(f"🎙️ [{surface}] '{transcript}' -> {intent}")
 
         if intent == "EMERGENCY_STOP":
             self.emergency_stop()
-            reply = reply or "හදිසි නැවතුම ක්‍රියාත්මක කළා."
+            reply = "හරි, ආරක්ෂාව සඳහා රොබෝ ගමන මේ මොහොතේම නතර කළා."
+
+        elif intent == "DEVICE_CONTROL":
+            dev_act = str(ai.get("device_action") or "").upper()
+            ui_action = dev_act
+            dev_replies = {
+                "TORCH_ON": "හරි, ඉදිරිපස ආලෝක විදුලි පන්දම දැල්වුවා.",
+                "TORCH_OFF": "හරි, විදුලි පන්දම නිවා දැමුවා.",
+                "FLIP_CAMERA": "හරි, කැමරා දිශාව මාරු කළා.",
+                "VOL_UP": "බොහොම හොඳයි, මගේ කටහඬේ ශබ්දය වැඩි කළා.",
+                "VOL_DOWN": "හරි, මගේ කටහඬේ ශබ්දය මඳක් අඩු කළා.",
+                "SHOW_CONSOLE": "හරි, පාලක පුවරුව තිරයේ පෙන්වනවා.",
+                "SHOW_FACE": "හරි, නැවත ප්‍රධාන මුහුණත පෙන්වනවා.",
+            }
+            reply = dev_replies.get(dev_act, reply or "හරි, එම විධානය ක්‍රියාත්මක කළා.")
+
+        elif intent == "STEP_MOVE":
+            mdir = str(ai.get("move_dir") or "forward").lower()
+            dur = 1.4 if mdir in ("forward", "backward") else 0.75
+            self.manual_drive(mdir, 0.44)
+            threading.Timer(dur, lambda: self.manual_drive("stop", 0.0)).start()
+            dir_si = {
+                "forward": "ඉදිරියට පැමිණෙනවා",
+                "backward": "පසුපසට යනවා",
+                "left": "වම් පසට හැරෙනවා",
+                "right": "දකුණු පසට හැරෙනවා",
+            }.get(mdir, "ගමන් කරනවා")
+            reply = f"හරි, මම දැන් {dir_si}."
+
+        elif intent == "CHECK_FREE_TABLES":
+            avail_now = self.orders.get_table_availability()
+            free_list = avail_now["free_tables"]
+            if target_tbl in range(1, 9):
+                asked_tbl = int(target_tbl)
+                if asked_tbl in free_list:
+                    set_table = asked_tbl
+                    reply = (
+                        f"ඔව්, මේස අංක {asked_tbl} මේ අවස්ථාවේ නිදහස්ව තිබෙනවා. "
+                        f"ඔබට මේස අංක {asked_tbl} හි පහසුවෙන් අසුන් ගෙන කටහඬින්ම ආහාර ඇණවුම් කරන්න පුළුවන්."
+                    )
+                elif free_list:
+                    rec = free_list[0]
+                    set_table = rec
+                    free_str = format_sinhala_number_list(free_list)
+                    reply = (
+                        f"සමාවෙන්න, මේස අංක {asked_tbl} මේ මොහොතේ කාර්යබහුලයි. "
+                        f"නමුත් මේස අංක {free_str} නිදහස්ව තිබෙනවා. ඔබට මේස අංක {rec} හි පහසුවෙන් අසුන් ගන්න පුළුවන්."
+                    )
+                else:
+                    reply = "සමාවෙන්න, මේ අවස්ථාවේ අපගේ මේස අටම පිරී පවතිනවා. කරුණාකර සුළු මොහොතක් රැඳී සිටින්න."
+            else:
+                if free_list:
+                    rec = free_list[0]
+                    set_table = rec
+                    if len(free_list) == 8:
+                        reply = "ආයුබෝවන්! මේ අවස්ථාවේ මේස අංක 1 සිට 8 දක්වා සියලුම මේස නිදහස්ව පවතිනවා. ඔබට මේස අංක 1 හෝ කැමති මේසයක පහසුවෙන් අසුන් ගන්න පුළුවන්."
+                    else:
+                        free_str = format_sinhala_number_list(free_list)
+                        reply = f"මේ අවස්ථාවේ මේස අංක {free_str} නිදහස්ව පවතිනවා. ඔබට මේස අංක {rec} හි පහසුවෙන් අසුන් ගන්න පුළුවන්."
+                else:
+                    reply = "සමාවෙන්න, මේ අවස්ථාවේ අපගේ මේස අටම පිරී පවතිනවා. කරුණාකර සුළු මොහොතක් රැඳී සිටින්න."
+
+        elif intent == "MARK_TABLE_FREE":
+            self.orders.set_table_occupied(eff_table, False)
+            reply = f"බොහොම හොඳයි, මේස අංක {eff_table} දැන් නිදහස් මේසයක් ලෙස සටහන් කළා."
+
+        elif intent == "SET_TABLE":
+            set_table = eff_table
+            reply = f"බොහොම හොඳයි, ඔබගේ මේසය ලෙස මේස අංක {eff_table} තෝරා ගත්තා. දැන් ඔබ කැමති ආහාර හඬින් පවසන්න."
+
         elif intent == "OPEN_MENU":
             ui_action = "OPEN_MENU"
-            reply = reply or "සිරිදේවි හෝටලයේ ආහාර වර්ග පනස් හයම තිරයේ පෙන්වනවා. ඔබට අවශ්‍ය කෑම කටහඬින් කියන්න."
+            filter_query = ""
+            reply = reply or "ආයුබෝවන්! සිරිදේවි හෝටලයේ ආහාර සහ බීම වර්ග පනස් හයම දැන් තිරයේ පෙන්වනවා. ඔබ කැමති ආහාරයක් සහ ගණන හඬින් පවසන්න."
+
+        elif intent == "FILTER_MENU":
+            ui_action = "FILTER_MENU"
+            filter_query = str(ai.get("filter_query") or "")
+            if filter_query:
+                reply = f"හරි, ඔබ ඉල්ලූ ආහාර කාණ්ඩය දැන් තිරයේ පෙන්වනවා. කැමති ආහාරයක් හඬින් පවසන්න."
+            else:
+                reply = "සියලුම ආහාර වර්ග පනස් හයම නැවත තිරයේ පෙන්වනවා."
+
         elif intent == "CLOSE_MENU":
             ui_action = "CLOSE_MENU"
-            reply = reply or "හරි, මෙනුව වැසුවා."
+            reply = "බොහොම හොඳයි, ආහාර මෙනුව වැසුවා."
+
+        elif intent == "SCROLL_DOWN":
+            ui_action = "SCROLL_DOWN"
+            reply = "මෙනුවේ පහළ තිබෙන ආහාර වර්ග පෙන්වනවා."
+
+        elif intent == "SCROLL_UP":
+            ui_action = "SCROLL_UP"
+            reply = "මෙනුවේ ඉහළ තිබෙන ආහාර වර්ග පෙන්වනවා."
+
+        elif intent == "ASK_PRICE" and resolved_items:
+            price_parts = [f"{i['name_si']} එකක මිල රුපියල් {i['price_lkr']} යි" for i in resolved_items]
+            reply = ". ".join(price_parts) + ". ඔබට එය ඇණවුමට එක් කිරීමට අවශ්‍ය නම් ආහාරයේ නම සහ ගණන පවසන්න."
+
+        elif intent == "SET_ORDER_NOTE" and order_note:
+            ui_action = "SET_NOTE"
+            reply = f"බොහොම හොඳයි, ඔබගේ ඇණවුමට {order_note} යන විශේෂ සටහන එක් කළා."
+
+        elif intent == "CHECK_ORDER_STATUS":
+            tbl_orders = [o for o in self.orders.list_orders(active_only=False) if int(o["table_id"]) == eff_table]
+            if not tbl_orders:
+                reply = f"මේස අංක {eff_table} සඳහා තවම ඇණවුමක් ලැබී නැහැ. ඇණවුම් කිරීමට මෙනු එක කියා පවසන්න."
+            else:
+                latest = tbl_orders[0]
+                st_si = {
+                    "PENDING": "මුළුතැන්ගෙයට ලැබී තිබෙනවා, සකස් කිරීම ආරම්භ කරනවා",
+                    "PREPARING": "මේ මොහොතේ මුළුතැන්ගෙයි පිසිමින් පවතිනවා",
+                    "READY_FOR_ROBOT": "සකස් කර අවසන්, සුළු මොහොතකින් ඔබ වෙත රැගෙන එනවා",
+                    "DELIVERING": "මම දැන් ඔබගේ මේසය වෙත රැගෙන පැමිණෙමින් සිටිනවා",
+                    "DELIVERED": "ඔබගේ මේසය වෙත පිළිගන්වා අවසන්",
+                }.get(str(latest["status"]), "සකස් වෙමින් පවතිනවා")
+                reply = f"මේස අංක {eff_table} හි ඇණවුම් අංක {latest['order_id']} {st_si}."
+
         elif intent == "ADD_TO_CART" and resolved_items:
             ui_action = "OPEN_MENU"
-            names_si = ", ".join(f"{i['name_si']} {i['qty']}" for i in resolved_items)
-            reply = reply or f"හරි, {names_si} ඇණවුමට එක් කළා. තහවුරු කිරීමට ඕඩර් එක දාන්න කියා කියන්න."
+            cart_add = resolved_items
+            names_si = ", ".join(f"{i['name_si']} {i['qty']}ක්" for i in resolved_items)
+            reply = f"බොහොම හොඳයි, {names_si} ඔබගේ ඇණවුමට එක් කළා. තවත් ආහාර අවශ්‍ය නම් පවසන්න, නැතිනම් ඇණවුම තහවුරු කිරීමට ඕඩර් එක දාන්න කියා පවසන්න."
+
+        elif intent == "REMOVE_FROM_CART" and resolved_items:
+            ui_action = "OPEN_MENU"
+            cart_remove = [str(i["id"]) for i in resolved_items]
+            names_si = ", ".join(str(i["name_si"]) for i in resolved_items)
+            reply = f"හරි, {names_si} ඔබගේ ඇණවුමෙන් ඉවත් කළා."
+
+        elif intent == "CLEAR_CART":
+            clear_cart = True
+            reply = "ඔබ තෝරාගත් ආහාර ලැයිස්තුව මුල සිට සකස් කිරීම සඳහා ඉවත් කළා. දැන් අලුතින් ආහාර පවසන්න පුළුවන්."
+
+        elif intent == "READ_CART":
+            cur_cart = cart or []
+            if not cur_cart:
+                ui_action = "OPEN_MENU"
+                reply = "දැනට ඔබගේ ඇණවුමට කිසිදු ආහාරයක් එක් කර නැහැ. ඔබ කැමති ආහාරයක් හඬින් පවසන්න."
+            else:
+                total = 0
+                parts = []
+                for c in cur_cart:
+                    meta = menu_by_id.get(str(c.get("id", "")))
+                    qty = max(1, int(c.get("qty", 1)))
+                    if meta:
+                        total += int(meta["price_lkr"]) * qty
+                        parts.append(f"{meta['name_si']} {qty}ක්")
+                reply = f"ඔබගේ ඇණවුමේ {', '.join(parts)} තිබෙනවා. මුළු මුදල රුපියල් {total} යි. ඇණවුම යැවීමට ඕඩර් එක දාන්න කියා පවසන්න."
+
         elif intent in ("PLACE_ORDER", "PLACE_ORDER_DIRECT"):
-            order_items = resolved_items if resolved_items else (cart or [])
+            merged_map: Dict[str, Dict[str, object]] = {}
+            for c in (cart or []):
+                cid = str(c.get("id") or "")
+                if cid in menu_by_id:
+                    merged_map[cid] = {"id": cid, "qty": max(1, int(c.get("qty") or 1))}
+            for it in resolved_items:
+                cid = str(it["id"])
+                if cid in merged_map:
+                    merged_map[cid]["qty"] = int(merged_map[cid]["qty"]) + int(it["qty"])
+                else:
+                    merged_map[cid] = {"id": cid, "qty": int(it["qty"])}
+            order_items = list(merged_map.values())
+
             if order_items:
                 created_order = self.orders.create_order(
                     table_id=eff_table,
                     items=order_items,
+                    note=order_note or "",
                     source="voice_ai",
                     mark_ready=False,
                 )
                 clear_cart = True
-                reply = reply or f"හරි! මේස අංක {eff_table} සඳහා ඔබේ ඇණවුම කුස්සියට යැව්වා. ඇණවුම් අංකය {created_order['order_id']}."
+                reply = (
+                    f"බොහොම ස්තූතියි! මේස අංක {eff_table} සඳහා ඔබගේ ඇණවුම ගෞරවයෙන් භාරගෙන මුළුතැන්ගෙයට යොමු කළා. "
+                    f"මුළු මුදල රුපියල් {created_order['total_lkr']} යි."
+                )
             else:
                 ui_action = "OPEN_MENU"
-                reply = reply or "කරුණාකර පළමුව ඔබට අවශ්‍ය ආහාර වර්ග කටහඬින් කියන්න."
+                reply = "කරුණාකර පළමුව ඔබට අවශ්‍ය ආහාර වර්ග සහ ප්‍රමාණය හඬින් පවසන්න. ආහාර මෙනුව දැන් තිරයේ විවෘත කර තිබෙනවා."
+
         elif intent == "KITCHEN_DISPATCH":
             marked = self.orders.mark_table_latest_ready(eff_table)
             if marked:
                 self.try_dispatch_next_queued_order()
-                reply = reply or f"හරි! මේස අංක {eff_table} ඇණවුම රැගෙන රොබෝ සිරි දැන් පිටත් වෙනවා."
+                reply = f"බොහොම හොඳයි, මේස අංක {eff_table} ආහාර ඇණවුම රැගෙන මම දැන් පිටත් වෙනවා."
             else:
                 self.dispatch_to_destination(eff_table)
-                reply = reply or f"මේස අංක {eff_table} වෙත රොබෝ සිරි පිටත් වෙනවා."
+                reply = f"හරි, මම දැන් මේස අංක {eff_table} වෙත පිටත් වෙනවා."
+
         elif intent == "RETURN_HOME":
             self.dispatch_to_destination(0)
-            reply = reply or "මම නැවත මුළුතැන්ගෙය වෙත යමින් සිටිමි."
+            reply = "හරි, මම දැන් නැවත මුළුතැන්ගෙය වෙත පැමිණෙනවා."
+
         elif intent == "GOTO_TABLE" and target_tbl is not None:
             dest_id = int(target_tbl)
             self.dispatch_to_destination(dest_id)
             dname = self.cfg.destinations.get(dest_id, {}).get("name_si", f"මේස අංක {dest_id}")
-            reply = reply or f"මම {dname} වෙත යමින් සිටිමි."
+            reply = f"හරි, මම දැන් {dname} වෙත පැමිණෙනවා."
+
         elif intent == "CONFIRM_PICKUP":
             if self.state == RobotState.WAITING_AT_TABLE:
                 self.confirm_order_picked_up()
             else:
                 self.dispatch_to_destination(0)
-            reply = reply or "ස්තූතියි! සුබ ආහාර වේලක්. මම නැවත මුළුතැන්ගෙයට යමි."
+            reply = "බොහොම ස්තූතියි! ඔබට සුබ ආහාර වේලක් වේවා. මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා."
+
         elif intent == "CHAT" and reply:
             pass
         else:
-            reply = reply or "ආයුබෝවන්! මම සිරිදේවි හෝටලයේ රොබෝ සිරි. කෑම ඇණවුම් කිරීමට මෙනු එක කියන්න, නැතිනම් මේස අංකය කියන්න."
+            reply = reply or "ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා. ආහාර බැලීමට මෙනු එක කියන්න, නැතිනම් නිදහස් මේසයක් දැනගැනීමට ෆ්‍රී මේස මොනවද කියා විමසන්න."
 
         audio_out, out_mime, tts_engine = synthesize_male_robot_voice(reply, lang=lang)
         audio_b64 = base64.b64encode(audio_out).decode("ascii") if audio_out else ""
@@ -511,10 +703,15 @@ class WaiterRobotController:
             "lang": lang,
             "intent": intent,
             "table_id": eff_table,
+            "set_table": set_table,
             "ui_action": ui_action,
-            "cart_add": resolved_items if intent == "ADD_TO_CART" else [],
+            "filter_query": filter_query,
+            "order_note": order_note,
+            "cart_add": cart_add,
+            "cart_remove": cart_remove,
             "clear_cart": clear_cart,
             "order": created_order,
+            "table_availability": self.orders.get_table_availability(),
             "audio_b64": audio_b64,
             "audio_mime": out_mime,
             "voice_engine": tts_engine,
@@ -583,7 +780,7 @@ class WaiterRobotController:
                             self.active_order_id = None
                             self.state = RobotState.IDLE
                             self.announce(
-                                "මම කුස්සියට පැමිණියෙමි. ඊළඟ ඇණවුම සඳහා සූදානම්.",
+                                "මම මුළුතැන්ගෙය වෙත පැමිණියා. මීළඟ ඇණවුම පිළිගැන්වීමට සූදානම්.",
                                 "Arrived at the kitchen. Ready for the next order.",
                                 tone="arrival",
                             )
@@ -592,8 +789,8 @@ class WaiterRobotController:
                             self.state = RobotState.WAITING_AT_TABLE
                             self._table_wait_started = t
                             self.announce(
-                                f"{dest.get('name_si', 'මේසය')} වෙත පැමිණියෙමි. කරුණාකර ඔබගේ ආහාර ලබාගෙන තිරයේ බොත්තම ඔබන්න.",
-                                f"Arrived at {dest.get('name_en', 'table')}. Please take your order and tap confirm.",
+                                f"ආයුබෝවන්! {dest.get('name_si', 'මේසය')} වෙත ඔබගේ ආහාර ඇණවුම රැගෙන පැමිණියා. කරුණාකර ආහාරය පිළිගෙන ස්තූතියි කියා පවසන්න.",
+                                f"Arrived at {dest.get('name_en', 'table')}. Please take your order and say thank you.",
                                 tone="arrival",
                             )
                     elif action == "SEARCH_TIMEOUT":
@@ -601,7 +798,7 @@ class WaiterRobotController:
                         self.target_id = None
                         self.state = RobotState.IDLE
                         self.announce(
-                            f"සමාවන්න, මාකර් අංක {failed_id} සොයාගත නොහැක. කරුණාකර පරීක්ෂා කරන්න.",
+                            f"සමාවෙන්න, මේස සලකුණ අංක {failed_id} පැහැදිලිව පෙනුණේ නැහැ. කරුණාකර මදක් පරීක්ෂා කරන්න.",
                             f"Could not locate ArUco marker ID {failed_id}. Stopping safely.",
                             tone="warn",
                         )
@@ -711,6 +908,7 @@ class WaiterRobotController:
                 "motors": self.motors.status(),
                 "ultrasonic": safety,
                 "orders_queue": self.orders.queue_summary(),
+                "table_availability": self.orders.get_table_availability(),
                 "auto_dispatch_ready_orders": self.cfg.auto_dispatch_ready_orders,
                 "speech": self.last_speech,
                 "destinations": self.cfg.destinations,

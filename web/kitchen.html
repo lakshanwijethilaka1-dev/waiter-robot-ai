@@ -121,6 +121,11 @@
       </div>
     </div>
 
+    <div class="links-card" id="tablesStatusStrip">
+      <strong>🪑 මේස 1–8 නිදහස් තත්ත්වය (මාරු කිරීමට මේසය ඔබන්න හෝ "මේස 2 නිදහස් කරන්න" කියන්න):</strong>
+      <span id="tablePillsWrap" style="display:inline-flex; gap:6px; flex-wrap:wrap; margin-left:6px;"></span>
+    </div>
+
     <div class="links-card">
       <strong>🔗 මේස 1–8 QR මෙනු ලිපින (ආහාර 56ම + Voice):</strong>
       <a href="/menu?table=1" target="_blank">මේස 1</a>
@@ -151,6 +156,15 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
+      });
+      refreshKitchen();
+    }
+
+    async function toggleKitchenTableBusy(tblId, nextOccupied) {
+      await fetch(`/api/tables/${tblId}/occupancy`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ occupied: nextOccupied }),
       });
       refreshKitchen();
     }
@@ -188,6 +202,11 @@
         document.getElementById('tabletBattPill').textContent =
           batt != null ? `📱 Head: ${batt}%${st.phone_sensors?.charging ? ' ⚡' : ''}` : '📱 Head: --';
 
+        const tbls = st.table_availability?.tables || [];
+        document.getElementById('tablePillsWrap').innerHTML = tbls.map((t) =>
+          `<button onclick="toggleKitchenTableBusy(${t.table_id}, ${t.free ? 'true' : 'false'})" style="padding:5px 10px;border-radius:99px;border:1px solid ${t.free ? '#22c55e' : '#ef4444'};background:${t.free ? 'rgba(34,197,94,0.18)' : 'rgba(239,68,68,0.22)'};color:${t.free ? '#86efac' : '#fca5a5'};font-weight:800;cursor:pointer;">මේස ${t.table_id}: ${t.free ? '🟢 නිදහස්' : '🔴 කාර්යබහුල'}</button>`
+        ).join('');
+
         const orders = ordData.orders || [];
         if (!orders.length) {
           document.getElementById('ordersGrid').innerHTML =
@@ -221,6 +240,7 @@
     }
 
     WaiterVoiceController.init({
+      autoStart: true,
       buttonId: 'kitchenVoiceBtn',
       talkNowButtonId: 'kitchenTalkNowBtn',
       meterBarId: 'kitchenVadMeterBar',

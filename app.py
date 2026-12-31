@@ -232,10 +232,10 @@ async def api_voice_audio(
 
 @app.post("/api/voice_welcome")
 async def api_voice_welcome():
-    """Return instant HD Male Robot Voice welcome greeting when phone hardware is activated."""
+    """Return clear, respectful Sri Lankan gentleman welcome greeting when activated."""
     import base64
 
-    welcome = "ආයුබෝවන්! මම සිරිදේවි හෝටලයේ රොබෝ සිරි. දැන් මට ඔබේ කටහඬත් කැමරාවත් හොඳින් වැඩ කරනවා. කෙලින්ම කතා කරන්න!"
+    welcome = "ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා. ඔබට අවශ්‍ය ආහාර මෙනුව, නිදහස් මේසයක්, හෝ ඕනෑම ඇණවුමක් දැන් කටහඬින්ම පවසන්න පුළුවන්."
     audio_bytes, mime, engine = await asyncio.to_thread(synthesize_male_robot_voice, welcome, "si")
     return {
         "ok": True,
@@ -315,12 +315,29 @@ async def api_menu():
     return {"ok": True, "count": len(robot.orders.menu), "menu": robot.orders.menu}
 
 
+@app.get("/api/tables")
+async def api_tables():
+    return {"ok": True, **robot.orders.get_table_availability()}
+
+
+@app.post("/api/tables/{table_id}/occupancy")
+async def api_set_table_occupancy(table_id: int, request: Request):
+    body = await request.json()
+    occupied = bool(body.get("occupied", False))
+    try:
+        avail = robot.orders.set_table_occupied(table_id, occupied)
+        return {"ok": True, **avail}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @app.get("/api/orders")
 async def api_list_orders(active_only: bool = False):
     return {
         "ok": True,
         "orders": robot.orders.list_orders(active_only=active_only),
         "queue": robot.orders.queue_summary(),
+        "table_availability": robot.orders.get_table_availability(),
     }
 
 

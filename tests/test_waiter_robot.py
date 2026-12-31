@@ -246,4 +246,63 @@ def test_http_camera_aruco_fallback_and_welcome_voice():
 
         w_res = client.post("/api/voice_welcome").json()
         assert w_res["ok"] is True
-        assert "රොබෝ සිරි" in w_res["reply"]
+        assert "සිරිදේවි හෝටලය" in w_res["reply"]
+
+
+def test_free_tables_full_voice_control_and_deep_clear_sinhala_speech():
+    """Verify real-time free-table finder, full voice UI commands, colloquial food aliases, and Sinhala diction normalizer."""
+    from voice.voice_assistant import format_clear_polite_speech
+
+    cleaned_speech = format_clear_polite_speech("Table 2: Order #105 - Rs.900 (1-8)", lang="si")
+    assert "මේස අංක 2" in cleaned_speech
+    assert "ඇණවුම අංක 105" in cleaned_speech
+    assert "රුපියල් 900" in cleaned_speech
+    assert "1 සිට 8 දක්වා" in cleaned_speech
+
+    with TestClient(app) as client:
+        # Reset tables 1..8 free, then occupy Table 1 and Table 2
+        for t in range(1, 9):
+            client.post(f"/api/tables/{t}/occupancy", json={"occupied": False})
+        client.post("/api/tables/1/occupancy", json={"occupied": True})
+        client.post("/api/tables/2/occupancy", json={"occupied": True})
+
+        # 1. Guest asks which tables are free
+        r_free = client.post("/api/voice_audio", data={"text_hint": "ෆ්‍රී මේස මොනවද?", "surface": "robot_head"}).json()
+        assert r_free["intent"] == "CHECK_FREE_TABLES"
+        assert r_free["set_table"] == 3
+        assert 1 not in r_free["table_availability"]["free_tables"]
+        assert 3 in r_free["table_availability"]["free_tables"]
+        assert "නිදහස්ව" in r_free["reply"]
+
+        # 2. Guest asks specifically if occupied Table 1 is free
+        r_t1 = client.post("/api/voice_audio", data={"text_hint": "මේස 1 ෆ්‍රී ද?", "surface": "robot_head"}).json()
+        assert r_t1["intent"] == "CHECK_FREE_TABLES"
+        assert "කාර්යබහුලයි" in r_t1["reply"]
+        assert r_t1["set_table"] == 3
+
+        # 3. Staff frees Table 1 by voice
+        r_mk = client.post("/api/voice_audio", data={"text_hint": "මේස 1 නිදහස් කරන්න", "surface": "kitchen"}).json()
+        assert r_mk["intent"] == "MARK_TABLE_FREE"
+        assert 1 in r_mk["table_availability"]["free_tables"]
+
+        # 4. Colloquial food alias ("චිකන් බත් දෙකක්" matching "චිකන් බත් එක"), price check, category filter, item removal & torch control
+        r_add = client.post("/api/voice_audio", data={"text_hint": "චිකන් බත් දෙකක්", "surface": "menu"}).json()
+        assert r_add["intent"] == "ADD_TO_CART"
+        assert r_add["cart_add"][0]["id"] == "chicken_bath"
+        assert r_add["cart_add"][0]["qty"] == 2
+
+        r_price = client.post("/api/voice_audio", data={"text_hint": "චිකන් කොත්තු මිල කීයද?", "surface": "menu"}).json()
+        assert r_price["intent"] == "ASK_PRICE"
+        assert "900" in r_price["reply"]
+
+        r_flt = client.post("/api/voice_audio", data={"text_hint": "කොත්තු වර්ග පෙන්නන්න", "surface": "menu"}).json()
+        assert r_flt["intent"] == "FILTER_MENU"
+        assert r_flt["filter_query"] == "Kottu"
+
+        r_rem = client.post("/api/voice_audio", data={"text_hint": "චිකන් බත් අයින් කරන්න", "surface": "menu"}).json()
+        assert r_rem["intent"] == "REMOVE_FROM_CART"
+        assert "chicken_bath" in r_rem["cart_remove"]
+
+        r_dev = client.post("/api/voice_audio", data={"text_hint": "ටෝච් එක දාන්න", "surface": "robot_head"}).json()
+        assert r_dev["intent"] == "DEVICE_CONTROL"
+        assert r_dev["ui_action"] == "TORCH_ON"

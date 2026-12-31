@@ -439,6 +439,7 @@
   <header>
     <div class="brand">🤖 රොබෝ සිරි — සිරිදේවි හෝටලය</div>
     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+      <span id="freeTablesBadge" class="badge wait">🪑 නිදහස් මේස: 1-8</span>
       <span id="queueBadge" class="badge">Queue: 0</span>
       <span id="fpsBadge" class="badge">0 FPS</span>
       <span id="stateBadge" class="badge">IDLE</span>
@@ -446,18 +447,18 @@
   </header>
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('onboard')" id="tabOnboard">📱 රොබෝ මුහුණත (Voice + Camera)</button>
+    <button class="tab-btn active" onclick="switchTab('onboard')" id="tabOnboard">📱 රොබෝ මුහුණත (Auto Voice + Camera)</button>
     <button class="tab-btn" onclick="openMenuOverlay(true)">🍽️ ආහාර 56 මෙනුව (එකවර)</button>
     <button class="tab-btn" onclick="switchTab('console')" id="tabConsole">🎛️ ArUco HUD & D-Pad</button>
     <a class="tab-btn" href="/kitchen" target="_blank">👨‍🍳 කුස්සිය (Voice KDS)</a>
   </div>
 
   <main>
-    <!-- ONBOARD ROBOT HEAD DISPLAY + LIVE CAMERA PIP + HANDS-FREE VOICE + ALL SENSORS -->
+    <!-- ONBOARD ROBOT HEAD DISPLAY + LIVE CAMERA PIP + 100% AUTOMATIC VOICE + ALL SENSORS -->
     <section id="panelOnboard" class="card">
       <div style="margin-bottom:11px;">
-        <button id="activateAllBtn" class="wake-cta" onclick="activateAllPhoneHardware()">
-          🟢 රොබෝ සිරි ආරම්භ කරන්න — මෙතැන එකවරක් ඔබන්න (Camera + මයික් + පිරිමි කටහඬ ON)
+        <button id="activateAllBtn" class="wake-cta" onclick="activateAllPhoneHardware(false)">
+          🟢 ස්වයංක්‍රීය කටහඬ සහ කැමරාව ආරම්භ වෙමින්... (පළමු වතාවේ පමණක් තිරය ස්පර්ශ කර Allow දෙන්න)
         </button>
       </div>
 
@@ -468,8 +469,8 @@
               <div class="eye" id="leftEye"></div>
               <div class="eye" id="rightEye"></div>
             </div>
-            <div class="speech-line" id="speechSi">ආයුබෝවන්! මම සිරිදේවි හෝටලයේ රොබෝ සිරි.</div>
-            <div class="speech-sub" id="speechEn">"මෙනු එක", "චිකන් කොත්තු දෙකක්", "මේස 2ට යන්න", "කුස්සියට එන්න" කටහඬින් කියන්න!</div>
+            <div class="speech-line" id="speechSi">ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා.</div>
+            <div class="speech-sub" id="speechEn">බොත්තම් නොඔබා කෙලින්ම කියන්න: "මෙනු එක" • "ෆ්‍රී මේස මොනවද?" • "චිකන් කොත්තු දෙකක්" • "ඕඩර් එක දාන්න"</div>
           </div>
 
           <!-- LIVE VISIBLE PHONE CAMERA + ARUCO MONITOR -->
@@ -477,7 +478,7 @@
             <div class="cam-pip-video-box">
               <video id="localVideo" autoplay playsinline muted></video>
               <div id="camPlaceholder" class="cam-pip-placeholder">
-                📷 ඉහත කොළ බොත්තම එබූ සැණින් සජීවී කැමරාව මෙහි දිස්වේ
+                📷 සජීවී කැමරාව ස්වයංක්‍රීයව සම්බන්ධ වේ...
               </div>
             </div>
             <div class="cam-pip-bar">
@@ -490,7 +491,7 @@
         <!-- LIVE MICROPHONE SOUND METER & STATUS -->
         <div class="voice-hud-bar">
           <div class="voice-hud-top">
-            <span id="voiceStatusText" style="color:#86efac;">🎤 කටහඬ ආරම්භ කිරීමට ඉහත කොළ බොත්තම ඔබන්න</span>
+            <span id="voiceStatusText" style="color:#86efac;">🎙️ ස්වයංක්‍රීය හඬ පාලනය සූදානම් වෙමින්...</span>
             <span style="color:var(--muted); font-size:0.74rem;">මයික් මට්ටම</span>
           </div>
           <div class="vad-track">
@@ -508,8 +509,8 @@
         </div>
 
         <div class="sensor-pills">
-          <span class="s-pill" id="pillVoice">🎙️ Voice: OFF</span>
-          <span class="s-pill" id="pillCam">📷 Camera: OFF</span>
+          <span class="s-pill" id="pillVoice">🎙️ Auto-Voice: ON</span>
+          <span class="s-pill" id="pillCam">📷 Camera: AUTO</span>
           <span class="s-pill" id="pillTorch">🔦 Auto-Torch: OFF</span>
           <span class="s-pill" id="pillImu">🧭 IMU Gyro: --</span>
           <span class="s-pill" id="pillAccel">💥 Bump Guard: OFF</span>
@@ -519,9 +520,9 @@
       </div>
 
       <div style="margin-top:10px;" class="btn-row">
-        <button id="talkNowBtn" class="btn primary">🎙️ දැන් කතා කරන්න</button>
-        <button id="headVoiceBtn" class="btn">🎤 ස්වයංක්‍රීය හඬ ON/OFF</button>
-        <button id="micGainBtn" class="btn" style="flex:0 1 180px;">🎚️ මයික්: 3.6× (දුර සවන්දීම)</button>
+        <button id="headVoiceBtn" class="btn">🟢 ස්වයංක්‍රීය හඬ: සක්‍රීයයි (AUTO)</button>
+        <button id="talkNowBtn" class="btn primary">🎙️ කෙලින්ම කතා කරන්න</button>
+        <button id="micGainBtn" class="btn" style="flex:0 1 180px;">🎚️ මයික්: 3.8× (දුර සවන්දීම)</button>
         <button id="camToggleBtn" class="btn" onclick="togglePhoneCamera()">📷 Camera ON/OFF</button>
         <select id="camFacing" style="flex:0 1 135px;" onchange="if(camStream)flipCameraFacing(true)">
           <option value="environment">Rear Camera</option>
@@ -541,28 +542,28 @@
       </div>
 
       <div class="input-group">
-        <input type="text" id="voiceTextInput" placeholder='කටහඬින් කියන්න හෝ මෙහි ලියන්න ("මෙනු එක", "චිකන් කොත්තු 2ක් දාන්න", "මේස 3ට යන්න")' onkeydown="if(event.key==='Enter')sendTextCommand()" />
+        <input type="text" id="voiceTextInput" placeholder='කටහඬින් හෝ මෙහි ලියන්න ("ෆ්‍රී මේස මොනවද?", "මෙනු එක", "චිකන් කොත්තු 2ක්", "ඕඩර් එක දාන්න")' onkeydown="if(event.key==='Enter')sendTextCommand()" />
         <button class="btn primary" style="flex:0 0 auto;" onclick="sendTextCommand()">යවන්න</button>
       </div>
 
       <canvas id="captureCanvas" width="480" height="360" class="hidden"></canvas>
     </section>
 
-    <!-- ALL 8 TABLES + KITCHEN + BAR DISPATCH -->
+    <!-- ALL 8 TABLES (WITH LIVE FREE/OCCUPIED STATUS) + KITCHEN + BAR DISPATCH -->
     <section class="card">
       <h3>
-        <span>🍽️ මේස 1–8 සහ මුළුතැන්ගෙය වෙත යැවීම (ArUco Navigation)</span>
+        <span>🪑 මේස 1–8 නිදහස් තත්ත්වය සහ ArUco ගමන් පාලනය <small style="color:var(--muted); font-weight:500;">("ෆ්‍රී මේස මොනවද?" හඬින් අසන්න)</small></span>
         <a class="link" href="/markers" target="_blank">🖨️ Print ArUco 0–9</a>
       </h3>
       <div class="tables-grid">
-        <button class="table-card" onclick="dispatchTable(1)">මේස 1<span>ID 1</span></button>
-        <button class="table-card" onclick="dispatchTable(2)">මේස 2<span>ID 2</span></button>
-        <button class="table-card" onclick="dispatchTable(3)">මේස 3<span>ID 3</span></button>
-        <button class="table-card" onclick="dispatchTable(4)">මේස 4<span>ID 4</span></button>
-        <button class="table-card" onclick="dispatchTable(5)">මේස 5<span>ID 5</span></button>
-        <button class="table-card" onclick="dispatchTable(6)">මේස 6<span>ID 6</span></button>
-        <button class="table-card" onclick="dispatchTable(7)">මේස 7<span>ID 7</span></button>
-        <button class="table-card" onclick="dispatchTable(8)">මේස 8<span>ID 8</span></button>
+        <div class="table-card" id="tcard-1"><div onclick="dispatchTable(1)">මේස 1<span id="tstat-1" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(1)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
+        <div class="table-card" id="tcard-2"><div onclick="dispatchTable(2)">මේස 2<span id="tstat-2" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(2)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
+        <div class="table-card" id="tcard-3"><div onclick="dispatchTable(3)">මේස 3<span id="tstat-3" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(3)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
+        <div class="table-card" id="tcard-4"><div onclick="dispatchTable(4)">මේස 4<span id="tstat-4" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(4)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
+        <div class="table-card" id="tcard-5"><div onclick="dispatchTable(5)">මේස 5<span id="tstat-5" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(5)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
+        <div class="table-card" id="tcard-6"><div onclick="dispatchTable(6)">මේස 6<span id="tstat-6" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(6)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
+        <div class="table-card" id="tcard-7"><div onclick="dispatchTable(7)">මේස 7<span id="tstat-7" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(7)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
+        <div class="table-card" id="tcard-8"><div onclick="dispatchTable(8)">මේස 8<span id="tstat-8" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(8)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
         <button class="table-card" style="border-color:rgba(0,229,255,0.5);" onclick="dispatchTable(0)">🏠 කුස්සිය<span>ID 0</span></button>
         <button class="table-card" onclick="dispatchTable(9)">🍹 බාර් එක<span>ID 9</span></button>
       </div>
@@ -624,16 +625,15 @@
   <section id="menuOverlay" class="menu-overlay hidden">
     <div class="menu-overlay-hdr">
       <div>
-        <strong style="color:var(--accent); font-size:1rem;">🍽️ සිරිදේවි හෝටලය — ආහාර වර්ග 56ම එකවර</strong>
-        <span id="overlayVoiceHint" style="font-size:0.78rem; color:#86efac; margin-left:8px;">🎙️ කෑම නම කටහඬින් කියන්න ("චිකන් කොත්තු දෙකක්")</span>
+        <strong style="color:var(--accent); font-size:1rem;">🍽️ සිරිදේවි හෝටලය — ආහාර වර්ග 56ම එකවර (100% Voice Order)</strong>
+        <div id="overlayVoiceHint" style="font-size:0.8rem; color:#86efac; margin-top:2px;">🎙️ ස්වයංක්‍රීයව අසාගෙන සිටී — කෑම නම සහ ගණන කෙලින්ම කියන්න ("චිකන් කොත්තු දෙකයි කිරි තේ එකයි" → "ඕඩර් එක දාන්න")</div>
       </div>
       <div style="display:flex; gap:7px; align-items:center; flex-wrap:wrap;">
-        <button class="btn primary" style="flex:0 0 auto; padding:7px 11px;" onclick="WaiterVoiceController.tapToTalkNow()">🎙️ කතා කරන්න</button>
         <input type="text" id="overlaySearch" placeholder="සොයන්න..." style="width:130px; padding:6px 10px;" oninput="renderOverlayFoods()" />
         <button class="btn" style="flex:0 0 auto; padding:7px 12px;" onclick="openMenuOverlay(false)">🤖 ආපසු මුහුණට</button>
       </div>
     </div>
-    <div class="menu-overlay-body">
+    <div id="overlayBodyScroll" class="menu-overlay-body">
       <div id="overlayFoodsGrid" class="all-foods-grid"></div>
     </div>
     <div class="menu-overlay-ftr">
@@ -767,12 +767,13 @@
       const items = getHeadCartArray();
       if (!items.length) return alert('කරුණාකර ආහාරයක් තෝරන්න හෝ කටහඬින් කියන්න!');
       const table_id = parseInt(document.getElementById('activeTableSelect').value, 10) || 1;
-      const res = await apiPost('/api/orders', { table_id, items });
+      const res = await apiPost('/api/orders', { table_id, items, note: window.headOrderNote || '' });
       if (res.ok) {
         headCart = {};
+        window.headOrderNote = '';
         renderOverlayFoods();
         openMenuOverlay(false);
-        document.getElementById('speechSi').textContent = `ඇණවුම #${res.order.order_id} (මේස ${table_id}) කුස්සියට යැව්වා!`;
+        document.getElementById('speechSi').textContent = `ඇණවුම් අංක ${res.order.order_id} (මේස ${table_id}) මුළුතැන්ගෙයට යැව්වා!`;
       }
     }
 
@@ -868,9 +869,44 @@
       return true;
     }
 
-    // Master One-Tap Activator: Requests BOTH Mic + Camera IMMEDIATELY inside user gesture!
-    async function activateAllPhoneHardware() {
-      WaiterVoiceController.holdEchoMute(3000);
+    let tableBusyState = {};
+    let hardwareFullyStarted = false;
+    let welcomeSpokenOnce = false;
+
+    async function toggleTableBusy(tblId) {
+      const nextOccupied = !tableBusyState[tblId];
+      await apiPost(`/api/tables/${tblId}/occupancy`, { occupied: nextOccupied });
+      pollTelemetry();
+    }
+
+    function applyTableAvailabilityUi(avail) {
+      if (!avail || !Array.isArray(avail.tables)) return;
+      const freeIds = avail.free_tables || [];
+      const fb = document.getElementById('freeTablesBadge');
+      if (fb) {
+        fb.textContent = freeIds.length
+          ? `🪑 නිදහස් මේස: ${freeIds.join(', ')}`
+          : '🪑 සියලුම මේස පිරී ඇත';
+        fb.className = 'badge ' + (freeIds.length ? 'wait' : 'stop');
+      }
+      avail.tables.forEach((t) => {
+        tableBusyState[t.table_id] = !t.free;
+        const stEl = document.getElementById(`tstat-${t.table_id}`);
+        const cardEl = document.getElementById(`tcard-${t.table_id}`);
+        if (stEl) {
+          stEl.textContent = t.free ? '🟢 නිදහස්' : '🔴 කාර්යබහුලයි';
+          stEl.style.color = t.free ? '#86efac' : '#fca5a5';
+        }
+        if (cardEl) {
+          cardEl.style.borderColor = t.free ? 'rgba(34,197,94,0.4)' : 'rgba(239,68,68,0.45)';
+        }
+      });
+    }
+
+    // Automatic + Zero-Click Hardware Activator: runs automatically on load & on first screen touch!
+    async function activateAllPhoneHardware(silent = false) {
+      if (hardwareFullyStarted && camStream && WaiterVoiceController.isHandsFree()) return true;
+      WaiterVoiceController.holdEchoMute(2200);
       const facing = document.getElementById('camFacing').value || 'environment';
       const farFieldAudio = {
         echoCancellation: false,
@@ -887,25 +923,21 @@
       let gotAudio = null;
       let gotVideo = null;
 
-      // 1. IMMEDIATELY request combined Audio + Video on the first await of user tap!
-      try {
-        const combined = await navigator.mediaDevices.getUserMedia({
-          audio: farFieldAudio,
-          video: videoConstraint,
-        });
-        gotAudio = new MediaStream(combined.getAudioTracks());
-        gotVideo = new MediaStream(combined.getVideoTracks());
-      } catch (_) {
-        // Fallback: request Audio and Video separately if combined constraints fail on device
+      if (!camStream) {
         try {
-          gotAudio = await navigator.mediaDevices.getUserMedia({ audio: farFieldAudio });
+          const combined = await navigator.mediaDevices.getUserMedia({
+            audio: farFieldAudio,
+            video: videoConstraint,
+          });
+          gotAudio = new MediaStream(combined.getAudioTracks());
+          gotVideo = new MediaStream(combined.getVideoTracks());
         } catch (_) {
-          try { gotAudio = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (eA) {}
-        }
-        try {
-          gotVideo = await navigator.mediaDevices.getUserMedia({ video: videoConstraint });
-        } catch (_) {
-          try { gotVideo = await navigator.mediaDevices.getUserMedia({ video: true }); } catch (eV) {}
+          try { gotAudio = await navigator.mediaDevices.getUserMedia({ audio: farFieldAudio }); } catch (_) {
+            try { gotAudio = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (eA) {}
+          }
+          try { gotVideo = await navigator.mediaDevices.getUserMedia({ video: videoConstraint }); } catch (_) {
+            try { gotVideo = await navigator.mediaDevices.getUserMedia({ video: true }); } catch (eV) {}
+          }
         }
       }
 
@@ -916,16 +948,21 @@
       if (gotAudio) {
         voiceOk = await WaiterVoiceController.attachExistingAudioStream(gotAudio);
       } else {
-        voiceOk = await WaiterVoiceController.enableHandsFree();
+        voiceOk = await WaiterVoiceController.enableHandsFree(silent);
       }
+
+      if (!voiceOk && !gotVideo) {
+        return false;
+      }
+
+      hardwareFullyStarted = !!(voiceOk && camStream);
 
       if (voiceOk) {
         const pv = document.getElementById('pillVoice');
-        pv.textContent = '🎙️ Hands-Free: ON';
+        pv.textContent = '🎙️ Auto-Voice: ON';
         pv.classList.add('on');
       }
 
-      // 2. Activate WakeLock, Battery, IMU & Sensor stream
       try {
         if ('wakeLock' in navigator) {
           await navigator.wakeLock.request('screen');
@@ -956,20 +993,23 @@
       startSensorTransport();
 
       const btn = document.getElementById('activateAllBtn');
-      btn.textContent = '✅ රොබෝ සිරි සජීවීව ක්‍රියාත්මකයි — කෙලින්ම කතා කරන්න හෝ "🎙️ දැන් කතා කරන්න" ඔබන්න!';
+      btn.textContent = '✅ ස්වයංක්‍රීය කටහඬ සහ කැමරාව සජීවීව ක්‍රියාත්මකයි — බොත්තම් නොඔබා කෙලින්ම කතා කරන්න!';
       btn.classList.add('live');
 
-      // 3. Play HD Male Robot Voice Welcome Greeting to verify Speaker + Audio pipeline immediately!
-      try {
-        const wRes = await fetch('/api/voice_welcome', { method: 'POST' });
-        const wData = await wRes.json();
-        if (wData && wData.reply) {
-          document.getElementById('speechSi').textContent = wData.reply;
-          if (wData.audio_b64) {
-            await WaiterVoiceController.playMaleRobotAudio(wData.audio_b64, wData.reply, wData.audio_mime);
+      if (!welcomeSpokenOnce && !silent) {
+        welcomeSpokenOnce = true;
+        try {
+          const wRes = await fetch('/api/voice_welcome', { method: 'POST' });
+          const wData = await wRes.json();
+          if (wData && wData.reply) {
+            document.getElementById('speechSi').textContent = wData.reply;
+            if (wData.audio_b64) {
+              await WaiterVoiceController.playMaleRobotAudio(wData.audio_b64, wData.reply, wData.audio_mime);
+            }
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
+      return hardwareFullyStarted;
     }
 
     async function flipCameraFacing(fromSelect = false) {
@@ -1129,31 +1169,68 @@
       alert(res.message || JSON.stringify(res));
     }
 
-    // Wire Hands-Free + Tap-to-Talk Voice Controller to Robot Face & Full 56-Item Menu Overlay!
+    // 100% Automatic Hands-Free Voice + Auto-Camera + Menu + Voice Order + Free-Table Controller!
     WaiterVoiceController.init({
+      autoStart: true,
       buttonId: 'headVoiceBtn',
       talkNowButtonId: 'talkNowBtn',
       gainButtonId: 'micGainBtn',
       meterBarId: 'vadMeterBar',
       statusId: 'voiceStatusText',
       surface: 'robot_head',
+      onFirstUnlock: (silent) => activateAllPhoneHardware(!!silent),
       getTableId: () => parseInt(document.getElementById('activeTableSelect').value, 10) || 1,
       getCart: () => getHeadCartArray(),
       onMicLevel: (lvl) => { phoneTelemetry.mic_level = lvl; },
       onStateChange: (st) => {
         const pv = document.getElementById('pillVoice');
         const on = WaiterVoiceController.isHandsFree();
-        pv.textContent = on ? (st === 'recording' ? '🔴 අසමින්...' : '🎙️ Hands-Free: ON') : '🎙️ Voice: OFF';
+        pv.textContent = on ? (st === 'recording' ? '🔴 අසමින්...' : '🎙️ Auto-Voice: ON') : '🎙️ Voice: OFF';
         pv.classList.toggle('on', on);
       },
       onResponse: (data) => {
+        if (data.set_table >= 1 && data.set_table <= 8) {
+          document.getElementById('activeTableSelect').value = String(data.set_table);
+        }
+        if (data.table_availability) {
+          applyTableAvailabilityUi(data.table_availability);
+        }
+        if (data.order_note) {
+          window.headOrderNote = data.order_note;
+        }
         if (data.speech || data.reply) {
           document.getElementById('speechSi').textContent = data.reply || '';
-          document.getElementById('speechEn').textContent = data.transcript ? `ඔබ කීවේ: "${data.transcript}"` : '';
+          document.getElementById('speechEn').textContent = data.transcript ? `ඔබ පැවසුවේ: "${data.transcript}"` : '';
           document.getElementById('overlayVoiceHint').textContent = `🤖 ${data.reply || ''}`;
         }
-        if (data.ui_action === 'OPEN_MENU') openMenuOverlay(true);
+        if (data.ui_action === 'OPEN_MENU') {
+          if (data.filter_query !== undefined && data.filter_query !== null) {
+            document.getElementById('overlaySearch').value = data.filter_query;
+          }
+          openMenuOverlay(true);
+        }
+        if (data.ui_action === 'FILTER_MENU') {
+          document.getElementById('overlaySearch').value = data.filter_query || '';
+          openMenuOverlay(true);
+          renderOverlayFoods();
+        }
         if (data.ui_action === 'CLOSE_MENU') openMenuOverlay(false);
+        if (data.ui_action === 'SCROLL_DOWN') {
+          openMenuOverlay(true);
+          document.getElementById('overlayBodyScroll').scrollBy({ top: 340, behavior: 'smooth' });
+        }
+        if (data.ui_action === 'SCROLL_UP') {
+          openMenuOverlay(true);
+          document.getElementById('overlayBodyScroll').scrollBy({ top: -340, behavior: 'smooth' });
+        }
+        if (data.ui_action === 'TORCH_ON') { manualTorchOverride = true; setCameraTorch(true); }
+        if (data.ui_action === 'TORCH_OFF') { manualTorchOverride = false; setCameraTorch(false); }
+        if (data.ui_action === 'FLIP_CAMERA') flipCameraFacing();
+        if (data.ui_action === 'VOL_UP') WaiterVoiceController.adjustVolume(0.25);
+        if (data.ui_action === 'VOL_DOWN') WaiterVoiceController.adjustVolume(-0.25);
+        if (data.ui_action === 'SHOW_CONSOLE') { openMenuOverlay(false); switchTab('console'); }
+        if (data.ui_action === 'SHOW_FACE') { openMenuOverlay(false); switchTab('onboard'); }
+
         if (Array.isArray(data.cart_add) && data.cart_add.length) {
           data.cart_add.forEach((it) => {
             headCart[it.id] = (headCart[it.id] || 0) + (it.qty || 1);
@@ -1161,10 +1238,15 @@
           openMenuOverlay(true);
           renderOverlayFoods();
         }
+        if (Array.isArray(data.cart_remove) && data.cart_remove.length) {
+          data.cart_remove.forEach((id) => { delete headCart[id]; });
+          renderOverlayFoods();
+        }
         if (data.clear_cart) {
           headCart = {};
+          window.headOrderNote = '';
           renderOverlayFoods();
-          openMenuOverlay(false);
+          if (data.order) openMenuOverlay(false);
         }
         if (data.audio_b64) lastSpeechSeq += 1;
       },
@@ -1177,6 +1259,9 @@
         const st = t.state || 'IDLE';
         if (t.target_id >= 1 && t.target_id <= 8) {
           document.getElementById('activeTableSelect').value = String(t.target_id);
+        }
+        if (t.table_availability) {
+          applyTableAvailabilityUi(t.table_availability);
         }
         const sb = document.getElementById('stateBadge');
         sb.textContent = st;

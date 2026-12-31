@@ -1,15 +1,18 @@
-"""100% Hands-Free Trilingual Voice AI & Guaranteed HD Male Robot Voice Engine.
+"""100% Automatic Full-Interface Voice AI & Deep, Crystal-Clear Respectful Male Voice Engine.
 
-3-Layer Speech Understanding (works with or without a Gemini API key!):
-  1. Gemini 2.5 Flash Multimodal Audio (`~/.gemini_key`, supporting both `AQ.` Vertex Express
-     and `AIza` Gemini Developer keys) + `ffmpeg` 16kHz dynamic far-field audio booster.
-  2. Automatic free `SpeechRecognition` (`si-LK` / `en-US`) transcription fallback on normalized
-     16kHz WAV audio if Gemini key is absent or rate-limited.
-  3. Instant Local Sinhala / Tamil / Singlish / English Command & 56-Item Menu Parser.
-
-3-Tier Guaranteed Male Robot Voice Output (NEVER female!):
-  1. `edge-tts`: `si-LK-SameeraNeural` / `ta-LK-KumarNeural` / `en-US-ChristopherNeural` @ `-4Hz`
-  2. `espeak-ng`: `+m3` baritone male robot offline synth
+Capabilities:
+  1. 100% Full Customer Interface Voice Control:
+     - Menu: OPEN_MENU, CLOSE_MENU, FILTER_MENU (category/search by voice), SCROLL_DOWN, SCROLL_UP, ASK_PRICE
+     - Ordering: ADD_TO_CART, REMOVE_FROM_CART, CLEAR_CART, READ_CART, SET_ORDER_NOTE, PLACE_ORDER,
+       PLACE_ORDER_DIRECT, CHECK_ORDER_STATUS
+     - Tables: CHECK_FREE_TABLES, MARK_TABLE_FREE, SET_TABLE
+     - Movement & Hardware: GOTO_TABLE, RETURN_HOME, STEP_MOVE (forward/back/left/right),
+       CONFIRM_PICKUP, EMERGENCY_STOP, DEVICE_CONTROL (torch, camera flip, volume, UI view)
+  2. Deep Baritone + Letter-Perfect Sinhala Pronunciation:
+     - si-LK-SameeraNeural / ta-LK-KumarNeural / en-US-ChristopherNeural @ pitch=-6Hz (deep masculine chest
+       tone), rate=-8% (deliberate, crystal-clear letter-by-letter diction), volume=+10%
+     - Pure Sinhala Orthographic Speech Sanitizer converts mixed English/numbers/symbols into clean Sinhala
+       words so Sameera never stumbles or mispronounces syllables.
 """
 
 from __future__ import annotations
@@ -51,6 +54,9 @@ TABLE_NUMBER_PATTERNS = [
 ]
 
 QTY_WORDS = [
+    (10, [r"\b10\b", r"දහයක්", r"දහයයි", r"\bten\b"]),
+    (8, [r"\b8\b", r"අටක්", r"අටයි", r"\beight\b"]),
+    (7, [r"\b7\b", r"හතක්", r"හතයි", r"\bseven\b"]),
     (6, [r"\b6\b", r"හයක්", r"හයයි", r"\bsix\b"]),
     (5, [r"\b5\b", r"පහක්", r"පහයි", r"\bfive\b"]),
     (4, [r"\b4\b", r"හතරක්", r"හතරයි", r"\bfour\b"]),
@@ -71,28 +77,144 @@ HOME_KEYWORDS = [
 BAR_KEYWORDS = [r"\bbar\b", r"බාර්", r"කවුන්ටර"]
 
 OPEN_MENU_KEYWORDS = [
-    r"\bshow menu\b", r"\bopen menu\b", r"\bmenu\b", r"මෙනු", r"මෙනූ", r"කෑම ලැයිස්තුව", r"මොනවද තියෙන්නේ", r"மெனு",
+    r"\bshow\s*menu\b", r"\bopen\s*menu\b", r"\ball\s*food", r"\bmenu\b", r"මෙනු", r"මෙනූ",
+    r"කෑම\s*ලැයිස්තුව", r"මොනවද\s*තියෙන්නේ", r"කන්න\s*මොනවද", r"බොන්න\s*මොනවද",
+    r"මොනවද\s*කෑම", r"ඔක්කොම\s*කෑම", r"\bkema\s*monawada\b", r"\bmonawada\s*thiyenne\b", r"மெனு",
 ]
 
 CLOSE_MENU_KEYWORDS = [
-    r"\bclose menu\b", r"\bhide menu\b", r"මෙනු.*වහන්න", r"මූණ පෙන්නන්න", r"\bback to face\b",
+    r"\bclose\s*menu\b", r"\bhide\s*menu\b", r"මෙනු.*වහන්න", r"මූණ\s*පෙන්නන්න", r"\bback\s*to\s*face\b",
+]
+
+MENU_CATEGORY_FILTERS = [
+    ("Kottu", [r"කොත්තු\s*වර්ග", r"කොත්තු\s*පෙන්නන්න", r"\bshow\s*kottu\b"]),
+    ("Fried Rice", [r"ෆ්‍රයිඩ්\s*රයිස්\s*වර්ග", r"ෆ්‍රයිඩ්\s*රයිස්\s*පෙන්නන්න", r"\bshow\s*fried\s*rice\b"]),
+    ("Rice & Curry", [r"බත්\s*වර්ග", r"බත්\s*පෙන්නන්න", r"\brice\s*and\s*curry\b"]),
+    ("Short Eats", [r"කෙටි\s*කෑම", r"ෂෝට්\s*ඊට්ස්", r"\bshort\s*eats\b"]),
+    ("Roti & Hoppers", [r"රොටි\s*වර්ග", r"ආප්ප\s*වර්ග", r"තෝසේ\s*වර්ග"]),
+    ("Noodles", [r"නූඩ්ල්ස්\s*වර්ග", r"නූඩ්ල්ස්\s*පෙන්නන්න"]),
+    ("Curries", [r"කරි\s*වර්ග", r"හොදි\s*වර්ග"]),
+    ("Drinks", [r"බීම\s*වර්ග", r"බීම\s*පෙන්නන්න", r"\bshow\s*drinks\b"]),
+    ("", [r"ඔක්කොම\s*කෑම\s*පෙන්නන්න", r"සියලුම\s*ආහාර", r"\bshow\s*all\b"]),
+]
+
+START_ORDER_KEYWORDS = [
+    r"ඕඩර්\s*එකක්\s*දාන්න", r"ඇණවුමක්\s*දාන්න", r"කෑම\s*ඕඩර්\s*කරන්න", r"කෑම\s*ගන්න\s*ඕන",
+    r"ඕඩර්\s*කරන්න\s*ඕන", r"\bwant\s*to\s*order\b", r"\border\s*ekak\b", r"\btake\s*my\s*order\b",
 ]
 
 PLACE_ORDER_KEYWORDS = [
-    r"ඕඩර්\s*එක\s*දාන්න", r"ඇණවුම\s*දාන්න", r"ඇණවුම\s*යවන්න", r"ඇණවුම\s*තහවුරු",
-    r"\bplace order\b", r"\bconfirm order\b", r"\bsend order\b", r"ஆர்டர்\s*போடு",
+    r"ඕඩර්\s*එක\s*දාන්න", r"ඕඩර්\s*එක\s*යවන්න", r"ඇණවුම\s*දාන්න", r"ඇණවුම\s*යවන්න",
+    r"ඇණවුම\s*තහවුරු", r"හරි\s*දාන්න", r"එච්චරයි\s*දාන්න", r"කුස්සියට\s*යවන්න",
+    r"\bplace\s*order\b", r"\bconfirm\s*order\b", r"\bsend\s*order\b", r"\border\s*eka\s*danna\b",
+    r"ஆர்டர்\s*போடு",
+]
+
+ASK_PRICE_KEYWORDS = [
+    r"මිල\s*කීයද", r"ගාන\s*කීයද", r"කීයද", r"\bhow\s*much\b", r"\bprice\b", r"\bkiyada\b",
+]
+
+ORDER_NOTE_PATTERNS = [
+    (r"සැර\s*අඩුවෙන්", "සැර අඩුවෙන්"),
+    (r"සැර\s*වැඩියෙන්", "සැර වැඩියෙන්"),
+    (r"ලුණු\s*අඩුවෙන්", "ලුණු අඩුවෙන්"),
+    (r"හොදි\s*වැඩියෙන්", "හොදි වැඩියෙන්"),
+    (r"සීනි\s*අඩුවෙන්", "සීනි අඩුවෙන්"),
+    (r"සීනි\s*නැතුව", "සීනි නැතුව"),
+    (r"\bless\s*spicy\b", "සැර අඩුවෙන්"),
+    (r"\bextra\s*spicy\b", "සැර වැඩියෙන්"),
+    (r"\bless\s*sugar\b", "සීනි අඩුවෙන්"),
+]
+
+CHECK_ORDER_STATUS_KEYWORDS = [
+    r"මගේ\s*(ඕඩර්|ඇණවුම).*කොහොමද", r"කෑම\s*ලෑස්තිද", r"ඇණවුම\s*කොහෙද", r"ඕඩර්\s*එක\s*එනවද",
+    r"\border\s*status\b", r"\bis\s*my\s*food\s*ready\b",
+]
+
+REMOVE_ITEM_KEYWORDS = [
+    r"අයින්\s*කරන්න", r"එපා", r"ඉවත්\s*කරන්න", r"අඩු\s*කරන්න", r"\bremove\b", r"\bcancel\b", r"\bayin\s*karanna\b",
+]
+
+CLEAR_CART_KEYWORDS = [
+    r"ඔක්කොම\s*මකන්න", r"ඔක්කොම\s*අයින්", r"මුල\s*ඉඳන්", r"ඇණවුම\s*මකන්න",
+    r"\bclear\s*cart\b", r"\bclear\s*order\b",
+]
+
+READ_CART_KEYWORDS = [
+    r"බිල\s*කීයද", r"එකතුව\s*කීයද", r"මොනවද\s*දාලා", r"මගේ\s*බිල",
+    r"\btotal\b", r"\bmy\s*cart\b", r"\bwhat\s*did\s*i\s*order\b",
+]
+
+SCROLL_DOWN_KEYWORDS = [
+    r"පහළට", r"යටට", r"තව\s*කෑම\s*පෙන්නන්න", r"\bscroll\s*down\b", r"\bpahalata\b",
+]
+
+SCROLL_UP_KEYWORDS = [
+    r"උඩට", r"ඉහළට", r"\bscroll\s*up\b", r"\budata\b",
+]
+
+STEP_MOVE_PATTERNS = [
+    ("forward", [r"^(ඉස්සරහට|ඉදිරියට|ළඟට\s*එන්න|ලඟට\s*එන්න|ඉදිරියට\s*එන්න|\bmove\s*forward\b|\bgo\s*forward\b)$"]),
+    ("backward", [r"^(පස්සට|පසුපසට|පස්සට\s*යන්න|පසුපසට\s*යන්න|\bmove\s*back\b|\bgo\s*back\b)$"]),
+    ("left", [r"^(වමට|වමට\s*හැරෙන්න|\bturn\s*left\b)$"]),
+    ("right", [r"^(දකුණට|දකුණට\s*හැරෙන්න|\bturn\s*right\b)$"]),
+]
+
+DEVICE_CONTROL_PATTERNS = [
+    ("TORCH_ON", [r"ටෝච්\s*එක\s*(දාන්න|ඔන්)", r"ලයිට්\s*එක\s*දාන්න", r"\btorch\s*on\b", r"\bflashlight\s*on\b"]),
+    ("TORCH_OFF", [r"ටෝච්\s*එක\s*(නිවන්න|ඕෆ්)", r"ලයිට්\s*එක\s*නිවන්න", r"\btorch\s*off\b"]),
+    ("FLIP_CAMERA", [r"කැමරාව\s*(හරවන්න|මාරු)", r"ඉදිරිපස\s*කැමරාව", r"පසුපස\s*කැමරාව", r"\bflip\s*camera\b", r"\bswitch\s*camera\b"]),
+    ("VOL_UP", [r"හඬ\s*වැඩි\s*කරන්න", r"සද්දෙ\s*වැඩි", r"\bvolume\s*up\b", r"\blouder\b"]),
+    ("VOL_DOWN", [r"හඬ\s*අඩු\s*කරන්න", r"සද්දෙ\s*අඩු", r"\bvolume\s*down\b", r"\bquieter\b"]),
+    ("SHOW_CONSOLE", [r"පාලක\s*පුවරුව", r"\bshow\s*console\b", r"\bshow\s*hud\b"]),
+    ("SHOW_FACE", [r"රොබෝ\s*මූණ", r"මුහුණ\s*පෙන්නන්න", r"\bshow\s*face\b"]),
+]
+
+SET_TABLE_ONLY_KEYWORDS = [
+    r"මම\s*ඉන්නේ\s*(මේස|ටේබල්)", r"(මේස|ටේබල්).*තෝරන්න", r"\bselect\s*table\b", r"\bmy\s*table\s*is\b",
+]
+
+FREE_TABLE_QUERY_KEYWORDS = [
+    r"ෆ්‍රී.*(මේස|ටේබල්|table)", r"(මේස|ටේබල්|table).*ෆ්‍රී",
+    r"නිදහස්.*(මේස|ටේබල්)", r"(මේස|ටේබල්).*නිදහස්\s*ද",
+    r"හිස්.*(මේස|ටේබල්)", r"(මේස|ටේබල්).*හිස්",
+    r"ඉඩ\s*තියෙන.*(මේස|ටේබල්)", r"(මේස|ටේබල්).*ඉඩ\s*තියෙන",
+    r"වාඩි\s*වෙන්න.*(මේස|ටේබල්)", r"අසුන්\s*ගන්න.*(මේස|ටේබල්)",
+    r"(මේසයක්|ටේබල්\s*එකක්)\s*(තියෙනවද|දෙන්න|ඕන|කියන්න|බලන්න)",
+    r"කොයි\s*(මේස|ටේබල්)", r"මොන\s*(මේස|ටේබල්)",
+    r"\bfree\s*table", r"\bavailable\s*table", r"\bempty\s*table",
+    r"\btable.*(free|available|empty)\b", r"\bneed\s*a\s*table\b",
+    r"\btable\s*ekak\b", r"\bhis\s*mesa", r"காலியான\s*மேசை", r"மேசை\s*இருக்கிறதா",
+]
+
+MARK_TABLE_FREE_KEYWORDS = [
+    r"(නිදහස්\s*කරන්න|ෆ්‍රී\s*කරන්න|හිස්\s*කරන්න|ක්ලියර්\s*කරන්න)",
+    r"\bmark.*free\b", r"\bclear\s*table\b", r"\btable.*cleared\b",
 ]
 
 KITCHEN_READY_KEYWORDS = [
-    r"ලෑස්තියි", r"සූදානම්", r"යවන්න", r"\bready\b", r"\bdispatch\b", r"\bsend robot\b",
+    r"ලෑස්තියි", r"සූදානම්", r"යවන්න", r"\bready\b", r"\bdispatch\b", r"\bsend\s*robot\b",
 ]
 
 CONFIRM_PICKUP_KEYWORDS = [
-    r"\bdone\b", r"\bthank you\b", r"\bthanks\b", r"\bpicked up\b",
-    r"ස්තූති", r"ස්තුති", r"ගත්තා", r"ලැබුණා", r"හරි යන්න", r"\bgaththa\b", r"நன்றி",
+    r"\bdone\b", r"\bthank\s*you\b", r"\bthanks\b", r"\bpicked\s*up\b",
+    r"ස්තූති", r"ස්තුති", r"ගත්තා", r"ලැබුණා", r"හරි\s*යන්න", r"\bgaththa\b", r"நன்றி",
 ]
 
-TABLE_CONTEXT_KEYWORDS = [r"\btable\b", r"මේස", r"\bmesa\b", r"\bmesaya\b", r"மேசை"]
+TABLE_CONTEXT_KEYWORDS = [r"\btable\b", r"මේස", r"ටේබල්", r"\bmesa\b", r"\bmesaya\b", r"\btebal\b", r"மேசை"]
+
+EXTRA_ITEM_ALIASES: Dict[str, List[str]] = {
+    "grill_chicken_sub": ["සබ්මැරීන්", "චිකන් සබ්", "submarine"],
+    "egg_noodles": ["බිත්තර නූඩ්ල්ස්", "biththara noodles"],
+    "roast_paan": ["රෝස්ට් පාන්", "පාන්"],
+    "kiri_tea": ["කිරි තේ", "මිල්ක් ටී", "kiri the", "milk tea"],
+    "tea": ["ප්ලේන් ටී", "තේ එකක්", "plain tea"],
+    "appa": ["ආප්ප"],
+    "idi_appa": ["ඉඳි ආප්ප", "ඉදි ආප්ප", "string hoppers"],
+    "maalu_rolls": ["මාළු රෝල්", "මාලු රෝල්", "fish rolls"],
+    "chicken_roll": ["චිකන් රෝල්ස්", "chicken rolls"],
+    "coca_cola": ["කෝක්", "කොකාකෝලා", "coke"],
+}
 
 
 def detect_language(text: str) -> str:
@@ -187,6 +309,32 @@ def normalize_mic_audio_to_wav16k(audio_bytes: bytes, audio_mime: str = "audio/w
     return audio_bytes, audio_mime
 
 
+def _expand_item_phrases(item: Dict[str, object]) -> set[str]:
+    """Generate natural spoken variants (stripping 'එක' / '(2ක්)' suffixes) so all 56 items match effortlessly."""
+    item_id = str(item.get("id", "")).strip()
+    raw_cands = {
+        str(item.get("name_si", "")).lower().strip(),
+        str(item.get("name_en", "")).lower().strip(),
+        str(item.get("name_ta", "")).lower().strip(),
+        item_id.replace("_", " ").lower().strip(),
+    }
+    for alias in EXTRA_ITEM_ALIASES.get(item_id, []):
+        raw_cands.add(alias.lower().strip())
+
+    expanded: set[str] = set()
+    for c in raw_cands:
+        if len(c) < 2:
+            continue
+        expanded.add(c)
+        no_paren = re.sub(r"\s*\([^)]*\)", "", c).strip()
+        if len(no_paren) >= 2:
+            expanded.add(no_paren)
+        for suf in (" එක", " eka"):
+            if no_paren.endswith(suf) and len(no_paren) - len(suf) >= 3:
+                expanded.add(no_paren[: -len(suf)].strip())
+    return expanded
+
+
 def match_spoken_menu_items(transcript: str, menu: List[Dict[str, object]]) -> List[Dict[str, object]]:
     """Extract spoken Siridevi Hotel menu items + quantities from Sinhala, Tamil, Singlish, or English text."""
     text_low = (transcript or "").lower()
@@ -196,16 +344,9 @@ def match_spoken_menu_items(transcript: str, menu: List[Dict[str, object]]) -> L
     found: List[Dict[str, object]] = []
     phrase_entries: List[Tuple[str, Dict[str, object]]] = []
     for item in menu:
-        for cand in {
-            str(item.get("name_si", "")).lower().strip(),
-            str(item.get("name_en", "")).lower().strip(),
-            str(item.get("name_ta", "")).lower().strip(),
-            str(item.get("id", "")).replace("_", " ").lower().strip(),
-        }:
-            if len(cand) >= 2:
-                phrase_entries.append((cand, item))
+        for cand in _expand_item_phrases(item):
+            phrase_entries.append((cand, item))
 
-    # Longest phrase first so "කිරි තේ" matches before "තේ" and "චිකන් ඉඳි ආප්ප කොත්තු" before "ඉඳි ආප්ප"
     phrase_entries.sort(key=lambda pair: len(pair[0]), reverse=True)
     consumed_spans: List[Tuple[int, int]] = []
     matched_item_ids: set[str] = set()
@@ -223,7 +364,6 @@ def match_spoken_menu_items(transcript: str, menu: List[Dict[str, object]]) -> L
         if _overlaps(idx, end_idx):
             continue
 
-        # In Sinhala/Tamil quantity follows the food ("චිකන් කොත්තු දෙකයි"); in English it precedes ("two chicken kottu")
         after_limit = min(
             [len(text_low), end_idx + 14] + [cs for cs, _ in consumed_spans if cs >= end_idx]
         )
@@ -272,9 +412,9 @@ def parse_voice_command(
     menu: Optional[List[Dict[str, object]]] = None,
     surface: str = "robot_head",
 ) -> Dict[str, object]:
-    """Parse Sinhala, Tamil, Singlish, or English transcript into robot navigation, menu, cart, or kitchen action."""
+    """Parse Sinhala, Tamil, Singlish, or English transcript into any customer UI, menu, order, table, or robot action."""
     cleaned = (transcript or "").strip()
-    lower = cleaned.lower()
+    lower = cleaned.lower().strip("!.? ")
 
     if not cleaned:
         return {"intent": "UNKNOWN", "target_id": None, "items": [], "raw": cleaned}
@@ -283,42 +423,119 @@ def parse_voice_command(
         if re.search(pat, lower):
             return {"intent": "EMERGENCY_STOP", "target_id": None, "items": [], "raw": cleaned}
 
+    # Device / UI hardware voice commands (Torch, Camera flip, Volume, Screen view)
+    for dev_act, pats in DEVICE_CONTROL_PATTERNS:
+        if any(re.search(p, lower) for p in pats):
+            return {"intent": "DEVICE_CONTROL", "device_action": dev_act, "target_id": None, "items": [], "raw": cleaned}
+
+    # Direct short step moves ("ඉදිරියට", "පසුපසට", "වමට හැරෙන්න", "දකුණට හැරෙන්න")
+    for move_dir, pats in STEP_MOVE_PATTERNS:
+        if any(re.search(p, lower) for p in pats):
+            return {"intent": "STEP_MOVE", "move_dir": move_dir, "target_id": None, "items": [], "raw": cleaned}
+
+    detected_table: Optional[int] = None
+    has_table_word = any(re.search(p, lower) for p in TABLE_CONTEXT_KEYWORDS)
+    is_single_token = len(lower.split()) == 1
+    if has_table_word or is_single_token:
+        # Remove indefinite 'ටේබල් එකක්' / 'මේස එකක්' ('a table') before looking for Table #1
+        table_scan_text = re.sub(r"(මේස|ටේබල්|table)\s*(එකක්|ekak)", r"\1", lower)
+        for table_num, patterns in TABLE_NUMBER_PATTERNS:
+            if any(re.search(p, table_scan_text) for p in patterns):
+                detected_table = table_num
+                break
+
+    if detected_table is not None and any(re.search(p, lower) for p in MARK_TABLE_FREE_KEYWORDS):
+        return {"intent": "MARK_TABLE_FREE", "target_id": detected_table, "items": [], "raw": cleaned}
+
+    if any(re.search(p, lower) for p in FREE_TABLE_QUERY_KEYWORDS):
+        return {"intent": "CHECK_FREE_TABLES", "target_id": detected_table, "items": [], "raw": cleaned}
+
+    if detected_table is not None and any(re.search(p, lower) for p in SET_TABLE_ONLY_KEYWORDS):
+        return {"intent": "SET_TABLE", "target_id": detected_table, "items": [], "raw": cleaned}
+
+    if any(re.search(p, lower) for p in CHECK_ORDER_STATUS_KEYWORDS):
+        return {"intent": "CHECK_ORDER_STATUS", "target_id": detected_table, "items": [], "raw": cleaned}
+
     for pat in CLOSE_MENU_KEYWORDS:
         if re.search(pat, lower):
             return {"intent": "CLOSE_MENU", "target_id": None, "items": [], "raw": cleaned}
 
-    for pat in PLACE_ORDER_KEYWORDS:
+    for cat_query, pats in MENU_CATEGORY_FILTERS:
+        if any(re.search(p, lower) for p in pats):
+            return {"intent": "FILTER_MENU", "filter_query": cat_query, "target_id": detected_table, "items": [], "raw": cleaned}
+
+    for pat in CLEAR_CART_KEYWORDS:
         if re.search(pat, lower):
-            return {"intent": "PLACE_ORDER", "target_id": None, "items": [], "raw": cleaned}
+            return {"intent": "CLEAR_CART", "target_id": detected_table, "items": [], "raw": cleaned}
+
+    for pat in READ_CART_KEYWORDS:
+        if re.search(pat, lower):
+            return {"intent": "READ_CART", "target_id": detected_table, "items": [], "raw": cleaned}
+
+    for pat in SCROLL_DOWN_KEYWORDS:
+        if re.search(pat, lower):
+            return {"intent": "SCROLL_DOWN", "target_id": None, "items": [], "raw": cleaned}
+
+    for pat in SCROLL_UP_KEYWORDS:
+        if re.search(pat, lower):
+            return {"intent": "SCROLL_UP", "target_id": None, "items": [], "raw": cleaned}
+
+    # Extract any spoken order note ("සැර අඩුවෙන්", "ලුණු අඩුවෙන්", etc.)
+    detected_note = ""
+    for npat, nlabel in ORDER_NOTE_PATTERNS:
+        if re.search(npat, lower):
+            detected_note = nlabel
+            break
 
     # Check if user named any of the 56 food items!
     matched_items = match_spoken_menu_items(cleaned, menu or [])
-    detected_table: Optional[int] = None
-    has_table_word = any(re.search(p, lower) for p in TABLE_CONTEXT_KEYWORDS)
-    for table_num, patterns in TABLE_NUMBER_PATTERNS:
-        if any(re.search(p, lower) for p in patterns):
-            if has_table_word or len(lower.split()) <= 4 or surface == "kitchen":
-                detected_table = table_num
-                break
-
     if matched_items:
-        wants_immediate_order = any(
-            w in lower for w in ("ඕඩර්", "ඇණවුම්", "ගෙන්න", "එවන්න", "order")
-        ) and detected_table is not None
+        if any(re.search(p, lower) for p in ASK_PRICE_KEYWORDS):
+            return {
+                "intent": "ASK_PRICE",
+                "target_id": detected_table,
+                "items": matched_items,
+                "raw": cleaned,
+            }
+        if any(re.search(p, lower) for p in REMOVE_ITEM_KEYWORDS):
+            return {
+                "intent": "REMOVE_FROM_CART",
+                "target_id": detected_table,
+                "items": matched_items,
+                "raw": cleaned,
+            }
+        wants_immediate_order = (
+            any(re.search(p, lower) for p in PLACE_ORDER_KEYWORDS)
+            or (
+                any(w in lower for w in ("ඕඩර්", "ඇණවුම්", "ගෙන්න", "එවන්න", "order"))
+                and detected_table is not None
+            )
+        )
         return {
             "intent": "PLACE_ORDER_DIRECT" if wants_immediate_order else "ADD_TO_CART",
             "target_id": detected_table,
             "items": matched_items,
+            "note": detected_note,
             "raw": cleaned,
         }
 
-    # Kitchen surface voice dispatch: "මේස 2 කෑම සූදානම් යවන්න"
+    if detected_note:
+        return {"intent": "SET_ORDER_NOTE", "note": detected_note, "target_id": detected_table, "items": [], "raw": cleaned}
+
+    for pat in PLACE_ORDER_KEYWORDS:
+        if re.search(pat, lower):
+            return {"intent": "PLACE_ORDER", "target_id": detected_table, "items": [], "raw": cleaned}
+
+    for pat in START_ORDER_KEYWORDS:
+        if re.search(pat, lower):
+            return {"intent": "OPEN_MENU", "target_id": detected_table, "items": [], "raw": cleaned}
+
     if surface == "kitchen" and detected_table is not None and any(re.search(p, lower) for p in KITCHEN_READY_KEYWORDS):
         return {"intent": "KITCHEN_DISPATCH", "target_id": detected_table, "items": [], "raw": cleaned}
 
     for pat in OPEN_MENU_KEYWORDS:
         if re.search(pat, lower):
-            return {"intent": "OPEN_MENU", "target_id": None, "items": [], "raw": cleaned}
+            return {"intent": "OPEN_MENU", "target_id": detected_table, "items": [], "raw": cleaned}
 
     for pat in HOME_KEYWORDS:
         if re.search(pat, lower):
@@ -330,6 +547,8 @@ def parse_voice_command(
     if detected_table is not None:
         if surface == "kitchen" and any(re.search(p, lower) for p in KITCHEN_READY_KEYWORDS):
             return {"intent": "KITCHEN_DISPATCH", "target_id": detected_table, "items": [], "raw": cleaned}
+        if surface == "menu":
+            return {"intent": "SET_TABLE", "target_id": detected_table, "items": [], "raw": cleaned}
         return {"intent": "GOTO_TABLE", "target_id": detected_table, "items": [], "raw": cleaned}
 
     for pat in CONFIRM_PICKUP_KEYWORDS:
@@ -431,11 +650,12 @@ def understand_voice_turn(
     table_id: int = 1,
     active_orders: Optional[List[Dict[str, object]]] = None,
     manual_tap: bool = False,
+    cart: Optional[List[Dict[str, object]]] = None,
+    table_availability: Optional[Dict[str, object]] = None,
 ) -> Dict[str, object]:
     """Process spoken audio or text using Instant Local Fast-Path + Gemini 2.5 Flash + STT fallback."""
     hint_clean = (text_hint or "").strip()
 
-    # Fast-Path: if text_hint (typed or WebSpeech) already cleanly matches a deterministic command or 56-item food, answer in <2ms!
     if hint_clean and not audio_bytes:
         fast_local = parse_voice_command(hint_clean, menu=menu, surface=surface)
         if fast_local.get("intent") != "UNKNOWN":
@@ -451,42 +671,59 @@ def understand_voice_turn(
         else (b"", audio_mime)
     )
 
+    avail = table_availability or {}
+    free_tbls = avail.get("free_tables", [1, 2, 3, 4, 5, 6, 7, 8])
+    busy_tbls = avail.get("occupied_tables", [])
+
     api_key = load_gemini_api_key()
     if api_key and (wav_bytes or hint_clean):
         try:
             from google.genai import types as gtypes
 
             menu_compact = [
-                f"{m['id']}:{m['name_si']}({m['name_en']})=Rs.{m['price_lkr']}"
+                f"{m['id']}:{m['name_si']}({m['name_en']},cat={m['category']})=රුපියල් {m['price_lkr']}"
                 for m in menu
             ]
             orders_compact = [
-                f"#{o['order_id']}:Table {o['table_id']}({o['status']})"
+                f"අංක {o['order_id']}:මේස {o['table_id']}({o['status']})"
                 for o in (active_orders or [])[:10]
             ]
+            cart_compact = [f"{c.get('id')}x{c.get('qty', 1)}" for c in (cart or [])]
             sys_inst = (
-                "You are Robot Siri (රොබෝ සිරි), the friendly male AI waiter robot at Siridevi Hotel (සිරිදේවි හෝටලය). "
-                f"Current screen surface: {surface} (default table: {table_id}). "
+                "You are Siri (රොබෝ සිරි), a dignified, polite, respectful Sri Lankan gentleman hotel steward at Siridevi Hotel (සිරිදේවි හෝටලය). "
+                "CRITICAL PRONUNCIATION & DICTION RULE: When lang='si', write EVERY SINGLE WORD in 100% pure, accurate Sinhala Unicode spelling "
+                "(නිවැරදි සිංහල අක්ෂර වින්‍යාසයෙන් පමණක් ලියන්න — ඉංග්‍රීසි අකුරු කිසිවක් සිංහල වාක්‍ය මැද කලවම් කරන්න එපා!). "
+                "Speak with warm Sri Lankan hospitality ('ආයුබෝවන්', 'බොහොම ස්තූතියි', 'කරුණාකර') in 1-2 short, crystal-clear human sentences. "
+                "Do NOT use symbols (#, *, /, x); write 'රුපියල්' in full. "
+                f"Current screen: {surface} (selected table: {table_id}). "
+                f"Current voice cart: {', '.join(cart_compact) or 'empty'}. "
+                f"LIVE FREE TABLES right now: {free_tbls or 'none'} | OCCUPIED TABLES: {busy_tbls or 'none'}. "
                 f"Active kitchen orders: {', '.join(orders_compact) or 'none'}. "
                 f"Full 56-item menu: {'; '.join(menu_compact)}. "
-                "Listen carefully to the user's Sinhala, Tamil, or English speech (even if soft or accented) and respond ONLY with valid JSON matching: "
-                '{"ignore": false, "transcript": "what user said", "lang": "si|ta|en", '
-                '"reply": "short warm male robot response in same language", '
-                '"intent": "OPEN_MENU|CLOSE_MENU|ADD_TO_CART|PLACE_ORDER|GOTO_TABLE|RETURN_HOME|KITCHEN_DISPATCH|CONFIRM_PICKUP|EMERGENCY_STOP|CHAT", '
-                '"table_id": null_or_1_to_9, "items": [{"id": "exact_menu_id", "qty": 1}]}. '
-                "Only set ignore=true if the audio is pure silence or non-speech cough/static."
+                "FULL VOICE CONTROL INTENTS: "
+                "OPEN_MENU, CLOSE_MENU, FILTER_MENU (put category or keyword in 'filter_query'), SCROLL_DOWN, SCROLL_UP, "
+                "ASK_PRICE (put asked items in 'items'), ADD_TO_CART, REMOVE_FROM_CART, CLEAR_CART, READ_CART, "
+                "SET_ORDER_NOTE (put note in 'note'), PLACE_ORDER, PLACE_ORDER_DIRECT, CHECK_ORDER_STATUS, "
+                "CHECK_FREE_TABLES, MARK_TABLE_FREE, SET_TABLE, GOTO_TABLE, RETURN_HOME, STEP_MOVE ('move_dir': forward|backward|left|right), "
+                "DEVICE_CONTROL ('device_action': TORCH_ON|TORCH_OFF|FLIP_CAMERA|VOL_UP|VOL_DOWN|SHOW_CONSOLE|SHOW_FACE), "
+                "KITCHEN_DISPATCH, CONFIRM_PICKUP, EMERGENCY_STOP, CHAT. "
+                "Respond ONLY with valid JSON: "
+                '{"ignore": false, "transcript": "exact words spoken", "lang": "si|ta|en", '
+                '"reply": "pure accurate respectful human reply", '
+                '"intent": "INTENT_NAME", "table_id": null_or_1_to_9, '
+                '"items": [{"id": "exact_menu_id", "qty": 1}], "note": "", "filter_query": "", "move_dir": "", "device_action": ""}. '
+                "Only set ignore=true if audio is pure silence or non-speech static."
             )
 
             parts = []
             if wav_bytes:
                 parts.append(gtypes.Part.from_bytes(data=wav_bytes, mime_type=norm_mime))
-                parts.append("Transcribe and answer the customer's spoken Sinhala/Tamil/English voice command above.")
+                parts.append("Transcribe and answer the guest's spoken Sinhala/Tamil/English voice command politely and accurately.")
             if hint_clean:
                 parts.append(f"Browser transcript hint: {hint_clean}")
             if not parts:
                 parts.append("Hello")
 
-            # Standard genai.Client(api_key=...) works directly on the Pi (even with AQ. keys); vertex=True is fallback
             for use_vertex in (False, True):
                 for model_name in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"):
                     try:
@@ -526,7 +763,6 @@ def understand_voice_turn(
         except Exception as exc:
             logger.warning("Gemini multimodal understanding unavailable (%s) — falling back.", exc)
 
-    # Layer 2 & 3: Free SpeechRecognition WAV transcription + deterministic 56-item parser
     transcript = hint_clean
     if not transcript and wav_bytes:
         transcript = transcribe_wav_fallback(wav_bytes)
@@ -537,7 +773,7 @@ def understand_voice_turn(
                 "ignore": False,
                 "transcript": "(කටහඬ ලැබුණා)",
                 "lang": "si",
-                "reply": "සමාවෙන්න, පොඩ්ඩක් පැහැදිලිව නැවත කියන්න.",
+                "reply": "සමාවෙන්න, ඔබ පැවසූ දේ පැහැදිලිව ඇසුණේ නැහැ. කරුණාකර නැවත වරක් පවසන්න.",
                 "intent": "CHAT",
                 "items": [],
                 "engine": "energy_prompt",
@@ -553,12 +789,43 @@ def understand_voice_turn(
 
 
 # ------------------------------------------------------------------
-# Guaranteed HD Male Robot Voice Synthesis (NEVER Female!)
+# Deep Baritone + Letter-Perfect Sinhala Male Voice Synthesis
 # ------------------------------------------------------------------
-async def _edge_male_tts_async(text: str, voice: str, pitch: str, rate: str, out_path: Path) -> bytes:
+def format_sinhala_number_list(nums: List[int]) -> str:
+    """Format [1, 2, 4] as '1, 2 සහ 4' so TTS never runs digits together into multi-digit numbers."""
+    strs = [str(n) for n in nums]
+    if not strs:
+        return ""
+    if len(strs) == 1:
+        return strs[0]
+    return ", ".join(strs[:-1]) + f" සහ {strs[-1]}"
+
+
+def format_clear_polite_speech(text: str, lang: str = "si") -> str:
+    """Normalize text into pure, accurately spelled spoken words so every letter & syllable is crystal-clear."""
+    s = re.sub(r"[*_`~]+", "", (text or "").strip())
+    s = re.sub(r"#\s*(\d+)", r"අංක \1", s)
+    s = re.sub(r"\b(?:Rs\.?|LKR)\s*", "රුපියල් ", s, flags=re.IGNORECASE)
+    s = re.sub(r"රු\.\s*", "රුපියල් ", s)
+    s = re.sub(r"[×x](\d+)", r" \1ක්", s)
+    if lang == "si":
+        # Replace stray English tokens that cause Sinhala TTS phoneme stumbles
+        s = re.sub(r"\bTable\s*(\d+)\b", r"මේස අංක \1", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bOrder\b", "ඇණවුම", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bMenu\b", "ආහාර මෙනුව", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bFree\b", "නිදහස්", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bKitchen\b", "මුළුතැන්ගෙය", s, flags=re.IGNORECASE)
+        s = re.sub(r"(\d+)\s*-\s*(\d+)", r"\1 සිට \2 දක්වා", s)
+    # Ensure space after every comma so neural TTS pauses cleanly between words/numbers
+    s = re.sub(r",\s*", ", ", s)
+    s = re.sub(r"\s{2,}", " ", s)
+    return s.strip()
+
+
+async def _edge_male_tts_async(text: str, voice: str, pitch: str, rate: str, volume: str, out_path: Path) -> bytes:
     import edge_tts
 
-    comm = edge_tts.Communicate(text, voice=voice, pitch=pitch, rate=rate)
+    comm = edge_tts.Communicate(text, voice=voice, pitch=pitch, rate=rate, volume=volume)
     await comm.save(str(out_path))
     if out_path.is_file() and out_path.stat().st_size > 200:
         return out_path.read_bytes()
@@ -566,40 +833,40 @@ async def _edge_male_tts_async(text: str, voice: str, pitch: str, rate: str, out
 
 
 def synthesize_male_robot_voice(text: str, lang: str = "si") -> Tuple[bytes, str, str]:
-    """Synthesize crystal-clear Male Robot Voice (SameeraNeural / KumarNeural / ChristopherNeural @ -4Hz)."""
-    clean = re.sub(r"[*_#`~]+", "", (text or "").strip())
+    """Synthesize deep, resonant, letter-perfect Male Voice (SameeraNeural @ -6Hz deep baritone, -8% clear diction)."""
+    lg = lang if lang in STRICT_MALE_VOICES else detect_language(text or "")
+    clean = format_clear_polite_speech(text, lang=lg)
     if not clean:
         return b"", "audio/mpeg", "empty"
 
-    lg = lang if lang in STRICT_MALE_VOICES else detect_language(clean)
     voice = STRICT_MALE_VOICES.get(lg, "si-LK-SameeraNeural")
-    pitch = "-4Hz"
-    rate = "+0%"
+    # -6Hz rich masculine baritone depth + -8% unhurried crystal-clear syllable articulation
+    pitch = "-6Hz"
+    rate = "-8%"
+    volume = "+10%"
 
     TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256(f"MALE_HD|{lg}|{voice}|{pitch}|{clean}".encode("utf-8")).hexdigest()[:22]
+    digest = hashlib.sha256(f"DEEP_CLEAR_V4|{lg}|{voice}|{pitch}|{rate}|{clean}".encode("utf-8")).hexdigest()[:22]
     mp3_file = TTS_CACHE_DIR / f"{digest}.mp3"
     wav_file = TTS_CACHE_DIR / f"{digest}.wav"
 
     if mp3_file.is_file() and mp3_file.stat().st_size > 200:
         return mp3_file.read_bytes(), "audio/mpeg", f"cache:{voice}"
 
-    # Tier 1: Microsoft Edge Neural Male Voice (Sameera / Kumar / Christopher)
     try:
-        data = asyncio.run(_edge_male_tts_async(clean, voice, pitch, rate, mp3_file))
+        data = asyncio.run(_edge_male_tts_async(clean, voice, pitch, rate, volume, mp3_file))
         if data:
             return data, "audio/mpeg", f"edge_tts:{voice}"
     except Exception as exc:
         logger.debug("edge-tts male voice error: %s", exc)
 
-    # Tier 2: Offline Hardware Baritone Male Robot (espeak-ng +m3)
     espeak_bin = shutil.which("espeak-ng") or shutil.which("espeak")
     if espeak_bin:
         v_code = {"si": "si+m3", "ta": "ta+m3", "en": "en-us+m3"}.get(lg, "en+m3")
         for candidate_v in (v_code, "en+m3"):
             try:
                 proc = subprocess.run(
-                    [espeak_bin, "-v", candidate_v, "-p", "26", "-s", "150", "-a", "190", "--stdout", clean],
+                    [espeak_bin, "-v", candidate_v, "-p", "30", "-s", "134", "-a", "195", "--stdout", clean],
                     capture_output=True,
                     timeout=4.0,
                     check=False,
@@ -614,13 +881,13 @@ def synthesize_male_robot_voice(text: str, lang: str = "si") -> Tuple[bytes, str
 
 
 def synthesize_tts_mp3(text: str, lang: str = "si") -> Optional[bytes]:
-    """Backwards-compatible helper returning guaranteed Male Robot Voice audio bytes."""
+    """Backwards-compatible helper returning deep clear Male Voice audio bytes."""
     audio, _, _ = synthesize_male_robot_voice(text, lang=lang)
     return audio if audio else None
 
 
 class LocalSpeakerTTS:
-    """Optional offline pyttsx3 speaker output if a speaker is plugged into the Pi."""
+    """Optional offline speaker output if a speaker is plugged directly into the Pi."""
 
     def __init__(self, enabled: bool = False) -> None:
         self.enabled = enabled
