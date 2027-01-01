@@ -1332,16 +1332,15 @@ def format_clear_polite_speech(text: str, lang: str = "si") -> str:
 
 
 async def _edge_male_tts_ipv4_async(text: str, voice: str, out_path: Path) -> bytes:
-    """Fetch pure, un-smeared native 24kHz neural voice over forced IPv4 TCPConnector."""
+    """Fetch pure, un-smeared native 24kHz neural voice over forced IPv4 TCPConnector with fast 4.8s cap."""
     import socket as _sock
     import aiohttp
     import edge_tts
 
     connector = aiohttp.TCPConnector(family=_sock.AF_INET)
     try:
-        # Pure untouched neural voice (+0Hz pitch, +0% rate -> ZERO WSOLA phase-vocoder consonant smearing!)
-        comm = edge_tts.Communicate(text, voice=voice, connector=connector, connect_timeout=8)
-        await comm.save(str(out_path))
+        comm = edge_tts.Communicate(text, voice=voice, connector=connector, connect_timeout=4)
+        await asyncio.wait_for(comm.save(str(out_path)), timeout=4.8)
         if out_path.is_file() and out_path.stat().st_size > 200:
             return out_path.read_bytes()
     finally:
@@ -1398,8 +1397,36 @@ def _gemini_native_male_tts(clean_text: str, lang: str, out_wav: Path) -> bytes:
     return b""
 
 
+def _google_https_tts_fallback(clean_text: str, lang: str, out_mp3: Path) -> bytes:
+    """Fast HTTPS IPv4 Sinhala/Tamil/English TTS fallback (<0.4s) if Edge WebSocket is blocked by mobile hotspot."""
+    import urllib.parse
+    import urllib.request
+
+    tl = {"si": "si", "ta": "ta", "en": "en"}.get(lang, "si")
+    chunks = [clean_text[i : i + 180] for i in range(0, len(clean_text), 180)]
+    buf = bytearray()
+    try:
+        for ch in chunks[:3]:
+            q = urllib.parse.urlencode({"ie": "UTF-8", "client": "gtx", "tl": tl, "q": ch})
+            req = urllib.request.Request(
+                f"https://translate.googleapis.com/translate_tts?{q}",
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            with urllib.request.urlopen(req, timeout=3.0) as resp:
+                data = resp.read()
+                if data and len(data) > 150:
+                    buf.extend(data)
+        if len(buf) > 200:
+            raw = bytes(buf)
+            out_mp3.write_bytes(raw)
+            return raw
+    except Exception as exc:
+        logger.debug("Google HTTPS TTS fallback error: %s", exc)
+    return b""
+
+
 def synthesize_male_robot_voice(text: str, lang: str = "si") -> Tuple[bytes, str, str]:
-    """Synthesize 100% pure, crystal-clear natural human Male Voice (SameeraNeural IPv4 -> Gemini Charon -> espeak)."""
+    """Synthesize 100% pure, crystal-clear natural human Male Voice (SameeraNeural IPv4 -> Gemini Charon -> HTTPS -> espeak)."""
     lg = lang if lang in STRICT_MALE_VOICES else detect_language(text or "")
     clean = format_clear_polite_speech(text, lang=lg)
     if not clean:
@@ -1412,7 +1439,7 @@ def synthesize_male_robot_voice(text: str, lang: str = "si") -> Tuple[bytes, str
     wav_file = TTS_CACHE_DIR / f"{digest}.wav"
 
     if mp3_file.is_file() and mp3_file.stat().st_size > 200:
-        return mp3_file.read_bytes(), "audio/mpeg", f"Sameera-HD"
+        return mp3_file.read_bytes(), "audio/mpeg", "Sameera-HD"
     if wav_file.is_file() and wav_file.stat().st_size > 200:
         return wav_file.read_bytes(), "audio/wav", "Gemini-Studio-HD"
 
@@ -1422,12 +1449,17 @@ def synthesize_male_robot_voice(text: str, lang: str = "si") -> Tuple[bytes, str
         if data:
             return data, "audio/mpeg", "Sameera-HD"
     except Exception as exc:
-        logger.warning("edge-tts IPv4 failed (%s) — trying Gemini Studio TTS.", exc)
+        logger.warning("edge-tts IPv4 failed (%s) — trying backup TTS.", exc)
 
     # Tier 2: Google Gemini 2.5 Studio Human Male Voice (24kHz WAV)
     g_wav = _gemini_native_male_tts(clean, lg, wav_file)
     if g_wav:
         return g_wav, "audio/wav", "Gemini-Studio-HD"
+
+    # Tier 2.5: Fast Direct HTTPS IPv4 Neural Sinhala TTS (never blocked by hotspot WebSocket firewalls!)
+    g_mp3 = _google_https_tts_fallback(clean, lg, mp3_file)
+    if g_mp3:
+        return g_mp3, "audio/mpeg", "Sinhala-Neural-HTTPS"
 
     # Tier 3: Last-resort offline fallback (only if internet is completely disconnected)
     espeak_bin = shutil.which("espeak-ng") or shutil.which("espeak")
@@ -1471,7 +1503,7 @@ def split_speech_sentences(text: str) -> List[str]:
 
 
 class SentenceSpeechQueue:
-    """Non-blocking sentence-by-sentence TTS queue with background worker thread & threading.Event() Barge-In."""
+    """Non-blocking parallel sentence TTS queue (4 worker threads) & threading.Event() Barge-In."""
 
     def __init__(self) -> None:
         import base64 as _b64
@@ -1483,8 +1515,11 @@ class SentenceSpeechQueue:
         self.barge_in_event = threading.Event()
         self._gen_lock = threading.Lock()
         self._generation_id: int = 0
-        self._worker = threading.Thread(target=self._worker_loop, name="tts-sentence-worker", daemon=True)
-        self._worker.start()
+        self._workers: List[threading.Thread] = []
+        for w_idx in range(4):
+            w = threading.Thread(target=self._worker_loop, name=f"tts-sentence-worker-{w_idx}", daemon=True)
+            w.start()
+            self._workers.append(w)
 
     def barge_in_stop(self) -> int:
         """Immediately clear pending sentence queue (queue.queue.clear()) and signal threading.Event() stop flag."""
@@ -1528,7 +1563,7 @@ class SentenceSpeechQueue:
         reply_text: str,
         lang: str = "si",
     ) -> Tuple[List[Dict[str, object]], bytes, str, str]:
-        """Interrupt any stale queue, enqueue each sentence in order, and return word-synced segments."""
+        """Interrupt any stale queue, synthesize sentences in parallel, and return ordered word-synced segments."""
         gen = self.barge_in_stop()
         self.barge_in_event.clear()
 
@@ -1563,7 +1598,7 @@ class SentenceSpeechQueue:
                 break
             evt = job["done_evt"]
             if isinstance(evt, threading.Event):
-                evt.wait(timeout=8.0)
+                evt.wait(timeout=9.0)
             a_bytes = bytes(job.get("audio_bytes") or b"")
             a_mime = str(job.get("audio_mime") or "audio/mpeg")
             a_eng = str(job.get("engine") or "none")
@@ -1594,24 +1629,9 @@ speech_queue = SentenceSpeechQueue()
 
 
 def _has_raspberry_pi_soundcard() -> bool:
-    """Detect whether a real Linux sound card exists on the Raspberry Pi (disabled automatically during pytest)."""
-    import sys
-
-    if "pytest" in sys.modules or os.environ.get("PYTEST_CURRENT_TEST"):
-        return False
-    env_flag = os.environ.get("ROBOT_LOCAL_SPEAKER", "auto").strip().lower()
-    if env_flag in ("0", "false", "off", "no"):
-        return False
-    if env_flag in ("1", "true", "on", "yes"):
-        return True
-    cards_file = Path("/proc/asound/cards")
-    if not cards_file.is_file():
-        return False
-    try:
-        txt = cards_file.read_text(encoding="utf-8", errors="ignore").strip().lower()
-        return bool(txt) and "no soundcards" not in txt
-    except Exception:
-        return False
+    """Keep audio routed 100% to the Phone/Tablet Speaker by default unless ROBOT_LOCAL_SPEAKER=1 is explicitly set."""
+    env_flag = os.environ.get("ROBOT_LOCAL_SPEAKER", "0").strip().lower()
+    return env_flag in ("1", "true", "on", "yes")
 
 
 class LocalSpeakerTTS:

@@ -143,7 +143,8 @@
     <div id="ordersGrid" class="orders-grid"></div>
   </main>
 
-  <script src="/static/voice_control.js"></script>
+  <audio id="ttsAudio" preload="auto"></audio>
+  <script src="/static/voice_control.js?v=20270101_v6"></script>
   <script>
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);

@@ -8,7 +8,10 @@
  *      phase distortion, zero clipping, zero double-playback echo!).
  */
 window.WaiterVoiceController = (function () {
-  let audioCtx = null;
+  // CRITICAL XIAOMI/REDMI ANDROID FIX: Keep speakerCtx 100% separate from micCtx!
+  // Sharing one AudioContext between createMediaStreamSource(mic) and destination routes audio to the tiny call earpiece.
+  let speakerCtx = null;
+  let micCtx = null;
   let analyser = null;
   let preAmpNode = null;
   let rawMicStream = null;
@@ -67,6 +70,7 @@ window.WaiterVoiceController = (function () {
   };
 
   let audioUnlocked = false;
+  let htmlAudioBlessed = false;
   let sharedAudioEl = null;
 
   function getPersistentAudioEl() {
@@ -80,26 +84,41 @@ window.WaiterVoiceController = (function () {
   }
 
   /**
-   * Synchronously unlock WebAudio AudioContext + persistent <audio> inside a user gesture BEFORE any await!
-   * Guarantees audio playback works 100% after async fetch() on Android Chrome, iOS Safari, and preview iframes.
+   * Synchronously unlock dedicated Speaker AudioContext + persistent HTML5 <audio> inside a REAL user gesture!
+   * Never call this from a non-gesture setTimeout.
    */
-  function unlockAudioEngineSync() {
+  function unlockAudioEngineSync(isRealGesture = true, playReadyChime = false) {
+    if (!isRealGesture) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!audioCtx && AC) {
-        audioCtx = new AC();
+      if (!speakerCtx && AC) {
+        speakerCtx = new AC();
       }
-      if (audioCtx) {
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume().catch(() => {});
+      if (speakerCtx) {
+        if (speakerCtx.state === 'suspended') {
+          speakerCtx.resume().catch(() => {});
         }
-        if (!audioUnlocked) {
-          const silentBuf = audioCtx.createBuffer(1, 1, 22050);
-          const silentSrc = audioCtx.createBufferSource();
+        if (playReadyChime) {
+          const now = speakerCtx.currentTime;
+          const osc = speakerCtx.createOscillator();
+          const g = speakerCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.09);
+          g.gain.setValueAtTime(0.12, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(g);
+          g.connect(speakerCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } else if (!audioUnlocked) {
+          const silentBuf = speakerCtx.createBuffer(1, 1, 22050);
+          const silentSrc = speakerCtx.createBufferSource();
           silentSrc.buffer = silentBuf;
-          silentSrc.connect(audioCtx.destination);
+          silentSrc.connect(speakerCtx.destination);
           silentSrc.start(0);
         }
+        audioUnlocked = true;
       }
     } catch (_) {}
 
@@ -107,19 +126,21 @@ window.WaiterVoiceController = (function () {
       const el = getPersistentAudioEl();
       el.muted = false;
       el.volume = speakerVolume;
-      if (!audioUnlocked && !isPlayingSpeech && el.paused) {
+      if (!htmlAudioBlessed && !isPlayingSpeech) {
         el.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
         const p = el.play();
         if (p && typeof p.then === 'function') {
           p.then(() => {
+            htmlAudioBlessed = true;
             if (!isPlayingSpeech) el.pause();
-            audioUnlocked = true;
           }).catch(() => {});
         }
-      } else {
-        audioUnlocked = true;
       }
     } catch (_) {}
+
+    if (micCtx && micCtx.state === 'suspended') {
+      micCtx.resume().catch(() => {});
+    }
   }
 
   function adjustVolume(delta) {
@@ -215,7 +236,6 @@ window.WaiterVoiceController = (function () {
   }
 
   function startFallbackWebSpeechOnly() {
-    // ONLY run when getUserMedia is NOT holding the microphone!
     if (rawMicStream && rawMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
       stopFallbackWebSpeech();
       return;
@@ -254,27 +274,27 @@ window.WaiterVoiceController = (function () {
     stopFallbackWebSpeech();
     rawMicStream = rawStream;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!audioCtx && AC) audioCtx = new AC();
+    if (!micCtx && AC) micCtx = new AC();
     try {
-      const src = audioCtx.createMediaStreamSource(rawStream);
-      const hp = audioCtx.createBiquadFilter();
+      const src = micCtx.createMediaStreamSource(rawStream);
+      const hp = micCtx.createBiquadFilter();
       hp.type = 'highpass';
       hp.frequency.value = 85;
 
-      preAmpNode = audioCtx.createGain();
+      preAmpNode = micCtx.createGain();
       preAmpNode.gain.value = GAIN_PRESETS[gainIdx].gain;
 
-      const comp = audioCtx.createDynamicsCompressor();
+      const comp = micCtx.createDynamicsCompressor();
       comp.threshold.value = -12;
       comp.knee.value = 10;
       comp.ratio.value = 3.5;
       comp.attack.value = 0.003;
       comp.release.value = 0.15;
 
-      analyser = audioCtx.createAnalyser();
+      analyser = micCtx.createAnalyser();
       analyser.fftSize = 256;
 
-      const dest = audioCtx.createMediaStreamDestination();
+      const dest = micCtx.createMediaStreamDestination();
       src.connect(hp);
       hp.connect(preAmpNode);
       preAmpNode.connect(comp);
@@ -291,23 +311,24 @@ window.WaiterVoiceController = (function () {
   async function attachExistingAudioStream(rawStream) {
     if (!rawStream || !rawStream.getAudioTracks().length) return false;
     stopFallbackWebSpeech();
-    unlockAudioEngineSync();
-    if (audioCtx && audioCtx.state === 'suspended') {
-      try { await audioCtx.resume(); } catch (_) {}
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!micCtx && AC) micCtx = new AC();
+    if (micCtx && micCtx.state === 'suspended') {
+      try { await micCtx.resume(); } catch (_) {}
     }
     buildBoostedMicGraph(rawStream);
     handsFree = true;
     postSpeakMuteUntil = Date.now() + 600;
-    setStatus('🎙️ ස්වයංක්‍රීය හඬ සක්‍රීයයි — ඕනෑම දෙයක් කෙලින්ම කතා කරන්න!', 'listening');
+    setStatus('🎙️ දුරකථන මයික් එක සක්‍රීයයි — ඕනෑම දෙයක් කෙලින්ම කතා කරන්න!', 'listening');
     return true;
   }
 
   async function ensureMic(silent = false) {
-    unlockAudioEngineSync();
+    if (!silent) unlockAudioEngineSync(true, false);
     if (rawMicStream && rawMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
       stopFallbackWebSpeech();
-      if (audioCtx && audioCtx.state === 'suspended') {
-        try { await audioCtx.resume(); } catch (_) {}
+      if (micCtx && micCtx.state === 'suspended') {
+        try { await micCtx.resume(); } catch (_) {}
       }
       if (!boostedStream) buildBoostedMicGraph(rawMicStream);
       return true;
@@ -316,15 +337,17 @@ window.WaiterVoiceController = (function () {
       startFallbackWebSpeechOnly();
       const isPlainHttpLan = location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1';
       if (isPlainHttpLan) {
-        setStatus(`🔒 Phone Mic/Cam සඳහා https://${location.hostname}:8443 විවෘත කරන්න (රොබෝ කටහඬ සක්‍රීයයි)`, 'listening');
+        setStatus(`🔒 දුරකථන මයික්/කැමරාව සඳහා https://${location.hostname}:8443 විවෘත කරන්න`, 'listening');
       } else {
-        setStatus('🔊 රොබෝ කටහඬ සක්‍රීයයි — දකුණු පස Chat තීරුවෙන් හෝ බොත්තම්වලින් කතා කරන්න', 'listening');
+        setStatus('🔊 දුරකථන ස්පීකරය සක්‍රීයයි — දකුණු පස Chat හෝ බොත්තම්වලින් කතා කරන්න', 'listening');
       }
       return false;
     }
     try {
-      if (audioCtx && audioCtx.state === 'suspended') {
-        try { await audioCtx.resume(); } catch (_) {}
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!micCtx && AC) micCtx = new AC();
+      if (micCtx && micCtx.state === 'suspended') {
+        try { await micCtx.resume(); } catch (_) {}
       }
 
       let rawStream = null;
@@ -344,16 +367,16 @@ window.WaiterVoiceController = (function () {
       return true;
     } catch (err) {
       startFallbackWebSpeechOnly();
-      setStatus('🔊 රොබෝ කටහඬ සක්‍රීයයි — Chat හෝ 🎙️ බොත්තම ඔබා Microphone Allow දෙන්න', 'listening');
+      setStatus('👆 ඉහළ කොළ බොත්තම හෝ 🎙️ ඔබා දුරකථනයේ Microphone සහ Camera වලට Allow දෙන්න', 'listening');
       return false;
     }
   }
 
   /**
-   * Play a single sentence segment with Triple-Redundant Audio Output:
-   *   1) Unlocked WebAudio AudioContext BufferSource (never blocked after async fetch, crystal-clear boost!)
-   *   2) Pre-blessed persistent <audio id="ttsAudio"> element
-   *   3) Browser speechSynthesis fallback (if network audio unavailable)
+   * Play a single sentence segment out of the Phone's Main Loudspeaker (STREAM_MUSIC):
+   *   Tier 1: Pre-blessed HTML5 <audio id="ttsAudio"> (full Android STREAM_MUSIC loudspeaker volume!)
+   *   Tier 2: Dedicated speaker-only WebAudio AudioContext (isolated from micCtx!)
+   *   Tier 3: Browser speechSynthesis fallback
    */
   async function playSingleSegment(seg, segIdx, totalSegs, myRunId) {
     if (!seg || myRunId !== playbackRunId) return false;
@@ -388,35 +411,74 @@ window.WaiterVoiceController = (function () {
 
     let playedNative = false;
 
-    // Tier 1: Unlocked WebAudio BufferSource (immune to async fetch gesture expiry!)
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!audioCtx && AC) {
-      try { audioCtx = new AC(); } catch (_) {}
-    }
-    if (rawBuf && audioCtx) {
+    // Tier 1: Persistent HTML5 <audio id="ttsAudio"> -> 100% full STREAM_MUSIC loudspeaker on Xiaomi/Redmi/Samsung!
+    if (rawBuf && myRunId === playbackRunId) {
       try {
-        if (audioCtx.state === 'suspended') {
-          await audioCtx.resume();
+        const url = URL.createObjectURL(new Blob([rawBuf], { type: mime }));
+        playedNative = await new Promise((resolve) => {
+          playbackResolveFn = resolve;
+          const audio = getPersistentAudioEl();
+          audio.pause();
+          audio.muted = false;
+          audio.volume = speakerVolume;
+          audio.src = url;
+          currentAudioEl = audio;
+
+          if (wordSyncTimer) clearInterval(wordSyncTimer);
+          wordSyncTimer = setInterval(() => {
+            if (myRunId !== playbackRunId || currentAudioEl !== audio) return;
+            const dur = audio.duration && isFinite(audio.duration) ? audio.duration : Math.max(1.2, words.length * 0.34);
+            const ratio = Math.max(0, Math.min(0.999, (audio.currentTime || 0) / Math.max(0.2, dur)));
+            const wIdx = Math.min(words.length - 1, Math.floor(ratio * words.length));
+            cfg.onWordSync({ text: segText, words, activeWordIdx: wIdx, segIdx, totalSegs, done: false });
+          }, 55);
+
+          const cleanup = (ok) => {
+            if (wordSyncTimer) { clearInterval(wordSyncTimer); wordSyncTimer = null; }
+            if (playbackResolveFn === resolve) playbackResolveFn = null;
+            URL.revokeObjectURL(url);
+            if (currentAudioEl === audio) currentAudioEl = null;
+            resolve(ok);
+          };
+          audio.onended = () => cleanup(true);
+          audio.onerror = () => cleanup(false);
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            playPromise.then(() => { htmlAudioBlessed = true; }).catch(() => cleanup(false));
+          }
+        });
+      } catch (_) {
+        playedNative = false;
+      }
+    }
+
+    // Tier 2: Dedicated speaker-only WebAudio BufferSource (isolated from micCtx!)
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!playedNative && rawBuf && myRunId === playbackRunId && AC) {
+      try {
+        if (!speakerCtx) speakerCtx = new AC();
+        if (speakerCtx.state === 'suspended') {
+          await speakerCtx.resume();
         }
-        if (audioCtx.state === 'running') {
-          const decoded = await audioCtx.decodeAudioData(rawBuf.slice(0));
+        if (speakerCtx.state === 'running') {
+          const decoded = await speakerCtx.decodeAudioData(rawBuf.slice(0));
           if (myRunId !== playbackRunId) return false;
-          const startedAt = audioCtx.currentTime;
+          const startedAt = speakerCtx.currentTime;
           const dur = Math.max(0.2, decoded.duration || 1.5);
           await new Promise((resolve) => {
             playbackResolveFn = resolve;
-            const src = audioCtx.createBufferSource();
+            const src = speakerCtx.createBufferSource();
             src.buffer = decoded;
             currentBufSource = src;
-            const gainNode = audioCtx.createGain();
-            gainNode.gain.value = Math.min(1.45, speakerVolume * 1.2);
+            const gainNode = speakerCtx.createGain();
+            gainNode.gain.value = Math.min(1.5, speakerVolume * 1.25);
             src.connect(gainNode);
-            gainNode.connect(audioCtx.destination);
+            gainNode.connect(speakerCtx.destination);
 
             if (wordSyncTimer) clearInterval(wordSyncTimer);
             wordSyncTimer = setInterval(() => {
               if (myRunId !== playbackRunId) return;
-              const ratio = Math.max(0, Math.min(0.999, (audioCtx.currentTime - startedAt) / dur));
+              const ratio = Math.max(0, Math.min(0.999, (speakerCtx.currentTime - startedAt) / dur));
               const wIdx = Math.min(words.length - 1, Math.floor(ratio * words.length));
               cfg.onWordSync({ text: segText, words, activeWordIdx: wIdx, segIdx, totalSegs, done: false });
             }, 55);
@@ -436,55 +498,7 @@ window.WaiterVoiceController = (function () {
       }
     }
 
-    // Tier 2: Pre-blessed persistent <audio id="ttsAudio"> element
-    if (!playedNative && rawBuf && myRunId === playbackRunId) {
-      try {
-        const url = URL.createObjectURL(new Blob([rawBuf], { type: mime }));
-        playedNative = await new Promise((resolve) => {
-          playbackResolveFn = resolve;
-          const audio = getPersistentAudioEl();
-          audio.pause();
-          audio.muted = false;
-          audio.volume = speakerVolume;
-          audio.src = url;
-          currentAudioEl = audio;
-
-          if (wordSyncTimer) clearInterval(wordSyncTimer);
-          wordSyncTimer = setInterval(() => {
-            if (myRunId !== playbackRunId || currentAudioEl !== audio) return;
-            const dur = audio.duration && isFinite(audio.duration) ? audio.duration : Math.max(1.2, words.length * 0.34);
-            const ratio = Math.max(0, Math.min(0.999, (audio.currentTime || 0) / Math.max(0.2, dur)));
-            const wIdx = Math.min(words.length - 1, Math.floor(ratio * words.length));
-            cfg.onWordSync({
-              text: segText,
-              words,
-              activeWordIdx: wIdx,
-              segIdx,
-              totalSegs,
-              done: false,
-            });
-          }, 55);
-
-          const cleanup = (ok) => {
-            if (wordSyncTimer) {
-              clearInterval(wordSyncTimer);
-              wordSyncTimer = null;
-            }
-            if (playbackResolveFn === resolve) playbackResolveFn = null;
-            URL.revokeObjectURL(url);
-            if (currentAudioEl === audio) currentAudioEl = null;
-            resolve(ok);
-          };
-          audio.onended = () => cleanup(true);
-          audio.onerror = () => cleanup(false);
-          audio.play().catch(() => cleanup(false));
-        });
-      } catch (_) {
-        playedNative = false;
-      }
-    }
-
-    // Tier 3: Browser SpeechSynthesis fallback + word timing so captions ALWAYS animate smoothly
+    // Tier 3: Browser SpeechSynthesis fallback
     if (!playedNative && myRunId === playbackRunId && segText) {
       if (window.speechSynthesis) {
         try {
@@ -560,7 +574,7 @@ window.WaiterVoiceController = (function () {
   }
 
   function startRecordingPhrase(isManualTap = false) {
-    const activeStream = (audioCtx && audioCtx.state === 'running' && boostedStream)
+    const activeStream = (micCtx && micCtx.state === 'running' && boostedStream)
       ? boostedStream
       : (rawMicStream || boostedStream);
     if (!activeStream || recording) return;
@@ -715,11 +729,11 @@ window.WaiterVoiceController = (function () {
 
   async function sendTextTurn(text) {
     if (!text || !text.trim()) return;
-    unlockAudioEngineSync();
+    unlockAudioEngineSync(true, false);
     bargeInInterrupt(true);
     lastTurnSentTs = Date.now();
-    if (audioCtx && audioCtx.state === 'suspended') {
-      try { await audioCtx.resume(); } catch (_) {}
+    if (speakerCtx && speakerCtx.state === 'suspended') {
+      try { await speakerCtx.resume(); } catch (_) {}
     }
     busy = true;
     setStatus(`🧠 "${text.trim().slice(0, 30)}"...`, 'thinking');
@@ -748,7 +762,9 @@ window.WaiterVoiceController = (function () {
   }
 
   async function enableHandsFree(silent = false) {
-    unlockAudioEngineSync();
+    if (!silent) {
+      unlockAudioEngineSync(true, false);
+    }
     handsFree = true;
     const ok = await ensureMic(silent);
     if (!ok) return false;
@@ -758,7 +774,7 @@ window.WaiterVoiceController = (function () {
   }
 
   async function toggleHandsFree() {
-    unlockAudioEngineSync();
+    unlockAudioEngineSync(true, false);
     if (!handsFree || !rawMicStream) {
       return enableHandsFree(false);
     }
@@ -771,7 +787,7 @@ window.WaiterVoiceController = (function () {
   }
 
   async function tapToTalkNow() {
-    unlockAudioEngineSync();
+    unlockAudioEngineSync(true, false);
     if (isPlayingSpeech) {
       bargeInInterrupt(true);
     }
@@ -790,7 +806,7 @@ window.WaiterVoiceController = (function () {
   }
 
   function cycleMicGain() {
-    unlockAudioEngineSync();
+    unlockAudioEngineSync(true, false);
     gainIdx = (gainIdx + 1) % GAIN_PRESETS.length;
     const p = GAIN_PRESETS[gainIdx];
     if (preAmpNode) preAmpNode.gain.value = p.gain;
@@ -809,7 +825,7 @@ window.WaiterVoiceController = (function () {
 
     const unlockHandler = async () => {
       // MUST run synchronously in gesture turn before any await!
-      unlockAudioEngineSync();
+      unlockAudioEngineSync(true, false);
       if (typeof cfg.onFirstUnlock === 'function') {
         const fn = cfg.onFirstUnlock;
         cfg.onFirstUnlock = null;
@@ -832,8 +848,11 @@ window.WaiterVoiceController = (function () {
     if (watchdogTimer) clearInterval(watchdogTimer);
     watchdogTimer = setInterval(() => {
       if (!handsFree || document.hidden) return;
-      if (audioCtx && audioCtx.state === 'suspended' && audioUnlocked) {
-        audioCtx.resume().catch(() => {});
+      if (speakerCtx && speakerCtx.state === 'suspended' && audioUnlocked) {
+        speakerCtx.resume().catch(() => {});
+      }
+      if (micCtx && micCtx.state === 'suspended' && audioUnlocked) {
+        micCtx.resume().catch(() => {});
       }
     }, 3500);
   }

@@ -83,11 +83,37 @@ async def lifespan(_app: FastAPI):
         f"ACTIVE ({key[:8]}...)" if key else "Not set (using free SpeechRecognition + 56-item parser)",
     )
     robot.start()
+
+    # Pre-warm welcome speech MP3s in background so very first phone tap plays in <10ms!
+    import sys
+    import threading as _th
+
+    if "pytest" not in sys.modules:
+        _th.Thread(
+            target=lambda: speech_queue.synthesize_sentences(
+                "ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව ඉතා ගෞරවයෙන් පිළිගන්නවා. මම රොබෝ සිරි. ආහාරපාන හෝ ලෝකයේ ඕනෑම දෙයක් ගැන ඔබට මා සමඟ නිදහසේ කතා කරන්න පුළුවන්.",
+                "si",
+            ),
+            daemon=True,
+        ).start()
     yield
     robot.stop()
 
 
 app = FastAPI(title="Robot Siri — Siridevi Hotel Full AI Waiter Suite", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def disable_browser_stale_js_cache(request: Request, call_next):
+    response = await call_next(request)
+    p = request.url.path
+    if p in ("/", "/menu", "/kitchen", "/markers") or p.startswith("/static/") or p.startswith("/table/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.mount("/markers_static", StaticFiles(directory=str(MARKERS_DIR)), name="markers_static")
 

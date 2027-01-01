@@ -198,7 +198,8 @@
     </div>
   </div>
 
-  <script src="/static/voice_control.js"></script>
+  <audio id="ttsAudio" preload="auto"></audio>
+  <script src="/static/voice_control.js?v=20270101_v6"></script>
   <script>
     // Auto-redirect plain HTTP LAN URL to HTTPS :8443 so Microphone Voice Ordering works 100%!
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {

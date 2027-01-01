@@ -798,8 +798,11 @@
 
   <main>
     <section id="panelOnboard">
+      <a id="httpsUpgradeBanner" class="wake-cta hidden" href="#" style="text-align:center; text-decoration:none; background:linear-gradient(135deg,#f59e0b,#facc15); border-color:#fde047; color:#1c1102; display:none;">
+        🔒 දුරකථනයේ මයික් එක සහ කැමරාව ක්‍රියාත්මක කිරීමට HTTPS (8443) විවෘත කිරීමට මෙතැන ඔබන්න
+      </a>
       <button id="activateAllBtn" class="wake-cta" onclick="activateAllPhoneHardware(false)">
-        🟢 ස්වයංක්‍රීය කටහඬ, කැමරාව සහ පාරිභෝගික හැරීම් හඳුනාගැනීම අරඹන්න (පළමු වරට පමණක් තිරය ස්පර්ශ කර Allow දෙන්න)
+        🟢 දුරකථනයේ ස්පීකරය, මයික් එක, කැමරාව සහ සජීවී මුහුණත අරඹන්න (මෙතැන එක්වරක් ඔබා Allow දෙන්න)
       </button>
 
       <div class="siri-dashboard">
@@ -1078,10 +1081,17 @@
   </section>
 
   <audio id="ttsAudio" preload="auto"></audio>
-  <script src="/static/voice_control.js"></script>
+  <script src="/static/voice_control.js?v=20270101_v6"></script>
   <script>
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-      location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
+      const httpsUrl = `https://${location.hostname}:8443${location.pathname}${location.search}`;
+      const hb = document.getElementById('httpsUpgradeBanner');
+      if (hb) {
+        hb.href = httpsUrl;
+        hb.classList.remove('hidden');
+        hb.style.display = 'block';
+      }
+      location.replace(httpsUrl);
     }
 
     let camStream = null, camWs = null, camTimer = null, camHttpBusy = false;
@@ -1338,8 +1348,12 @@
     let welcomeSpokenOnce = false;
 
     async function testRobotVoiceNow() {
-      WaiterVoiceController.unlockAudioEngineSync();
+      if (WaiterVoiceController.unlockAudioEngineSync) {
+        WaiterVoiceController.unlockAudioEngineSync(true, true);
+      }
       welcomeSpokenOnce = true;
+      const stEl = document.getElementById('voiceStatusText');
+      if (stEl) stEl.textContent = '🔊 දුරකථන ස්පීකරයෙන් රොබෝ සිරිගේ කටහඬ වාදනය වෙමින්...';
       try {
         const wRes = await fetch('/api/voice_welcome', { method: 'POST' });
         const wData = await wRes.json();
@@ -1353,7 +1367,9 @@
             wData.audio_mime
           );
         }
-      } catch (_) {}
+      } catch (err) {
+        if (stEl) stEl.textContent = '⚠️ හඬ ලබාගැනීමේ දෝෂයක් — දුරකථන ශබ්දය (Media Volume) වැඩි කර නැවත ඔබන්න';
+      }
     }
 
     async function toggleTableBusy(tblId) {
@@ -1386,10 +1402,10 @@
       });
     }
 
-    // Automatic + Zero-Click Hardware Activator: runs automatically on load & on first screen touch!
+    // Automatic + Zero-Click Hardware Activator: dedicates 100% Phone Speaker, Phone Mic, Phone Camera & Display!
     async function activateAllPhoneHardware(silent = false) {
-      if (!silent) {
-        WaiterVoiceController.unlockAudioEngineSync();
+      if (!silent && WaiterVoiceController.unlockAudioEngineSync) {
+        WaiterVoiceController.unlockAudioEngineSync(true, true);
       }
       if (hardwareFullyStarted && camStream && WaiterVoiceController.isHandsFree()) return true;
       WaiterVoiceController.holdEchoMute(2200);
@@ -1408,6 +1424,7 @@
 
       let gotAudio = null;
       let gotVideo = null;
+      let mediaErrorName = '';
       const canUseMediaDevices = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
       if (!camStream && canUseMediaDevices) {
@@ -1418,12 +1435,17 @@
           });
           gotAudio = new MediaStream(combined.getAudioTracks());
           gotVideo = new MediaStream(combined.getVideoTracks());
-        } catch (_) {
+        } catch (errCombined) {
+          mediaErrorName = (errCombined && errCombined.name) || '';
           try { gotAudio = await navigator.mediaDevices.getUserMedia({ audio: farFieldAudio }); } catch (_) {
-            try { gotAudio = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (eA) {}
+            try { gotAudio = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (eA) {
+              mediaErrorName = (eA && eA.name) || mediaErrorName;
+            }
           }
           try { gotVideo = await navigator.mediaDevices.getUserMedia({ video: videoConstraint }); } catch (_) {
-            try { gotVideo = await navigator.mediaDevices.getUserMedia({ video: true }); } catch (eV) {}
+            try { gotVideo = await navigator.mediaDevices.getUserMedia({ video: true }); } catch (eV) {
+              mediaErrorName = (eV && eV.name) || mediaErrorName;
+            }
           }
         }
       }
@@ -1443,8 +1465,20 @@
       if (voiceOk) {
         const pv = document.getElementById('pillVoice');
         if (pv) {
-          pv.textContent = '🎙️ Auto-Voice: ON';
+          pv.textContent = '🎙️ Phone Mic: LIVE';
           pv.classList.add('on');
+        }
+      } else if (!silent) {
+        const stEl = document.getElementById('voiceStatusText');
+        const subEl = document.getElementById('speechEn');
+        if (mediaErrorName === 'NotReadableError' || mediaErrorName === 'TrackStartError' || mediaErrorName === 'AbortError') {
+          const warnMsg = '⚠️ දුරකථනයේ වෙනත් Voice Call එකක් (උදා: Gemini Live 🎙️) මයික් එක අල්ලාගෙන ඇත! එය වසා (✕) නැවත කොළ බොත්තම ඔබන්න.';
+          if (stEl) stEl.textContent = warnMsg;
+          if (subEl) subEl.textContent = warnMsg;
+        } else if (mediaErrorName === 'NotAllowedError' || mediaErrorName === 'PermissionDeniedError') {
+          const permMsg = '⚠️ Chrome හි ඉහළ 🔒 අයිකනය ඔබා Microphone සහ Camera දෙකටම Allow ලබා දී නැවත ඔබන්න.';
+          if (stEl) stEl.textContent = permMsg;
+          if (subEl) subEl.textContent = permMsg;
         }
       }
 
@@ -1477,15 +1511,19 @@
       startImuAndAccelerometer();
       startSensorTransport();
 
-      if (!silent || hardwareFullyStarted) {
-        const btn = document.getElementById('activateAllBtn');
-        if (btn) {
-          btn.textContent = '✅ රොබෝ කටහඬ සහ සජීවී කැමරා පද්ධතිය සක්‍රීයයි!';
+      const btn = document.getElementById('activateAllBtn');
+      if (btn) {
+        if (hardwareFullyStarted) {
+          btn.textContent = '✅ දුරකථන ස්පීකරය, මයික් එක සහ කැමරාව 100% සක්‍රීයයි!';
           btn.classList.add('live');
+        } else if (!silent) {
+          btn.textContent = voiceOk
+            ? '🟡 ස්පීකරය සහ මයික් සක්‍රීයයි — දුරකථන කැමරාව සඳහා නැවත මෙතැන ඔබා Camera Allow දෙන්න'
+            : '🟡 ස්පීකරය සක්‍රීයයි — දුරකථන මයික්/කැමරාවට Gemini Live වසා මෙතැන ඔබා Allow දෙන්න';
         }
       }
 
-      // ALWAYS speak welcome when user taps to start (unless they just clicked a specific question button!)
+      // ALWAYS speak welcome out of the Phone's Speaker when user taps to start!
       const userJustAskedQuestion = (Date.now() - (WaiterVoiceController.getLastTurnTs() || 0)) < 3500;
       if (!welcomeSpokenOnce && !silent && !userJustAskedQuestion) {
         welcomeSpokenOnce = true;
