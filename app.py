@@ -252,6 +252,8 @@ async def api_voice_welcome():
     segments, audio_bytes, mime, engine = await asyncio.to_thread(
         speech_queue.synthesize_sentences, welcome, "si"
     )
+    if audio_bytes:
+        robot.local_tts.play_bytes_async(audio_bytes, mime)
     return {
         "ok": True,
         "reply": welcome,

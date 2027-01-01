@@ -1593,25 +1593,129 @@ class SentenceSpeechQueue:
 speech_queue = SentenceSpeechQueue()
 
 
-class LocalSpeakerTTS:
-    """Optional offline speaker output if a speaker is plugged directly into the Pi (with Queue + Barge-In)."""
+def _has_raspberry_pi_soundcard() -> bool:
+    """Detect whether a real Linux sound card exists on the Raspberry Pi (disabled automatically during pytest)."""
+    import sys
 
-    def __init__(self, enabled: bool = False) -> None:
+    if "pytest" in sys.modules or os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    env_flag = os.environ.get("ROBOT_LOCAL_SPEAKER", "auto").strip().lower()
+    if env_flag in ("0", "false", "off", "no"):
+        return False
+    if env_flag in ("1", "true", "on", "yes"):
+        return True
+    cards_file = Path("/proc/asound/cards")
+    if not cards_file.is_file():
+        return False
+    try:
+        txt = cards_file.read_text(encoding="utf-8", errors="ignore").strip().lower()
+        return bool(txt) and "no soundcards" not in txt
+    except Exception:
+        return False
+
+
+class LocalSpeakerTTS:
+    """Non-blocking Raspberry Pi hardware speaker player (USB/3.5mm/HDMI/Bluetooth) with Queue + instant Barge-In."""
+
+    def __init__(self, enabled: Optional[bool] = None) -> None:
         import queue
 
-        self.enabled = enabled
+        self.enabled = _has_raspberry_pi_soundcard() if enabled is None else bool(enabled)
         self._stop_event = threading.Event()
-        self._q: "queue.Queue[str]" = queue.Queue()
+        self._q: "queue.Queue[Optional[Tuple[bytes, str]]]" = queue.Queue()
+        self._proc_lock = threading.Lock()
+        self._current_proc: Optional[subprocess.Popen] = None
+        self._worker = threading.Thread(target=self._playback_worker, name="pi-local-speaker", daemon=True)
+        self._worker.start()
 
     def barge_in_stop(self) -> None:
         self._stop_event.set()
         with self._q.mutex:
             self._q.queue.clear()
+        with self._proc_lock:
+            if self._current_proc is not None and self._current_proc.poll() is None:
+                try:
+                    self._current_proc.terminate()
+                except Exception:
+                    pass
+
+    def play_bytes_async(self, audio_bytes: bytes, audio_mime: str = "audio/mpeg") -> None:
+        if not self.enabled or not audio_bytes:
+            return
+        self._stop_event.clear()
+        self._q.put((audio_bytes, audio_mime))
 
     def speak_async(self, text: str) -> None:
         if not self.enabled or not text:
             return
         self._stop_event.clear()
-        for sent in split_speech_sentences(text):
-            self._q.put(sent)
+
+        def _synth_and_enqueue() -> None:
+            for sent in split_speech_sentences(text):
+                if self._stop_event.is_set():
+                    break
+                audio_bytes, mime, _ = synthesize_male_robot_voice(sent, lang=detect_language(sent))
+                if audio_bytes and not self._stop_event.is_set():
+                    self._q.put((audio_bytes, mime))
+
+        threading.Thread(target=_synth_and_enqueue, daemon=True).start()
+
+    def _playback_worker(self) -> None:
+        ram_dir = Path("/dev/shm") if Path("/dev/shm").is_dir() else Path("/tmp")
+        idx = 0
+        while True:
+            item = self._q.get()
+            if item is None:
+                self._q.task_done()
+                break
+            audio_bytes, mime = item
+            tmp_path: Optional[Path] = None
+            try:
+                if self._stop_event.is_set() or not self.enabled:
+                    continue
+                ext = ".wav" if "wav" in (mime or "") else ".mp3"
+                idx = (idx + 1) % 8
+                tmp_path = ram_dir / f"siri_pi_spk_{idx}{ext}"
+                tmp_path.write_bytes(audio_bytes)
+
+                cmd: Optional[List[str]] = None
+                if shutil.which("ffplay"):
+                    cmd = ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", str(tmp_path)]
+                elif ext == ".mp3" and shutil.which("mpg123"):
+                    cmd = ["mpg123", "-q", str(tmp_path)]
+                elif shutil.which("cvlc"):
+                    cmd = ["cvlc", "--play-and-exit", "--quiet", str(tmp_path)]
+                elif ext == ".wav" and shutil.which("aplay"):
+                    cmd = ["aplay", "-q", str(tmp_path)]
+                elif shutil.which("ffmpeg") and shutil.which("aplay"):
+                    # Decode MP3 -> WAV pipe into aplay on minimal Raspberry Pi OS Lite!
+                    wav_tmp = ram_dir / f"siri_pi_spk_{idx}.wav"
+                    subprocess.run(
+                        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(tmp_path), str(wav_tmp)],
+                        timeout=4.0,
+                        check=False,
+                    )
+                    if wav_tmp.is_file():
+                        tmp_path.unlink(missing_ok=True)
+                        tmp_path = wav_tmp
+                        cmd = ["aplay", "-q", str(tmp_path)]
+
+                if cmd and not self._stop_event.is_set():
+                    with self._proc_lock:
+                        self._current_proc = subprocess.Popen(
+                            cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                        )
+                    self._current_proc.wait(timeout=25.0)
+            except Exception as exc:
+                logger.debug("LocalSpeakerTTS playback error: %s", exc)
+            finally:
+                with self._proc_lock:
+                    self._current_proc = None
+                if tmp_path is not None:
+                    try:
+                        tmp_path.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                self._q.task_done()
+
 

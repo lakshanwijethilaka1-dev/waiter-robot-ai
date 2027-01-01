@@ -66,6 +66,62 @@ window.WaiterVoiceController = (function () {
     onFirstUnlock: null,
   };
 
+  let audioUnlocked = false;
+  let sharedAudioEl = null;
+
+  function getPersistentAudioEl() {
+    const domEl = document.getElementById('ttsAudio');
+    if (domEl) return domEl;
+    if (!sharedAudioEl) {
+      sharedAudioEl = new Audio();
+      sharedAudioEl.preload = 'auto';
+    }
+    return sharedAudioEl;
+  }
+
+  /**
+   * Synchronously unlock WebAudio AudioContext + persistent <audio> inside a user gesture BEFORE any await!
+   * Guarantees audio playback works 100% after async fetch() on Android Chrome, iOS Safari, and preview iframes.
+   */
+  function unlockAudioEngineSync() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx && AC) {
+        audioCtx = new AC();
+      }
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        if (!audioUnlocked) {
+          const silentBuf = audioCtx.createBuffer(1, 1, 22050);
+          const silentSrc = audioCtx.createBufferSource();
+          silentSrc.buffer = silentBuf;
+          silentSrc.connect(audioCtx.destination);
+          silentSrc.start(0);
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const el = getPersistentAudioEl();
+      el.muted = false;
+      el.volume = speakerVolume;
+      if (!audioUnlocked && !isPlayingSpeech && el.paused) {
+        el.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (!isPlayingSpeech) el.pause();
+            audioUnlocked = true;
+          }).catch(() => {});
+        }
+      } else {
+        audioUnlocked = true;
+      }
+    } catch (_) {}
+  }
+
   function adjustVolume(delta) {
     speakerVolume = Math.max(0.25, Math.min(1.0, speakerVolume + delta));
     if (currentAudioEl) currentAudioEl.volume = speakerVolume;
@@ -124,10 +180,14 @@ window.WaiterVoiceController = (function () {
     }
     if (currentAudioEl) {
       try {
+        currentAudioEl.onended = null;
+        currentAudioEl.onerror = null;
         currentAudioEl.pause();
-        currentAudioEl.src = '';
       } catch (_) {}
       currentAudioEl = null;
+    }
+    if (window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
     }
     if (playbackResolveFn) {
       const fn = playbackResolveFn;
@@ -231,19 +291,19 @@ window.WaiterVoiceController = (function () {
   async function attachExistingAudioStream(rawStream) {
     if (!rawStream || !rawStream.getAudioTracks().length) return false;
     stopFallbackWebSpeech();
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!audioCtx && AC) audioCtx = new AC();
+    unlockAudioEngineSync();
     if (audioCtx && audioCtx.state === 'suspended') {
       try { await audioCtx.resume(); } catch (_) {}
     }
     buildBoostedMicGraph(rawStream);
     handsFree = true;
     postSpeakMuteUntil = Date.now() + 600;
-    setStatus('🎙️ ස්වයංක්‍රීය හඬ සක්‍රීයයි — "මෙනු එක", "චිකන් කොත්තු 2ක්", "ෆ්‍රී මේස" කෙලින්ම කියන්න!', 'listening');
+    setStatus('🎙️ ස්වයංක්‍රීය හඬ සක්‍රීයයි — ඕනෑම දෙයක් කෙලින්ම කතා කරන්න!', 'listening');
     return true;
   }
 
   async function ensureMic(silent = false) {
+    unlockAudioEngineSync();
     if (rawMicStream && rawMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
       stopFallbackWebSpeech();
       if (audioCtx && audioCtx.state === 'suspended') {
@@ -252,13 +312,17 @@ window.WaiterVoiceController = (function () {
       if (!boostedStream) buildBoostedMicGraph(rawMicStream);
       return true;
     }
-    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-      location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      startFallbackWebSpeechOnly();
+      const isPlainHttpLan = location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1';
+      if (isPlainHttpLan) {
+        setStatus(`🔒 Phone Mic/Cam සඳහා https://${location.hostname}:8443 විවෘත කරන්න (රොබෝ කටහඬ සක්‍රීයයි)`, 'listening');
+      } else {
+        setStatus('🔊 රොබෝ කටහඬ සක්‍රීයයි — දකුණු පස Chat තීරුවෙන් හෝ බොත්තම්වලින් කතා කරන්න', 'listening');
+      }
       return false;
     }
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!audioCtx && AC) audioCtx = new AC();
       if (audioCtx && audioCtx.state === 'suspended') {
         try { await audioCtx.resume(); } catch (_) {}
       }
@@ -280,30 +344,25 @@ window.WaiterVoiceController = (function () {
       return true;
     } catch (err) {
       startFallbackWebSpeechOnly();
-      setStatus('👆 පළමු වතාවට පමණක් තිරය ස්පර්ශ කර Microphone Allow දෙන්න', 'waiting_gesture');
-      if (!silent) {
-        alert('මයික්‍රොෆෝනයට Allow ලබා දෙන්න (Chrome Site Settings -> Microphone -> Allow).\n(' + err.message + ')');
-      }
+      setStatus('🔊 රොබෝ කටහඬ සක්‍රීයයි — Chat හෝ 🎙️ බොත්තම ඔබා Microphone Allow දෙන්න', 'listening');
       return false;
     }
   }
 
   /**
-   * Play a single sentence segment with real-time word-by-word UI synchronization & instant Barge-In abort.
+   * Play a single sentence segment with Triple-Redundant Audio Output:
+   *   1) Unlocked WebAudio AudioContext BufferSource (never blocked after async fetch, crystal-clear boost!)
+   *   2) Pre-blessed persistent <audio id="ttsAudio"> element
+   *   3) Browser speechSynthesis fallback (if network audio unavailable)
    */
   async function playSingleSegment(seg, segIdx, totalSegs, myRunId) {
-    if (!seg || !seg.audio_b64 || myRunId !== playbackRunId) return false;
+    if (!seg || myRunId !== playbackRunId) return false;
 
-    const b64 = seg.audio_b64;
+    const b64 = seg.audio_b64 || '';
     const segText = seg.text || '';
     const words = Array.isArray(seg.words) && seg.words.length
       ? seg.words
       : segText.split(/\s+/).filter(Boolean);
-    const bin = atob(b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const rawBuf = bytes.buffer;
-    const mime = seg.audio_mime || (b64.startsWith('UklGR') ? 'audio/wav' : 'audio/mpeg');
 
     cfg.onWordSync({
       text: segText,
@@ -314,84 +373,140 @@ window.WaiterVoiceController = (function () {
       done: false,
     });
 
+    let rawBuf = null;
+    if (b64) {
+      try {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        rawBuf = bytes.buffer;
+      } catch (_) {
+        rawBuf = null;
+      }
+    }
+    const mime = seg.audio_mime || (b64.startsWith('UklGR') ? 'audio/wav' : 'audio/mpeg');
+
     let playedNative = false;
-    try {
-      const url = URL.createObjectURL(new Blob([rawBuf], { type: mime }));
-      playedNative = await new Promise((resolve) => {
-        playbackResolveFn = resolve;
-        const audio = new Audio(url);
-        audio.volume = speakerVolume;
-        currentAudioEl = audio;
 
-        if (wordSyncTimer) clearInterval(wordSyncTimer);
-        wordSyncTimer = setInterval(() => {
-          if (myRunId !== playbackRunId || currentAudioEl !== audio) return;
-          const dur = audio.duration && isFinite(audio.duration) ? audio.duration : Math.max(1.2, words.length * 0.34);
-          const ratio = Math.max(0, Math.min(0.999, (audio.currentTime || 0) / Math.max(0.2, dur)));
-          const wIdx = Math.min(words.length - 1, Math.floor(ratio * words.length));
-          cfg.onWordSync({
-            text: segText,
-            words,
-            activeWordIdx: wIdx,
-            segIdx,
-            totalSegs,
-            done: false,
+    // Tier 1: Unlocked WebAudio BufferSource (immune to async fetch gesture expiry!)
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!audioCtx && AC) {
+      try { audioCtx = new AC(); } catch (_) {}
+    }
+    if (rawBuf && audioCtx) {
+      try {
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        if (audioCtx.state === 'running') {
+          const decoded = await audioCtx.decodeAudioData(rawBuf.slice(0));
+          if (myRunId !== playbackRunId) return false;
+          const startedAt = audioCtx.currentTime;
+          const dur = Math.max(0.2, decoded.duration || 1.5);
+          await new Promise((resolve) => {
+            playbackResolveFn = resolve;
+            const src = audioCtx.createBufferSource();
+            src.buffer = decoded;
+            currentBufSource = src;
+            const gainNode = audioCtx.createGain();
+            gainNode.gain.value = Math.min(1.45, speakerVolume * 1.2);
+            src.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            if (wordSyncTimer) clearInterval(wordSyncTimer);
+            wordSyncTimer = setInterval(() => {
+              if (myRunId !== playbackRunId) return;
+              const ratio = Math.max(0, Math.min(0.999, (audioCtx.currentTime - startedAt) / dur));
+              const wIdx = Math.min(words.length - 1, Math.floor(ratio * words.length));
+              cfg.onWordSync({ text: segText, words, activeWordIdx: wIdx, segIdx, totalSegs, done: false });
+            }, 55);
+
+            src.onended = () => {
+              if (wordSyncTimer) { clearInterval(wordSyncTimer); wordSyncTimer = null; }
+              if (playbackResolveFn === resolve) playbackResolveFn = null;
+              if (currentBufSource === src) currentBufSource = null;
+              resolve(true);
+            };
+            src.start(0);
           });
-        }, 55);
-
-        const cleanup = (ok) => {
-          if (wordSyncTimer) {
-            clearInterval(wordSyncTimer);
-            wordSyncTimer = null;
-          }
-          if (playbackResolveFn === resolve) playbackResolveFn = null;
-          URL.revokeObjectURL(url);
-          if (currentAudioEl === audio) currentAudioEl = null;
-          resolve(ok);
-        };
-        audio.onended = () => cleanup(true);
-        audio.onerror = () => cleanup(false);
-        audio.play().catch(() => cleanup(false));
-      });
-    } catch (_) {
-      playedNative = false;
+          playedNative = true;
+        }
+      } catch (_) {
+        playedNative = false;
+      }
     }
 
-    if (!playedNative && myRunId === playbackRunId && audioCtx) {
+    // Tier 2: Pre-blessed persistent <audio id="ttsAudio"> element
+    if (!playedNative && rawBuf && myRunId === playbackRunId) {
       try {
-        if (audioCtx.state === 'suspended') await audioCtx.resume();
-        const decoded = await audioCtx.decodeAudioData(rawBuf.slice(0));
-        if (myRunId !== playbackRunId) return false;
-        const startedAt = audioCtx.currentTime;
-        const dur = Math.max(0.2, decoded.duration || 1.5);
-        await new Promise((resolve) => {
+        const url = URL.createObjectURL(new Blob([rawBuf], { type: mime }));
+        playedNative = await new Promise((resolve) => {
           playbackResolveFn = resolve;
-          const src = audioCtx.createBufferSource();
-          src.buffer = decoded;
-          currentBufSource = src;
-          const gainNode = audioCtx.createGain();
-          gainNode.gain.value = speakerVolume;
-          src.connect(gainNode);
-          gainNode.connect(audioCtx.destination);
+          const audio = getPersistentAudioEl();
+          audio.pause();
+          audio.muted = false;
+          audio.volume = speakerVolume;
+          audio.src = url;
+          currentAudioEl = audio;
 
           if (wordSyncTimer) clearInterval(wordSyncTimer);
           wordSyncTimer = setInterval(() => {
-            if (myRunId !== playbackRunId) return;
-            const ratio = Math.max(0, Math.min(0.999, (audioCtx.currentTime - startedAt) / dur));
+            if (myRunId !== playbackRunId || currentAudioEl !== audio) return;
+            const dur = audio.duration && isFinite(audio.duration) ? audio.duration : Math.max(1.2, words.length * 0.34);
+            const ratio = Math.max(0, Math.min(0.999, (audio.currentTime || 0) / Math.max(0.2, dur)));
             const wIdx = Math.min(words.length - 1, Math.floor(ratio * words.length));
-            cfg.onWordSync({ text: segText, words, activeWordIdx: wIdx, segIdx, totalSegs, done: false });
+            cfg.onWordSync({
+              text: segText,
+              words,
+              activeWordIdx: wIdx,
+              segIdx,
+              totalSegs,
+              done: false,
+            });
           }, 55);
 
-          src.onended = () => {
-            if (wordSyncTimer) { clearInterval(wordSyncTimer); wordSyncTimer = null; }
+          const cleanup = (ok) => {
+            if (wordSyncTimer) {
+              clearInterval(wordSyncTimer);
+              wordSyncTimer = null;
+            }
             if (playbackResolveFn === resolve) playbackResolveFn = null;
-            if (currentBufSource === src) currentBufSource = null;
-            resolve(true);
+            URL.revokeObjectURL(url);
+            if (currentAudioEl === audio) currentAudioEl = null;
+            resolve(ok);
           };
-          src.start(0);
+          audio.onended = () => cleanup(true);
+          audio.onerror = () => cleanup(false);
+          audio.play().catch(() => cleanup(false));
         });
-        playedNative = true;
-      } catch (_) {}
+      } catch (_) {
+        playedNative = false;
+      }
+    }
+
+    // Tier 3: Browser SpeechSynthesis fallback + word timing so captions ALWAYS animate smoothly
+    if (!playedNative && myRunId === playbackRunId && segText) {
+      if (window.speechSynthesis) {
+        try {
+          const u = new SpeechSynthesisUtterance(segText);
+          u.lang = 'si-LK';
+          u.rate = 0.96;
+          window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+      await new Promise((resolve) => {
+        let wIdx = 0;
+        wordSyncTimer = setInterval(() => {
+          if (myRunId !== playbackRunId) { clearInterval(wordSyncTimer); resolve(); return; }
+          cfg.onWordSync({ text: segText, words, activeWordIdx: wIdx, segIdx, totalSegs, done: false });
+          wIdx += 1;
+          if (wIdx >= words.length) {
+            clearInterval(wordSyncTimer);
+            wordSyncTimer = null;
+            resolve();
+          }
+        }, 250);
+      });
     }
 
     if (myRunId === playbackRunId && words.length) {
@@ -414,7 +529,7 @@ window.WaiterVoiceController = (function () {
     stopPlayback();
     const list = Array.isArray(segments) && segments.length
       ? segments.slice()
-      : (fallbackB64 ? [{ text: fallbackText || '', audio_b64: fallbackB64, audio_mime: fallbackMime }] : []);
+      : (fallbackB64 ? [{ text: fallbackText || '', audio_b64: fallbackB64, audio_mime: fallbackMime }] : (fallbackText ? [{ text: fallbackText }] : []));
     if (!list.length) return;
 
     const myRunId = ++playbackRunId;
@@ -600,12 +715,9 @@ window.WaiterVoiceController = (function () {
 
   async function sendTextTurn(text) {
     if (!text || !text.trim()) return;
+    unlockAudioEngineSync();
     bargeInInterrupt(true);
     lastTurnSentTs = Date.now();
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) audioCtx = new AC();
-    }
     if (audioCtx && audioCtx.state === 'suspended') {
       try { await audioCtx.resume(); } catch (_) {}
     }
@@ -624,7 +736,7 @@ window.WaiterVoiceController = (function () {
     busy = false;
     if (data && !data.ignore) {
       cfg.onResponse(data);
-      if ((Array.isArray(data.speech_segments) && data.speech_segments.length) || data.audio_b64) {
+      if ((Array.isArray(data.speech_segments) && data.speech_segments.length) || data.audio_b64 || data.reply) {
         playSpeechSegments(data.speech_segments, data.audio_b64, data.reply, data.audio_mime);
         return;
       }
@@ -636,6 +748,7 @@ window.WaiterVoiceController = (function () {
   }
 
   async function enableHandsFree(silent = false) {
+    unlockAudioEngineSync();
     handsFree = true;
     const ok = await ensureMic(silent);
     if (!ok) return false;
@@ -645,6 +758,7 @@ window.WaiterVoiceController = (function () {
   }
 
   async function toggleHandsFree() {
+    unlockAudioEngineSync();
     if (!handsFree || !rawMicStream) {
       return enableHandsFree(false);
     }
@@ -657,12 +771,17 @@ window.WaiterVoiceController = (function () {
   }
 
   async function tapToTalkNow() {
+    unlockAudioEngineSync();
     if (isPlayingSpeech) {
       bargeInInterrupt(true);
     }
     handsFree = true;
     const ok = await ensureMic(false);
-    if (!ok) return;
+    if (!ok) {
+      const inp = document.getElementById('voiceTextInput');
+      if (inp) inp.focus();
+      return;
+    }
     if (recording) {
       stopRecordingPhrase();
     } else {
@@ -671,6 +790,7 @@ window.WaiterVoiceController = (function () {
   }
 
   function cycleMicGain() {
+    unlockAudioEngineSync();
     gainIdx = (gainIdx + 1) % GAIN_PRESETS.length;
     const p = GAIN_PRESETS[gainIdx];
     if (preAmpNode) preAmpNode.gain.value = p.gain;
@@ -688,19 +808,18 @@ window.WaiterVoiceController = (function () {
     autoUnlockBound = true;
 
     const unlockHandler = async () => {
-      if (audioCtx && audioCtx.state === 'suspended') {
-        try { await audioCtx.resume(); } catch (_) {}
-      }
+      // MUST run synchronously in gesture turn before any await!
+      unlockAudioEngineSync();
       if (typeof cfg.onFirstUnlock === 'function') {
         const fn = cfg.onFirstUnlock;
         cfg.onFirstUnlock = null;
         try { await fn(false); } catch (_) {}
-      } else if (handsFree) {
+      } else if (handsFree && (!rawMicStream || !rawMicStream.getAudioTracks().some((t) => t.readyState === 'live'))) {
         await enableHandsFree(true);
       }
     };
 
-    ['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
       window.addEventListener(evt, unlockHandler, { once: false, passive: true });
     });
 
@@ -713,12 +832,8 @@ window.WaiterVoiceController = (function () {
     if (watchdogTimer) clearInterval(watchdogTimer);
     watchdogTimer = setInterval(() => {
       if (!handsFree || document.hidden) return;
-      if (audioCtx && audioCtx.state === 'suspended') {
+      if (audioCtx && audioCtx.state === 'suspended' && audioUnlocked) {
         audioCtx.resume().catch(() => {});
-      }
-      const deadTrack = !rawMicStream || !rawMicStream.getAudioTracks().some((t) => t.readyState === 'live');
-      if (deadTrack) {
-        ensureMic(true);
       }
     }, 3500);
   }
@@ -750,6 +865,7 @@ window.WaiterVoiceController = (function () {
 
   return {
     init,
+    unlockAudioEngineSync,
     attachExistingAudioStream,
     enableHandsFree,
     toggleHandsFree,
@@ -762,6 +878,7 @@ window.WaiterVoiceController = (function () {
     playMaleRobotAudio,
     playSpeechSegments,
     holdEchoMute,
+    getLastTurnTs: () => lastTurnSentTs,
     isHandsFree: () => handsFree,
     isSpeaking: () => isPlayingSpeech,
   };

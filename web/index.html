@@ -817,9 +817,13 @@
               <span class="vf-corner vf-bl"></span>
               <span class="vf-corner vf-br"></span>
               <div id="faceReticle" class="face-reticle"></div>
-              <video id="localVideo" autoplay playsinline muted></video>
-              <div id="camPlaceholder" class="cam-pip-placeholder">
-                📷 සජීවී කැමරාව ස්වයංක්‍රීයව සම්බන්ධ වේ...
+              <video id="localVideo" autoplay playsinline muted class="hidden"></video>
+              <img id="serverCamImg" src="/api/video_feed" alt="Live Robot Camera"
+                   style="width:100%; height:100%; object-fit:cover; display:block;"
+                   onload="document.getElementById('camPlaceholder').classList.add('hidden')"
+                   onerror="this.dataset.poll='1'" />
+              <div id="camPlaceholder" class="cam-pip-placeholder hidden">
+                📷 සජීවී කැමරාව සම්බන්ධ වෙමින්...
               </div>
             </div>
             <div class="cam-pip-bar">
@@ -917,8 +921,11 @@
               <button id="pickupBtn" class="pickup-btn hidden" onclick="confirmPickup()">
                 ✅ ආහාර ලබා ගත්තා — බොහොම ස්තූතියි
               </button>
+              <button class="menu-open-btn" onclick="testRobotVoiceNow()">
+                🔊 කටහඬ අසන්න (Test Voice)
+              </button>
               <button class="menu-open-btn" onclick="openMenuOverlay(true)">
-                🍽️ ආහාර 56 මෙනුව විවෘත කරන්න ("මෙනු එක")
+                🍽️ ආහාර 56 මෙනුව ("මෙනු එක")
               </button>
             </div>
 
@@ -1260,6 +1267,9 @@
       camStream = vStream;
 
       const video = document.getElementById('localVideo');
+      const srvImg = document.getElementById('serverCamImg');
+      video.classList.remove('hidden');
+      if (srvImg) srvImg.style.display = 'none';
       video.srcObject = camStream;
       video.muted = true;
       video.setAttribute('playsinline', '');
@@ -1273,7 +1283,7 @@
       }
       const p = document.getElementById('pillCam');
       if (p) {
-        p.textContent = '📷 Camera: LIVE';
+        p.textContent = '📷 Phone Cam: LIVE';
         p.classList.add('on');
       }
 
@@ -1327,6 +1337,25 @@
     let hardwareFullyStarted = false;
     let welcomeSpokenOnce = false;
 
+    async function testRobotVoiceNow() {
+      WaiterVoiceController.unlockAudioEngineSync();
+      welcomeSpokenOnce = true;
+      try {
+        const wRes = await fetch('/api/voice_welcome', { method: 'POST' });
+        const wData = await wRes.json();
+        if (wData && wData.reply) {
+          document.getElementById('speechSi').textContent = wData.reply;
+          appendChatBubble('bot', wData.reply);
+          await WaiterVoiceController.playSpeechSegments(
+            wData.speech_segments,
+            wData.audio_b64,
+            wData.reply,
+            wData.audio_mime
+          );
+        }
+      } catch (_) {}
+    }
+
     async function toggleTableBusy(tblId) {
       const nextOccupied = !tableBusyState[tblId];
       await apiPost(`/api/tables/${tblId}/occupancy`, { occupied: nextOccupied });
@@ -1359,9 +1388,12 @@
 
     // Automatic + Zero-Click Hardware Activator: runs automatically on load & on first screen touch!
     async function activateAllPhoneHardware(silent = false) {
+      if (!silent) {
+        WaiterVoiceController.unlockAudioEngineSync();
+      }
       if (hardwareFullyStarted && camStream && WaiterVoiceController.isHandsFree()) return true;
       WaiterVoiceController.holdEchoMute(2200);
-      const facing = document.getElementById('camFacing').value || 'environment';
+      const facing = document.getElementById('camFacing').value || 'user';
       const farFieldAudio = {
         echoCancellation: false,
         noiseSuppression: false,
@@ -1376,8 +1408,9 @@
 
       let gotAudio = null;
       let gotVideo = null;
+      const canUseMediaDevices = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
-      if (!camStream) {
+      if (!camStream && canUseMediaDevices) {
         try {
           const combined = await navigator.mediaDevices.getUserMedia({
             audio: farFieldAudio,
@@ -1405,16 +1438,14 @@
         voiceOk = await WaiterVoiceController.enableHandsFree(silent);
       }
 
-      if (!voiceOk && !gotVideo) {
-        return false;
-      }
-
       hardwareFullyStarted = !!(voiceOk && camStream);
 
       if (voiceOk) {
         const pv = document.getElementById('pillVoice');
-        pv.textContent = '🎙️ Auto-Voice: ON';
-        pv.classList.add('on');
+        if (pv) {
+          pv.textContent = '🎙️ Auto-Voice: ON';
+          pv.classList.add('on');
+        }
       }
 
       try {
@@ -1446,25 +1477,29 @@
       startImuAndAccelerometer();
       startSensorTransport();
 
-      const btn = document.getElementById('activateAllBtn');
-      btn.textContent = '✅ ස්වයංක්‍රීය කටහඬ සහ කැමරාව සජීවීව ක්‍රියාත්මකයි — බොත්තම් නොඔබා කෙලින්ම කතා කරන්න!';
-      btn.classList.add('live');
+      if (!silent || hardwareFullyStarted) {
+        const btn = document.getElementById('activateAllBtn');
+        if (btn) {
+          btn.textContent = '✅ රොබෝ කටහඬ සහ සජීවී කැමරා පද්ධතිය සක්‍රීයයි!';
+          btn.classList.add('live');
+        }
+      }
 
-      if (!welcomeSpokenOnce && !silent) {
+      // ALWAYS speak welcome when user taps to start (unless they just clicked a specific question button!)
+      const userJustAskedQuestion = (Date.now() - (WaiterVoiceController.getLastTurnTs() || 0)) < 3500;
+      if (!welcomeSpokenOnce && !silent && !userJustAskedQuestion) {
         welcomeSpokenOnce = true;
         try {
           const wRes = await fetch('/api/voice_welcome', { method: 'POST' });
           const wData = await wRes.json();
-          if (wData && wData.reply) {
+          if (wData && wData.reply && (Date.now() - (WaiterVoiceController.getLastTurnTs() || 0)) >= 3500) {
             document.getElementById('speechSi').textContent = wData.reply;
-            if ((wData.speech_segments && wData.speech_segments.length) || wData.audio_b64) {
-              await WaiterVoiceController.playSpeechSegments(
-                wData.speech_segments,
-                wData.audio_b64,
-                wData.reply,
-                wData.audio_mime
-              );
-            }
+            await WaiterVoiceController.playSpeechSegments(
+              wData.speech_segments,
+              wData.audio_b64,
+              wData.reply,
+              wData.audio_mime
+            );
           }
         } catch (_) {}
       }
@@ -1480,33 +1515,40 @@
         camStream.getTracks().forEach((t) => t.stop());
         camStream = null;
       }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
       try {
         const vStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: sel.value }, width: { ideal: 480 }, height: { ideal: 360 } },
           audio: false,
         });
         await bindVideoStreamToPipeline(vStream);
-      } catch (err) {
-        alert('Camera switch error: ' + err.message);
-      }
+      } catch (_) {}
     }
 
     async function togglePhoneCamera() {
-      const btn = document.getElementById('camToggleBtn');
+      const video = document.getElementById('localVideo');
+      const srvImg = document.getElementById('serverCamImg');
       if (camStream) {
         if (camTimer) clearInterval(camTimer);
         if (camWs) { try { camWs.close(); } catch (_) {} }
         camStream.getTracks().forEach((t) => t.stop());
         camStream = null;
-        document.getElementById('camPlaceholder').classList.remove('hidden');
-        if (btn) {
-          btn.textContent = '📷 Camera ON/OFF';
-          btn.classList.remove('active-toggle');
+        video.classList.add('hidden');
+        if (srvImg) {
+          srvImg.style.display = 'block';
+          srvImg.src = '/api/video_feed?t=' + Date.now();
         }
         const p = document.getElementById('pillCam');
         if (p) {
-          p.textContent = '📷 Camera: OFF';
-          p.classList.remove('on');
+          p.textContent = '📷 Pi/Server Cam';
+          p.classList.add('on');
+        }
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (srvImg) {
+          srvImg.style.display = 'block';
+          srvImg.src = '/api/video_feed?t=' + Date.now();
         }
         return;
       }
@@ -1523,8 +1565,11 @@
         }
         await bindVideoStreamToPipeline(vStream);
         startSensorTransport();
-      } catch (err) {
-        alert('කැමරා අවසරය ලබා දෙන්න (Chrome Site Settings -> Camera -> Allow): ' + err.message);
+      } catch (_) {
+        if (srvImg) {
+          srvImg.style.display = 'block';
+          srvImg.src = '/api/video_feed?t=' + Date.now();
+        }
       }
     }
 
@@ -2020,17 +2065,45 @@
         document.getElementById('queueBadge').textContent = `Queue: ${t.orders_queue?.ready_count || 0}`;
         document.getElementById('fpsBadge').textContent = `${t.fps || 0} FPS`;
 
+        const srvImg = document.getElementById('serverCamImg');
+        if (!camStream && srvImg) {
+          srvImg.style.display = 'block';
+          if (srvImg.dataset.poll === '1') {
+            srvImg.src = `/api/camera_latest.jpg?t=${Date.now()}`;
+          }
+          const pCam = document.getElementById('pillCam');
+          if (pCam && t.active_camera_backend) {
+            pCam.textContent = `📷 Cam: ${t.active_camera_backend}`;
+            pCam.classList.toggle('on', (t.fps || 0) > 0);
+          }
+        }
+
         if (t.speech && t.speech.seq > lastSpeechSeq) {
-          if (lastSpeechSeq > 0) {
-            document.getElementById('speechSi').textContent = t.speech.text_si || '';
-            appendChatBubble('bot', t.speech.text_si);
+          if (lastSpeechSeq > 0 && t.speech.text_si) {
+            const announceText = t.speech.text_si;
+            document.getElementById('speechSi').textContent = announceText;
+            appendChatBubble('bot', announceText);
             WaiterVoiceController.bargeInInterrupt(false);
             WaiterVoiceController.holdEchoMute(4500);
-            const audio = document.getElementById('ttsAudio');
-            audio.pause();
-            audio.currentTime = 0;
-            audio.src = `/api/tts?seq=${t.speech.seq}&text=${encodeURIComponent(t.speech.text_si)}`;
-            audio.play().catch(() => {});
+            fetch(`/api/tts?seq=${t.speech.seq}&text=${encodeURIComponent(announceText)}`)
+              .then((r) => (r.status === 200 ? r.arrayBuffer() : null))
+              .then((buf) => {
+                if (!buf || !buf.byteLength) {
+                  WaiterVoiceController.playSpeechSegments([{ text: announceText }], '', announceText, 'audio/mpeg');
+                  return;
+                }
+                const bytes = new Uint8Array(buf);
+                let bin = '';
+                for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+                const b64 = btoa(bin);
+                WaiterVoiceController.playSpeechSegments(
+                  [{ text: announceText, audio_b64: b64, audio_mime: 'audio/mpeg', voice_engine: 'Sameera-HD' }],
+                  b64,
+                  announceText,
+                  'audio/mpeg'
+                );
+              })
+              .catch(() => {});
           }
           lastSpeechSeq = t.speech.seq;
         }
@@ -2058,7 +2131,7 @@
         const dets = t.detections || [];
         document.getElementById('pipArucoText').textContent = dets.length
           ? dets.map((d) => `ID ${d.id} (${d.distance_cm}cm)`).join(', ')
-          : `ArUco: ${t.fps ? 'සොයමින්...' : 'සූදානම්'}`;
+          : `ArUco: ${t.fps ? 'සජීවී (' + (t.active_camera_backend || 'LIVE') + ')' : 'සූදානම්'}`;
         document.getElementById('detectedList').textContent = dets.length
           ? 'Detected ArUco: ' + dets.map((d) => `ID ${d.id} (${d.distance_cm}cm)`).join(' | ')
           : 'Detected markers: none';

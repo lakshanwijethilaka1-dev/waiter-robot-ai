@@ -68,7 +68,7 @@ class WaiterRobotController:
         self.navigator = MarkerNavigator(self.cfg.navigation, self.motors, self.ultrasonic)
         self.calibrator = ChessboardCalibrator()
         self.orders = OrderManager()
-        self.local_tts = LocalSpeakerTTS(enabled=False)
+        self.local_tts = LocalSpeakerTTS()
 
         self.state: RobotState = RobotState.IDLE
         self._resume_nav_state: Optional[RobotState] = None
@@ -126,6 +126,11 @@ class WaiterRobotController:
         self.latest_annotated_jpeg: Optional[bytes] = None
         self.latest_raw_bgr: Optional[np.ndarray] = None
         self.last_frame_ts: float = 0.0
+        self._last_browser_frame_ts: float = 0.0
+        self._last_real_frame_ts: float = 0.0
+        self.active_camera_backend: str = "initializing"
+        self._sim_zoom_px: float = 105.0
+        self._sim_zoom_target: Optional[int] = None
         self.fps: float = 0.0
 
         self._speech_seq: int = 0
@@ -154,7 +159,7 @@ class WaiterRobotController:
         logger.info("[%s] %s", self.state.value, message)
 
     def announce(self, text_si: str, text_en: str, tone: str = "info") -> None:
-        """Queue a bilingual speech + WebAudio chime event for the Phone/Tablet speaker."""
+        """Queue a bilingual speech + WebAudio chime event for the Phone/Tablet & Raspberry Pi speaker."""
         with self._lock:
             self._speech_seq += 1
             self.last_speech = {
@@ -164,7 +169,7 @@ class WaiterRobotController:
                 "tone": tone,  # "info" | "arrival" | "warn" | "error"
             }
             self._log_event(f"🔊 {text_si} ({text_en})")
-        self.local_tts.speak_async(text_en)
+        self.local_tts.speak_async(text_si or text_en)
 
     # ------------------------------------------------------------------
     # Phone / Tablet IMU, Accelerometer, Battery, Mic, Torch Ingestion
@@ -266,16 +271,21 @@ class WaiterRobotController:
         bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if bgr is None:
             return False
-        self.process_bgr_frame(bgr)
+        now = time.monotonic()
+        with self._lock:
+            self._last_browser_frame_ts = now
+            self.active_camera_backend = "phone_browser"
+        self.process_bgr_frame(bgr, is_simulated=False)
         return True
 
-    def process_bgr_frame(self, bgr: np.ndarray) -> None:
+    def process_bgr_frame(self, bgr: np.ndarray, is_simulated: bool = False) -> None:
         """Run ArUco 3D pose + OpenCV floor/brightness + Live Customer Gaze & Humble Proactive Greeting."""
         now = time.monotonic()
         with self._lock:
             target = self.target_id
             auto_on = self.autonomous_mode
             cur_state = self.state
+            cam_backend = self.active_camera_backend
 
         detections, annotated = self.detector.detect(bgr, target_id=target, annotate=True)
         scene = analyze_scene_and_floor(bgr)
@@ -284,7 +294,8 @@ class WaiterRobotController:
 
         # Real-Time Customer Face Position Tracking (~5 Hz) so Robot Siri turns toward the customer!
         if (
-            cur_state in (RobotState.IDLE, RobotState.LISTENING, RobotState.WAITING_AT_TABLE)
+            not is_simulated
+            and cur_state in (RobotState.IDLE, RobotState.LISTENING, RobotState.WAITING_AT_TABLE)
             and self._face_cascade is not None
             and (now - self._last_face_check_ts) >= 0.2
         ):
@@ -335,20 +346,20 @@ class WaiterRobotController:
                 pass
 
         cv2.rectangle(annotated, (0, 0), (w, 34), (20, 24, 34), -1)
-        banner = f"STATE: {self.state.value}"
+        banner = f"STATE: {self.state.value} | CAM: {cam_backend}"
         if auto_on:
             banner += " | AUTO"
         if target is not None:
             dest_name = self.cfg.destinations.get(target, {}).get("name_en", f"ID {target}")
             banner += f" | TARGET: {dest_name}"
-        if scene["low_light"]:
+        if scene["low_light"] and not is_simulated:
             banner += " | LOW-LIGHT (TORCH)"
         cv2.putText(
             annotated,
             banner,
             (10, 23),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.52,
+            0.48,
             (255, 255, 255),
             1,
             cv2.LINE_AA,
@@ -362,11 +373,14 @@ class WaiterRobotController:
                 inst_fps = 1.0 / dt
                 self.fps = round(0.8 * self.fps + 0.2 * inst_fps, 1) if self.fps > 0 else round(inst_fps, 1)
             self.last_frame_ts = now
+            if not is_simulated:
+                self._last_real_frame_ts = now
             self.latest_raw_bgr = bgr
             self.latest_detections = detections
             self.latest_scene_info = scene
             self.navigator.visual_free_bias = float(scene["visual_free_bias"])
-            self.phone_sensors["recommend_torch"] = bool(scene["low_light"])
+            if not is_simulated:
+                self.phone_sensors["recommend_torch"] = bool(scene["low_light"])
             if ok:
                 self.latest_annotated_jpeg = enc.tobytes()
 
@@ -897,6 +911,8 @@ class WaiterRobotController:
 
         speech_segments, audio_out, out_mime, tts_engine = speech_queue.synthesize_sentences(reply, lang=lang)
         audio_b64 = base64.b64encode(audio_out).decode("ascii") if audio_out else ""
+        if audio_out:
+            self.local_tts.play_bytes_async(audio_out, out_mime)
 
         # NOTE: Do NOT increment self._speech_seq here!
         # speech_segments / audio_b64 are returned directly to WaiterVoiceController; bumping _speech_seq would
@@ -1080,45 +1096,261 @@ class WaiterRobotController:
                 logger.exception("Control loop error: %s", exc)
             time.sleep(0.05)
 
+    def _render_virtual_preview_frame(self) -> np.ndarray:
+        """Render a hardware-safe 640x480 live OpenCV preview frame when no physical/phone camera is streaming yet."""
+        frame = np.full((480, 640, 3), (32, 38, 54), dtype=np.uint8)
+        # Floor perspective grid
+        cv2.rectangle(frame, (0, 260), (640, 480), (44, 52, 70), -1)
+        for gx in range(40, 640, 80):
+            cv2.line(frame, (320 + int((gx - 320) * 0.35), 260), (gx, 480), (65, 82, 110), 1)
+        for gy in (290, 335, 395, 460):
+            cv2.line(frame, (0, gy), (640, gy), (60, 75, 100), 1)
+
+        with self._lock:
+            tgt = self.target_id
+            st = self.state
+            sim_motors = bool(getattr(self.motors, "simulation_mode", True))
+
+        # ONLY draw simulated ArUco marker when GPIO motors are in simulation_mode (100% safe on real Pi GPIO!)
+        if sim_motors:
+            marker_id = int(tgt) if tgt is not None else 1
+            if tgt != self._sim_zoom_target:
+                self._sim_zoom_target = tgt
+                self._sim_zoom_px = 105.0
+            if st in (RobotState.NAVIGATING_TO_TABLE, RobotState.RETURNING_HOME) and tgt is not None:
+                self._sim_zoom_px = min(268.0, self._sim_zoom_px + 14.0)
+            else:
+                self._sim_zoom_px = 120.0
+
+            m_px = int(self._sim_zoom_px)
+            aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+            marker = cv2.aruco.generateImageMarker(aruco_dict, marker_id, m_px)
+            bordered = cv2.copyMakeBorder(marker, 14, 14, 14, 14, cv2.BORDER_CONSTANT, value=255)
+            m_bgr = cv2.cvtColor(bordered, cv2.COLOR_GRAY2BGR)
+            bh, bw = m_bgr.shape[:2]
+            x0 = max(10, min(630 - bw, 320 - bw // 2))
+            y0 = max(48, min(460 - bh, 195 - bh // 2))
+            frame[y0 : y0 + bh, x0 : x0 + bw] = m_bgr
+            cv2.putText(
+                frame,
+                f"LIVE ARUCO PREVIEW (ID {marker_id}) - Connect Phone/Pi Cam anytime",
+                (26, 464),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.50,
+                (0, 229, 255),
+                1,
+                cv2.LINE_AA,
+            )
+        else:
+            cv2.putText(
+                frame,
+                "Robot Siri Ready - Open https://<Pi-IP>:8443 or plug USB/CSI/RTSP Camera",
+                (18, 245),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.48,
+                (0, 229, 255),
+                1,
+                cv2.LINE_AA,
+            )
+        return frame
+
     def _external_camera_loop(self) -> None:
+        """Auto-cascading camera engine:
+        1) Phone/Tablet Browser Camera (/ws/camera or POST /api/camera_frame)
+        2) Explicit RTSP / HTTP IP Webcam / V4L2 device configured in vision.camera_source
+        3) Auto-probed Raspberry Pi cameras: local RTSP (:8554), CSI Ribbon (rpicam-vid / libcamera-vid), USB (/dev/video0..2)
+        4) Hardware-safe Live OpenCV Preview Feed when headless (disabled during pytest).
+        """
+        import os
+        from pathlib import Path
+        import shutil
+        import socket
+        import subprocess
+        import sys
+
+        os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp|stimeout;2500000|fflags;nobuffer")
+
         cap = None
-        active_src = None
-        while self._running:
-            desired_src = self.cfg.vision.camera_source.strip()
-            if not desired_src or desired_src == "phone_browser":
-                if cap is not None:
-                    cap.release()
-                    cap = None
-                    active_src = None
-                time.sleep(0.5)
-                continue
+        active_src: Optional[str] = None
+        rpicam_proc: Optional[subprocess.Popen] = None
+        rpicam_buf = bytearray()
+        last_hw_probe_ts = 0.0
 
-            if desired_src != active_src or cap is None or not cap.isOpened():
-                if cap is not None:
+        def _release_local() -> None:
+            nonlocal cap, active_src, rpicam_proc, rpicam_buf
+            if cap is not None:
+                try:
                     cap.release()
-                open_arg = int(desired_src) if desired_src.isdigit() else desired_src
-                cap = cv2.VideoCapture(open_arg)
-                active_src = desired_src
-                if not cap.isOpened():
-                    time.sleep(1.5)
-                    continue
-                self._log_event(f"Connected to camera stream: {desired_src}")
-
-            ok, frame = cap.read()
-            if not ok or frame is None:
-                time.sleep(0.2)
-                cap.release()
+                except Exception:
+                    pass
                 cap = None
+            active_src = None
+            if rpicam_proc is not None:
+                try:
+                    rpicam_proc.terminate()
+                except Exception:
+                    pass
+                rpicam_proc = None
+            rpicam_buf.clear()
+
+        while self._running:
+            now = time.monotonic()
+            # 1. Yield immediately whenever Phone/Tablet browser camera is actively streaming frames!
+            if (now - self._last_browser_frame_ts) <= 3.0:
+                _release_local()
+                time.sleep(0.3)
                 continue
 
-            if frame.shape[1] > 640:
-                scale = 640.0 / frame.shape[1]
-                frame = cv2.resize(frame, (640, int(frame.shape[0] * scale)))
-            self.process_bgr_frame(frame)
-            time.sleep(0.03)
+            desired_src = self.cfg.vision.camera_source.strip()
 
-        if cap is not None:
-            cap.release()
+            # 2. If rpicam-vid / libcamera-vid CSI MJPEG pipe is active, read next JPEG frame
+            if rpicam_proc is not None and rpicam_proc.poll() is None and rpicam_proc.stdout is not None:
+                try:
+                    chunk = rpicam_proc.stdout.read(8192)
+                    if not chunk:
+                        _release_local()
+                        continue
+                    rpicam_buf.extend(chunk)
+                    soi = rpicam_buf.find(b"\xff\xd8")
+                    eoi = rpicam_buf.find(b"\xff\xd9", soi + 2) if soi != -1 else -1
+                    if soi != -1 and eoi != -1:
+                        jpg_slice = bytes(rpicam_buf[soi : eoi + 2])
+                        del rpicam_buf[: eoi + 2]
+                        bgr = cv2.imdecode(np.frombuffer(jpg_slice, dtype=np.uint8), cv2.IMREAD_COLOR)
+                        if bgr is not None:
+                            self.active_camera_backend = "pi_csi_camera"
+                            self.process_bgr_frame(bgr, is_simulated=False)
+                    elif len(rpicam_buf) > 400_000:
+                        rpicam_buf.clear()
+                    continue
+                except Exception:
+                    _release_local()
+
+            # 3. Explicit RTSP / IP Webcam / Device index
+            if desired_src and desired_src not in ("phone_browser", "auto"):
+                if desired_src != active_src or cap is None or not cap.isOpened():
+                    _release_local()
+                    if desired_src.isdigit():
+                        cap = cv2.VideoCapture(int(desired_src), cv2.CAP_V4L2)
+                        if not cap.isOpened():
+                            cap = cv2.VideoCapture(int(desired_src))
+                    else:
+                        cap = cv2.VideoCapture(desired_src, cv2.CAP_FFMPEG)
+                    active_src = desired_src
+                    if not cap.isOpened():
+                        _release_local()
+                        time.sleep(1.2)
+                        continue
+                    self.active_camera_backend = f"stream:{desired_src[:24]}"
+                    self._log_event(f"📷 Connected to camera stream: {desired_src}")
+
+            # 4. Auto-probe Raspberry Pi hardware cameras every 6s when no active capture is open
+            if cap is None and rpicam_proc is None and (now - last_hw_probe_ts) >= 6.0:
+                last_hw_probe_ts = now
+                # 4a. Probe local RTSP server on port 8554 (MediaMTX / rtsp-simple-server / v4l2rtspserver)
+                rtsp_port_open = False
+                try:
+                    with socket.create_connection(("127.0.0.1", 8554), timeout=0.12):
+                        rtsp_port_open = True
+                except Exception:
+                    rtsp_port_open = False
+                if rtsp_port_open:
+                    for r_url in (
+                        os.environ.get("ROBOT_RTSP_URL", "").strip(),
+                        "rtsp://127.0.0.1:8554/cam",
+                        "rtsp://127.0.0.1:8554/stream",
+                        "rtsp://127.0.0.1:8554/live.sdp",
+                    ):
+                        if not r_url:
+                            continue
+                        test_cap = cv2.VideoCapture(r_url, cv2.CAP_FFMPEG)
+                        if test_cap.isOpened():
+                            ok_r, fr_r = test_cap.read()
+                            if ok_r and fr_r is not None:
+                                cap = test_cap
+                                active_src = r_url
+                                self.active_camera_backend = "pi_rtsp"
+                                self._log_event(f"📷 Auto-connected Raspberry Pi RTSP stream: {r_url}")
+                                self.process_bgr_frame(fr_r, is_simulated=False)
+                                break
+                        test_cap.release()
+
+                # 4b. Probe Raspberry Pi USB / V4L2 camera (/dev/video0..2)
+                if cap is None:
+                    for dev_idx in (0, 1, 2):
+                        if not Path(f"/dev/video{dev_idx}").exists():
+                            continue
+                        test_cap = cv2.VideoCapture(dev_idx, cv2.CAP_V4L2)
+                        if test_cap.isOpened():
+                            ok_v, fr_v = test_cap.read()
+                            if ok_v and fr_v is not None:
+                                cap = test_cap
+                                active_src = f"/dev/video{dev_idx}"
+                                self.active_camera_backend = f"usb_video{dev_idx}"
+                                self._log_event(f"📷 Auto-connected Raspberry Pi camera /dev/video{dev_idx}")
+                                self.process_bgr_frame(fr_v, is_simulated=False)
+                                break
+                        test_cap.release()
+
+                # 4c. Probe Raspberry Pi CSI Ribbon camera via rpicam-vid / libcamera-vid MJPEG pipe
+                if cap is None:
+                    csi_bin = shutil.which("rpicam-vid") or shutil.which("libcamera-vid")
+                    if csi_bin:
+                        try:
+                            proc = subprocess.Popen(
+                                [
+                                    csi_bin,
+                                    "--width",
+                                    "640",
+                                    "--height",
+                                    "480",
+                                    "--framerate",
+                                    "15",
+                                    "--codec",
+                                    "mjpeg",
+                                    "--nopreview",
+                                    "-t",
+                                    "0",
+                                    "-o",
+                                    "-",
+                                ],
+                                stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL,
+                            )
+                            time.sleep(0.35)
+                            if proc.poll() is None:
+                                rpicam_proc = proc
+                                self.active_camera_backend = "pi_csi_camera"
+                                self._log_event(f"📷 Auto-started Raspberry Pi CSI camera via {Path(csi_bin).name}")
+                                continue
+                        except Exception:
+                            pass
+
+            # 5. Read from open cv2.VideoCapture if active
+            if cap is not None and cap.isOpened():
+                ok, frame = cap.read()
+                if not ok or frame is None:
+                    _release_local()
+                    time.sleep(0.25)
+                    continue
+                if frame.shape[1] > 640:
+                    scale = 640.0 / frame.shape[1]
+                    frame = cv2.resize(frame, (640, int(frame.shape[0] * scale)))
+                self.process_bgr_frame(frame, is_simulated=False)
+                time.sleep(0.035)
+                continue
+
+            # 6. Hardware-safe Live Virtual Preview stream when no physical/phone camera is connected (skipped in pytest)
+            is_pytest = ("pytest" in sys.modules) or bool(os.environ.get("PYTEST_CURRENT_TEST"))
+            if not is_pytest and (now - self._last_real_frame_ts) > 3.2:
+                self.active_camera_backend = "virtual_preview"
+                sim_bgr = self._render_virtual_preview_frame()
+                self.process_bgr_frame(sim_bgr, is_simulated=True)
+                time.sleep(0.10)
+            else:
+                time.sleep(0.35)
+
+        _release_local()
 
     def start(self) -> None:
         if self._running:
@@ -1164,6 +1396,7 @@ class WaiterRobotController:
                 "target": target_meta,
                 "fps": self.fps,
                 "frame_age_sec": frame_age,
+                "active_camera_backend": self.active_camera_backend,
                 "calibrated": self.detector.calibrated,
                 "calibration_samples": len(self.calibrator.img_points),
                 "camera_source": self.cfg.vision.camera_source,

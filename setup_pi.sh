@@ -24,6 +24,8 @@ if command -v apt-get >/dev/null 2>&1; then
   python3 -c "import lgpio" >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS python3-lgpio"
   python3 -c "import gpiozero" >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS python3-gpiozero"
   command -v ffmpeg >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS ffmpeg"
+  command -v mpg123 >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS mpg123"
+  command -v aplay >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS alsa-utils"
   command -v openssl >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS openssl"
   command -v espeak-ng >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS espeak-ng"
 
