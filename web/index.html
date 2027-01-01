@@ -779,8 +779,9 @@
       <span>Robot Siri</span>
       <span class="online-pill">● Online</span>
     </div>
-    <div class="conn-title">Raspberry Pi &amp; ESP32 Connected — සිරිදේවි හෝටලය</div>
+    <div class="conn-title" id="connSubtitle">Phone Voice/Cam → Raspberry Pi Brain → ESP32 Motors</div>
     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+      <button id="esp32Badge" class="badge" style="cursor:pointer;" onclick="scanEsp32Wifi()" title="Click to Auto-Discover ESP32 on Wi-Fi">⚡ ESP32: Auto-Scan</button>
       <button id="autonomyBadge" class="badge nav" style="cursor:pointer;" onclick="toggleAutonomyMode()">🤖 ස්වයං පාලනය: ON</button>
       <span id="freeTablesBadge" class="badge wait">🪑 නිදහස් මේස: 1-8</span>
       <span id="queueBadge" class="badge">Queue: 0</span>
@@ -1014,6 +1015,11 @@
           Detected markers: none
         </div>
         <div class="input-group" style="margin-top:8px;">
+          <input type="text" id="esp32IpInput" placeholder="ESP32 Wi-Fi IP (උදා: 10.101.40.155 — හිස්ව තැබුවහොත් Auto-Scan)" />
+          <button class="btn primary" style="flex:0 0 auto;" onclick="saveEsp32IpUi()">Save ESP32</button>
+          <button class="btn" style="flex:0 0 auto;" onclick="scanEsp32Wifi()">🔍 Scan Wi-Fi</button>
+        </div>
+        <div class="input-group" style="margin-top:8px;">
           <input type="text" id="ipWebcamUrl" placeholder="IP Webcam URL (http://10.101.40.55:8080/video හෝ phone_browser)" />
           <button class="btn" style="flex:0 0 auto;" onclick="saveCameraSource()">Save</button>
         </div>
@@ -1022,14 +1028,15 @@
           <button class="btn" style="flex:0 0 auto;" onclick="saveGeminiKeyUi()">Save AI Key</button>
         </div>
         <div class="btn-row" style="margin-top:8px;">
-          <button class="btn" onclick="captureChessboard()">📸 Chessboard Sample</button>
-          <button class="btn" onclick="runCalibration()">🎯 Calibrate Lens</button>
+          <button class="btn primary" onclick="testEsp32MotorsUi()">⚡ Test ESP32 Motors</button>
+          <button class="btn" onclick="captureChessboard()">📸 Chessboard</button>
+          <button class="btn" onclick="runCalibration()">🎯 Calibrate</button>
           <button class="btn success" onclick="triggerSelfUpdateUi()">🔄 GitHub Update (Pi)</button>
         </div>
       </div>
 
       <div class="card">
-        <h3>🕹️ Manual D-Pad &amp; Telemetry</h3>
+        <h3>🕹️ Manual D-Pad &amp; ESP32 Live Telemetry</h3>
         <div class="dpad">
           <div></div>
           <button onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▲</button>
@@ -1043,10 +1050,11 @@
         </div>
         <div class="stat-grid" style="margin-top:10px;">
           <div class="stat-item"><label>Motors (L / R)</label><strong id="motorStat">0.00 / 0.00</strong></div>
-          <div class="stat-item"><label>Ultrasonic දුර</label><strong id="ultraStat">-- cm</strong></div>
-          <div class="stat-item"><label>Phone IMU Gyro</label><strong id="imuStat">--</strong></div>
-          <div class="stat-item"><label>Navigation</label><strong id="navActionStat">IDLE</strong></div>
+          <div class="stat-item"><label>ESP32 Wi-Fi Link</label><strong id="esp32Stat">Auto-Searching...</strong></div>
+          <div class="stat-item"><label>Ultrasonic දුර (3-Zone)</label><strong id="ultraStat">-- cm</strong></div>
+          <div class="stat-item"><label>Phone IMU / Navigation</label><strong id="navActionStat">IDLE</strong></div>
         </div>
+        <div id="imuStat" class="hidden"></div>
         <h3 style="margin-top:12px;">📜 Events</h3>
         <div id="eventLog" class="log-list"></div>
       </div>
@@ -2156,8 +2164,40 @@
 
         document.getElementById('motorStat').textContent =
           `${(t.motors?.left_speed || 0).toFixed(2)} / ${(t.motors?.right_speed || 0).toFixed(2)}`;
+        const esp = t.esp32 || t.motors?.esp32 || {};
+        const espBadge = document.getElementById('esp32Badge');
+        const espStat = document.getElementById('esp32Stat');
+        const espInp = document.getElementById('esp32IpInput');
+        if (espInp && document.activeElement !== espInp && esp.esp32_ip && !espInp.value) {
+          espInp.value = esp.esp32_ip;
+        }
+        if (esp.connected) {
+          const cmdTag = esp.last_cmd && esp.last_cmd !== 'stop' ? ` • ${esp.last_cmd.toUpperCase()}:${esp.last_speed}` : '';
+          if (espBadge) {
+            espBadge.textContent = `🟢 ESP32: ${esp.esp32_ip}${cmdTag}`;
+            espBadge.className = 'badge wait';
+          }
+          if (espStat) {
+            espStat.textContent = `${esp.esp32_ip} (${esp.last_cmd || 'stop'}:${esp.last_speed || 0}${esp.latency_ms != null ? ' • ' + esp.latency_ms + 'ms' : ''})`;
+          }
+        } else if (esp.esp32_ip) {
+          if (espBadge) {
+            espBadge.textContent = `🟡 ESP32: ${esp.esp32_ip} (Connecting...)`;
+            espBadge.className = 'badge';
+          }
+          if (espStat) espStat.textContent = `${esp.esp32_ip} (UDP:${esp.udp_port || 4210} Ready)`;
+        } else {
+          if (espBadge) {
+            espBadge.textContent = '⚡ ESP32: Wi-Fi Scan';
+            espBadge.className = 'badge';
+          }
+          if (espStat) espStat.textContent = 'Wi-Fi Auto-Discovering...';
+        }
+
+        const uL = t.ultrasonic?.left_cm != null ? `L:${t.ultrasonic.left_cm} ` : '';
+        const uR = t.ultrasonic?.right_cm != null ? ` R:${t.ultrasonic.right_cm}` : '';
         document.getElementById('ultraStat').textContent =
-          `${t.ultrasonic?.distance_cm ?? '--'} cm (${t.ultrasonic?.zone || ''})`;
+          `${uL}C:${t.ultrasonic?.distance_cm ?? '--'}cm${uR} (${t.ultrasonic?.zone || ''})`;
         const ps = t.phone_sensors || {};
         document.getElementById('imuStat').textContent =
           ps.heading_deg != null ? `${ps.heading_deg}° / Roll ${ps.roll_deg}°` : 'Not active';
@@ -2178,6 +2218,39 @@
           .map((e) => `<div><b>${e.time}</b> [${e.state}] ${e.message}</div>`)
           .join('');
       } catch (_) {}
+    }
+
+    async function saveEsp32IpUi() {
+      const val = (document.getElementById('esp32IpInput')?.value || '').trim();
+      const res = await apiPost('/api/esp32', { esp32_ip: val });
+      if (res && res.esp32_ip) {
+        alert(`✅ ESP32 Wi-Fi IP සුරැකුවා: ${res.esp32_ip}`);
+      } else {
+        alert('🔍 ESP32 සඳහා එකම Wi-Fi ජාලයේ ස්වයංක්‍රීය සෙවුම ක්‍රියාත්මකයි.');
+      }
+      pollTelemetry();
+    }
+
+    async function scanEsp32Wifi() {
+      const espBadge = document.getElementById('esp32Badge');
+      if (espBadge) espBadge.textContent = '🔍 ESP32 Wi-Fi සොයමින්...';
+      try {
+        const res = await fetch('/api/esp32/status?discover=true');
+        const d = await res.json();
+        if (d && d.esp32_ip) {
+          const inp = document.getElementById('esp32IpInput');
+          if (inp) inp.value = d.esp32_ip;
+          if (espBadge) espBadge.textContent = `🟢 ESP32: ${d.esp32_ip}`;
+        } else {
+          switchTab('console');
+        }
+      } catch (_) {}
+      pollTelemetry();
+    }
+
+    async function testEsp32MotorsUi() {
+      await apiPost('/api/esp32/command', { cmd: 'pulse_test' });
+      pollTelemetry();
     }
 
     loadHeadMenu();

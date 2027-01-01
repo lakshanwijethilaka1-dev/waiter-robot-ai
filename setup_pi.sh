@@ -88,19 +88,23 @@ if [ -f "$USER_HOME/cert.pem" ] && [ -f "$USER_HOME/key.pem" ]; then
 fi
 
 if [ "${1:-}" != "--no-service" ]; then
-  echo "[4/4] Starting auto-start background service (waiter-robot.service)..."
-  sudo systemctl stop waiter-robot.service 2>/dev/null || true
+  echo "[4/4] Starting 24/7 non-stop background service (waiter-robot.service)..."
+  sudo usermod -aG dialout "$RUN_USER" 2>/dev/null || true
+  sudo systemctl stop waiter-robot.service robot-siri-live.service siri-live.service 2>/dev/null || true
+  sudo systemctl disable robot-siri-live.service siri-live.service 2>/dev/null || true
   pkill -f "waiter-robot-ai/app.py" 2>/dev/null || true
+  pkill -f "siri_live_server.py" 2>/dev/null || true
   if command -v fuser >/dev/null 2>&1; then
-    sudo fuser -k 8443/tcp 8080/tcp >/dev/null 2>&1 || true
+    sudo fuser -k 8443/tcp 8080/tcp 5480/tcp >/dev/null 2>&1 || true
   fi
 
   SERVICE_FILE="/etc/systemd/system/waiter-robot.service"
   sudo tee "$SERVICE_FILE" >/dev/null <<EOF
 [Unit]
-Description=Siridevi Hotel Robot Siri + ArUco Full Voice AI Server
+Description=Siridevi Hotel Robot Siri AI Brain + 24/7 ESP32 Wi-Fi Motor Controller
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -110,7 +114,9 @@ Environment=HOME=$USER_HOME
 Environment=PYTHONUNBUFFERED=1
 ExecStart=$VENV_DIR/bin/python $PROJECT_DIR/app.py
 Restart=always
-RestartSec=2
+RestartSec=1
+KillSignal=SIGINT
+TimeoutStopSec=5
 
 [Install]
 WantedBy=multi-user.target

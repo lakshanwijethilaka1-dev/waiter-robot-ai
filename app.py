@@ -606,32 +606,89 @@ def get_local_ip() -> str:
 
 @app.post("/api/nav/sensor")
 async def api_esp32_nav_sensor(request: Request):
-    """Ingest 3-zone HC-SR04 telemetry posted by robot_siri_esp32.ino and auto-learn ESP32 LAN IP."""
+    """Ingest 3-zone HC-SR04 telemetry posted by robot_siri_esp32.ino over Wi-Fi and auto-learn ESP32 IP."""
     try:
         body = await request.json()
     except Exception:
         body = {}
     client_ip = (request.client.host if request.client else "") or ""
-    if client_ip and client_ip not in ("127.0.0.1", "::1") and not robot.cfg.tb6612.esp32_ip:
-        robot.cfg.tb6612.esp32_ip = client_ip
-        robot.motors.cfg.esp32_ip = client_ip
-    if "center_cm" in body:
-        robot.ultrasonic.set_simulated_distance(float(body["center_cm"]), side="front")
-    if "left_cm" in body:
-        robot.ultrasonic.set_simulated_distance(float(body["left_cm"]), side="left")
-    if "right_cm" in body:
-        robot.ultrasonic.set_simulated_distance(float(body["right_cm"]), side="right")
-    return {"ok": True, "esp32_ip": robot.cfg.tb6612.esp32_ip}
+    robot.motors.esp32.ingest_telemetry(body if isinstance(body, dict) else {}, source_ip=client_ip)
+    return {
+        "ok": True,
+        "esp32_ip": robot.motors.esp32.esp32_ip,
+        "cmd": robot.motors.esp32.last_cmd,
+        "speed": robot.motors.esp32.last_speed,
+    }
+
+
+@app.post("/api/autopilot/pickup_done")
+async def api_esp32_tray_pickup_done(request: Request):
+    """Triggered automatically over Wi-Fi when ESP32 tray IR/microswitch detects customer picked up plate."""
+    client_ip = (request.client.host if request.client else "") or ""
+    if client_ip and client_ip not in ("127.0.0.1", "::1"):
+        robot.motors.set_esp32_ip(client_ip, mark_seen=True)
+    return robot.confirm_order_picked_up(announce=True)
+
+
+@app.post("/api/battery")
+async def api_esp32_battery(request: Request):
+    """Ingest 12V robot chassis battery voltage from ESP32 ADC over Wi-Fi."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    client_ip = (request.client.host if request.client else "") or ""
+    robot.motors.esp32.ingest_telemetry(body if isinstance(body, dict) else {}, source_ip=client_ip)
+    return {"ok": True, "robot_battery_v": robot.motors.esp32.robot_battery_v}
+
+
+@app.get("/api/esp32/status")
+async def api_esp32_status(discover: bool = False):
+    """Return live 24/7 ESP32 Wi-Fi bridge status, or scan same Wi-Fi subnet when ?discover=true."""
+    if discover:
+        await asyncio.to_thread(robot.motors.esp32.discover_on_wifi_now, True)
+    return {"ok": True, **robot.motors.esp32.status()}
 
 
 @app.post("/api/esp32")
 async def api_set_esp32(request: Request):
     body = await request.json()
     ip = str(body.get("esp32_ip") or "").strip()
-    robot.cfg.tb6612.esp32_ip = ip
-    robot.motors.cfg.esp32_ip = ip
+    if ip.lower() in ("auto", "scan", "discover"):
+        found = await asyncio.to_thread(robot.motors.esp32.discover_on_wifi_now, True)
+        robot.cfg.save()
+        return {"ok": True, "discovered": bool(found), **robot.motors.esp32.status()}
+    cleaned = robot.motors.set_esp32_ip(ip, mark_seen=False)
+    robot.cfg.tb6612.esp32_ip = cleaned
     robot.cfg.save()
-    return {"ok": True, "esp32_ip": ip}
+    if not cleaned:
+        found = await asyncio.to_thread(robot.motors.esp32.discover_on_wifi_now, True)
+        if found:
+            robot.cfg.tb6612.esp32_ip = found
+            robot.cfg.save()
+    return {"ok": True, **robot.motors.esp32.status()}
+
+
+@app.post("/api/esp32/command")
+async def api_esp32_command(request: Request):
+    """Execute any direct motor or auxiliary command from Raspberry Pi brain on ESP32 over Wi-Fi."""
+    body = await request.json()
+    cmd = str(body.get("cmd") or body.get("action") or "").strip().lower()
+    speed = body.get("speed", "")
+    duration_sec = float(body.get("duration_sec") or 0.0)
+
+    if cmd == "pulse_test":
+        robot.manual_drive("left", 0.45)
+        await asyncio.sleep(0.45)
+        robot.manual_drive("right", 0.45)
+        await asyncio.sleep(0.45)
+        robot.manual_drive("stop", 0.0)
+        return {"ok": True, "tested": "left_right_stop", **robot.motors.esp32.status()}
+
+    res = await asyncio.to_thread(robot.motors.esp32.send_custom_command, cmd, speed)
+    if duration_sec > 0 and cmd in ("forward", "backward", "left", "right"):
+        threading.Timer(min(10.0, duration_sec), lambda: robot.motors.stop()).start()
+    return {**res, "esp32": robot.motors.esp32.status()}
 
 
 def ensure_self_signed_ssl(cert_path: Path = SSL_CERT_FILE, key_path: Path = SSL_KEY_FILE) -> bool:
@@ -666,6 +723,16 @@ def main() -> None:
     ip = get_local_ip()
     has_ssl = ensure_self_signed_ssl()
 
+    # Always open legacy port 5480 mirror so existing flashed robot_siri_esp32.ino (PI_HTTP_PORT=5480) connects immediately!
+    if cfg.esp32_mirror_port and cfg.esp32_mirror_port not in (cfg.http_port, cfg.https_port):
+        def _run_esp32_mirror():
+            try:
+                uvicorn.run(app, host=cfg.host, port=cfg.esp32_mirror_port, log_level="warning", lifespan="off")
+            except Exception as exc:
+                logger.warning("ESP32 mirror port %d unavailable (%s)", cfg.esp32_mirror_port, exc)
+
+        threading.Thread(target=_run_esp32_mirror, name="esp32-port-5480", daemon=True).start()
+
     if has_ssl:
         def _run_http():
             try:
@@ -673,13 +740,13 @@ def main() -> None:
             except Exception as exc:
                 logger.warning("HTTP mirror port %d unavailable (%s); HTTPS %d remains active.", cfg.http_port, exc, cfg.https_port)
 
-        threading.Thread(target=_run_http, daemon=True).start()
+        threading.Thread(target=_run_http, name="http-port-8080", daemon=True).start()
         logger.info("==========================================================")
-        logger.info("🤖 ROBOT SIRI — SIRIDEVI HOTEL FULL AI SUITE READY!")
-        logger.info("📱 Robot Face (Voice + Sensors) : https://%s:%d", ip, cfg.https_port)
+        logger.info("🤖 ROBOT SIRI — SIRIDEVI HOTEL FULL AI + ESP32 WIFI SUITE READY!")
+        logger.info("📱 Phone Face (Voice + Mic + Cam): https://%s:%d", ip, cfg.https_port)
+        logger.info("⚡ ESP32 Wi-Fi Link (24/7 Service): UDP :%d + HTTP :%d/:%d", cfg.tb6612.esp32_udp_port, cfg.http_port, cfg.esp32_mirror_port)
         logger.info("🍽️ All 56 Foods Voice Menu      : https://%s:%d/menu?table=1", ip, cfg.https_port)
         logger.info("👨‍🍳 Kitchen Voice KDS            : https://%s:%d/kitchen", ip, cfg.https_port)
-        logger.info("🖨️ Printable ArUco 0-9 Sheet    : https://%s:%d/markers", ip, cfg.https_port)
         logger.info("==========================================================")
         uvicorn.run(
             app,

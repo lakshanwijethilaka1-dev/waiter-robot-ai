@@ -61,9 +61,14 @@ class WaiterRobotController:
     def __init__(self, cfg: Optional[RobotConfig] = None) -> None:
         self.cfg = cfg or RobotConfig.load()
         self._lock = threading.RLock()
+        self._step_move_timer: Optional[threading.Timer] = None
 
-        self.motors = TB6612MotorDriver(self.cfg.tb6612)
         self.ultrasonic = UltrasonicMonitor(self.cfg.ultrasonic)
+        self.motors = TB6612MotorDriver(
+            self.cfg.tb6612,
+            on_esp32_sensor=self._on_esp32_sensor,
+            on_esp32_ip_learned=self._on_esp32_ip_learned,
+        )
         self.detector = ArucoPoseDetector(self.cfg.vision)
         self.navigator = MarkerNavigator(self.cfg.navigation, self.motors, self.ultrasonic)
         self.calibrator = ChessboardCalibrator()
@@ -500,8 +505,34 @@ class WaiterRobotController:
             self.state = RobotState.RETURNING_HOME
             return {"ok": True, "state": self.state.value, "target_id": 0}
 
+    def _on_esp32_sensor(self, distances: Dict[str, object]) -> None:
+        self.ultrasonic.ingest_esp32_distances(
+            center_cm=distances.get("center_cm"),  # type: ignore[arg-type]
+            left_cm=distances.get("left_cm"),  # type: ignore[arg-type]
+            right_cm=distances.get("right_cm"),  # type: ignore[arg-type]
+        )
+
+    def _on_esp32_ip_learned(self, new_ip: str) -> None:
+        with self._lock:
+            self.cfg.tb6612.esp32_ip = new_ip
+            try:
+                self.cfg.save()
+            except Exception:
+                pass
+            self._log_event(f"🔌 ESP32 Wi-Fi Auto-Connected ({new_ip} • UDP:4210 + Keep-Alive)")
+
+    def _cancel_step_timer(self) -> None:
+        tmr = self._step_move_timer
+        self._step_move_timer = None
+        if tmr is not None:
+            try:
+                tmr.cancel()
+            except Exception:
+                pass
+
     def emergency_stop(self, announce: bool = True) -> Dict[str, object]:
         with self._lock:
+            self._cancel_step_timer()
             self.motors.brake()
             self.target_id = None
             self._resume_nav_state = None
@@ -512,10 +543,11 @@ class WaiterRobotController:
                     "Emergency stop activated.",
                     tone="error",
                 )
-            return {"ok": True, "state": self.state.value}
+            return {"ok": True, "state": self.state.value, "motors": self.motors.status()}
 
     def reset_to_idle(self) -> Dict[str, object]:
         with self._lock:
+            self._cancel_step_timer()
             self.motors.stop()
             self.target_id = None
             self.active_order_id = None
@@ -526,24 +558,26 @@ class WaiterRobotController:
             self._log_event("State reset to IDLE.")
             return {"ok": True, "state": self.state.value}
 
-    def manual_drive(self, direction: str, speed: float = 0.45) -> Dict[str, object]:
+    def manual_drive(self, direction: str, speed: float = 0.45, cancel_timer: bool = True) -> Dict[str, object]:
         with self._lock:
+            if cancel_timer:
+                self._cancel_step_timer()
             if direction == "stop":
                 self.motors.stop()
                 if self.state == RobotState.MANUAL_OVERRIDE:
                     self.state = RobotState.IDLE
-                return {"ok": True, "state": self.state.value}
+                return {"ok": True, "state": self.state.value, "motors": self.motors.status()}
 
             self.target_id = None
             self.state = RobotState.MANUAL_OVERRIDE
-            if direction == "forward":
+            if direction in ("forward", "forward_continuous"):
                 self.motors.forward(speed)
             elif direction == "backward":
                 self.motors.backward(speed)
             elif direction == "left":
-                self.motors.turn_left(speed * 0.85)
-            elif direction == "right":
-                self.motors.turn_right(speed * 0.85)
+                self.motors.turn_left(speed * 0.88)
+            elif direction in ("right", "around"):
+                self.motors.turn_right(speed * 0.88)
             else:
                 self.motors.stop()
             return {"ok": True, "state": self.state.value, "motors": self.motors.status()}
@@ -686,27 +720,45 @@ class WaiterRobotController:
         elif intent == "DEVICE_CONTROL":
             dev_act = str(ai.get("device_action") or "").upper()
             ui_action = dev_act
-            dev_replies = {
-                "TORCH_ON": "හරි, ඉදිරිපස ආලෝක විදුලි පන්දම දැල්වුවා.",
-                "TORCH_OFF": "හරි, විදුලි පන්දම නිවා දැමුවා.",
-                "FLIP_CAMERA": "හරි, කැමරා දිශාව මාරු කළා.",
-                "VOL_UP": "බොහොම හොඳයි, මගේ කටහඬේ ශබ්දය වැඩි කළා.",
-                "VOL_DOWN": "හරි, මගේ කටහඬේ ශබ්දය මඳක් අඩු කළා.",
-                "SHOW_CONSOLE": "හරි, පාලක පුවරුව තිරයේ පෙන්වනවා.",
-                "SHOW_FACE": "හරි, නැවත ප්‍රධාන මුහුණත පෙන්වනවා.",
-            }
-            reply = dev_replies.get(dev_act, reply or "හරි, එම විධානය ක්‍රියාත්මක කළා.")
+            if dev_act == "SPEED_UP":
+                self.cfg.tb6612.max_speed = round(min(1.0, self.cfg.tb6612.max_speed + 0.15), 2)
+                self.cfg.navigation.base_speed = round(min(0.85, self.cfg.navigation.base_speed + 0.12), 2)
+                self.cfg.save()
+                reply = f"බොහොම හොඳයි, ESP32 මෝටර් වේගය සියයට {int(self.cfg.tb6612.max_speed * 100)} දක්වා වැඩි කළා."
+            elif dev_act == "SPEED_DOWN":
+                self.cfg.tb6612.max_speed = round(max(0.35, self.cfg.tb6612.max_speed - 0.15), 2)
+                self.cfg.navigation.base_speed = round(max(0.28, self.cfg.navigation.base_speed - 0.10), 2)
+                self.cfg.save()
+                reply = f"හරි, ESP32 මෝටර් වේගය සියයට {int(self.cfg.tb6612.max_speed * 100)} දක්වා මඳක් අඩු කළා."
+            else:
+                dev_replies = {
+                    "TORCH_ON": "හරි, ඉදිරිපස ආලෝක විදුලි පන්දම දැල්වුවා.",
+                    "TORCH_OFF": "හරි, විදුලි පන්දම නිවා දැමුවා.",
+                    "FLIP_CAMERA": "හරි, කැමරා දිශාව මාරු කළා.",
+                    "VOL_UP": "බොහොම හොඳයි, මගේ කටහඬේ ශබ්දය වැඩි කළා.",
+                    "VOL_DOWN": "හරි, මගේ කටහඬේ ශබ්දය මඳක් අඩු කළා.",
+                    "SHOW_CONSOLE": "හරි, පාලක පුවරුව තිරයේ පෙන්වනවා.",
+                    "SHOW_FACE": "හරි, නැවත ප්‍රධාන මුහුණත පෙන්වනවා.",
+                }
+                reply = dev_replies.get(dev_act, reply or "හරි, එම විධානය ක්‍රියාත්මක කළා.")
 
         elif intent == "STEP_MOVE":
             mdir = str(ai.get("move_dir") or "forward").lower()
-            dur = 1.4 if mdir in ("forward", "backward") else 0.75
-            self.manual_drive(mdir, 0.44)
-            threading.Timer(dur, lambda: self.manual_drive("stop", 0.0)).start()
+            drive_spd = max(0.48, min(0.85, self.cfg.navigation.base_speed + 0.08))
+            self.manual_drive(mdir, drive_spd, cancel_timer=True)
+            if mdir != "forward_continuous":
+                dur = 1.65 if mdir in ("forward", "backward") else (1.45 if mdir == "around" else 0.85)
+                tmr = threading.Timer(dur, lambda: self.manual_drive("stop", 0.0, cancel_timer=False))
+                tmr.daemon = True
+                self._step_move_timer = tmr
+                tmr.start()
             dir_si = {
+                "forward_continuous": "නවතින්න කියන තෙක් දිගටම ඉදිරියට ගමන් කරනවා",
                 "forward": "ඉදිරියට පැමිණෙනවා",
                 "backward": "පසුපසට යනවා",
                 "left": "වම් පසට හැරෙනවා",
                 "right": "දකුණු පසට හැරෙනවා",
+                "around": "ආපසු හැරෙනවා",
             }.get(mdir, "ගමන් කරනවා")
             reply = f"හරි, මම දැන් {dir_si}."
 
@@ -1088,6 +1140,21 @@ class WaiterRobotController:
                     self._log_event("Table wait timeout elapsed — auto-returning to kitchen.")
                     self.confirm_order_picked_up()
 
+            elif self.state == RobotState.MANUAL_OVERRIDE:
+                if self.motors.left_speed > 0.05 and self.motors.right_speed > 0.05:
+                    safety = self.ultrasonic.evaluate_safety(
+                        visual_free_bias=float(self.latest_scene_info.get("visual_free_bias", 0.0))
+                    )
+                    if safety.get("zone") == "STOP":
+                        self._cancel_step_timer()
+                        self.motors.brake()
+                        self.state = RobotState.IDLE
+                        self.announce(
+                            "ඉදිරියෙන් බාධකයක් හඳුනාගත්තා. ආරක්ෂාව සඳහා මෝටර් නතර කළා.",
+                            "Obstacle ahead during forward drive. Motors stopped safely.",
+                            tone="warn",
+                        )
+
     def _control_loop(self) -> None:
         while self._running:
             try:
@@ -1405,6 +1472,7 @@ class WaiterRobotController:
                 "detections": self.latest_detections,
                 "navigation": self.latest_nav_info,
                 "motors": self.motors.status(),
+                "esp32": self.motors.esp32.status(),
                 "ultrasonic": safety,
                 "orders_queue": self.orders.queue_summary(),
                 "table_availability": self.orders.get_table_availability(),

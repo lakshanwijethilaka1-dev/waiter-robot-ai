@@ -66,9 +66,9 @@ QTY_WORDS = [
 ]
 
 STOP_KEYWORDS = [
-    r"^(stop|halt|නවතින්න|නවත්වන්න|රොබෝ\s*නවතින්න|\bnawathinna\b|நில்)$",
-    r"(රොබෝ|ගමන)\s*(නවතින්න|නවත්වන්න|නතර\s*කරන්න)",
-    r"\bemergency\s*stop\b",
+    r"^(stop|halt|brake|නවතින්න|නවත්වන්න|නවත්තන්න|නතර\s*වෙන්න|නතර\s*කරන්න|ඔහොම\s*නවතින්න|බ්‍රේක්|බ්‍රේක්\s*ගහන්න|රොබෝ\s*නවතින්න|\bnawathinna\b|\bnawaththanna\b|நில்)$",
+    r"(රොබෝ|ගමන|මෝටර්|රෝද)\s*(නවතින්න|නවත්වන්න|නවත්තන්න|නතර\s*කරන්න|නතර\s*වෙන්න)",
+    r"\b(emergency\s*stop|stop\s*now|stop\s*motors?)\b",
 ]
 
 HOME_KEYWORDS = [
@@ -161,10 +161,50 @@ SCROLL_UP_KEYWORDS = [
 ]
 
 STEP_MOVE_PATTERNS = [
-    ("forward", [r"^(ඉස්සරහට|ඉදිරියට|ළඟට\s*එන්න|ලඟට\s*එන්න|ඉදිරියට\s*එන්න|\bmove\s*forward\b|\bgo\s*forward\b)$"]),
-    ("backward", [r"^(පස්සට|පසුපසට|පස්සට\s*යන්න|පසුපසට\s*යන්න|\bmove\s*back\b|\bgo\s*back\b)$"]),
-    ("left", [r"^(වමට|වමට\s*හැරෙන්න|\bturn\s*left\b)$"]),
-    ("right", [r"^(දකුණට|දකුණට\s*හැරෙන්න|\bturn\s*right\b)$"]),
+    (
+        "forward_continuous",
+        [
+            r"දිගටම\s*(ඉදිරියට|ඉස්සරහට)\s*(යන්න|එන්න)?",
+            r"\b(keep\s*(moving|going)\s*forward|continuous\s*forward)\b",
+        ],
+    ),
+    (
+        "forward",
+        [
+            r"^((රොබෝ|සිරි)\s*)?(පොඩ්ඩක්\s*)?(ඉස්සරහට|ඉදිරියට)(\s*(යන්න|එන්න|යමු))?$",
+            r"^((රොබෝ|සිරි)\s*)?(ළඟට|ලඟට|මෙහාට|මා\s*ළඟට)\s*එන්න$",
+            r"\b(move\s*forward|go\s*forward|step\s*forward|come\s*forward|come\s*here|issarahata(\s*yanna|\s*enna)?|idiriyata(\s*yanna|\s*enna)?)\b",
+        ],
+    ),
+    (
+        "backward",
+        [
+            r"^((රොබෝ|සිරි)\s*)?(පොඩ්ඩක්\s*)?(පස්සට|පසුපසට|ආපස්සට)(\s*(යන්න|එන්න|ගන්න))?$",
+            r"(රිවර්ස්|reverse)\s*(කරන්න|යන්න|එකට)?",
+            r"\b(move\s*back(ward)?|go\s*back(ward)?|step\s*back|passata(\s*yanna)?|pasupasata(\s*yanna)?)\b",
+        ],
+    ),
+    (
+        "around",
+        [
+            r"(ආපසු|අනිත්\s*පැත්ත|වටයක්)\s*(හැරෙන්න|කැරකෙන්න)",
+            r"\b(turn\s*around|spin\s*around|u\s*turn)\b",
+        ],
+    ),
+    (
+        "left",
+        [
+            r"^((රොබෝ|සිරි)\s*)?(පොඩ්ඩක්\s*)?(වමට|වම්\s*පැත්තට|වම්\s*පසට)(\s*(හැරෙන්න|යන්න|ගන්න))?$",
+            r"\b(turn\s*left|go\s*left|rotate\s*left|wamata(\s*herenna|\s*harenna|\s*yanna)?)\b",
+        ],
+    ),
+    (
+        "right",
+        [
+            r"^((රොබෝ|සිරි)\s*)?(පොඩ්ඩක්\s*)?(දකුණට|දකුණු\s*පැත්තට|දකුණු\s*පසට)(\s*(හැරෙන්න|යන්න|ගන්න))?$",
+            r"\b(turn\s*right|go\s*right|rotate\s*right|dakunata(\s*herenna|\s*harenna|\s*yanna)?)\b",
+        ],
+    ),
 ]
 
 DEVICE_CONTROL_PATTERNS = [
@@ -173,6 +213,8 @@ DEVICE_CONTROL_PATTERNS = [
     ("FLIP_CAMERA", [r"කැමරාව\s*(හරවන්න|මාරු)", r"ඉදිරිපස\s*කැමරාව", r"පසුපස\s*කැමරාව", r"\bflip\s*camera\b", r"\bswitch\s*camera\b"]),
     ("VOL_UP", [r"හඬ\s*වැඩි\s*කරන්න", r"සද්දෙ\s*වැඩි", r"\bvolume\s*up\b", r"\blouder\b"]),
     ("VOL_DOWN", [r"හඬ\s*අඩු\s*කරන්න", r"සද්දෙ\s*අඩු", r"\bvolume\s*down\b", r"\bquieter\b"]),
+    ("SPEED_UP", [r"(වේගය|ස්පීඩ්\s*එක)\s*වැඩි\s*කරන්න", r"හයියෙන්\s*යන්න", r"\b(speed\s*up|faster)\b"]),
+    ("SPEED_DOWN", [r"(වේගය|ස්පීඩ්\s*එක)\s*අඩු\s*කරන්න", r"හෙමින්\s*යන්න", r"\b(speed\s*down|slow\s*down|slower)\b"]),
     ("SHOW_CONSOLE", [r"පාලක\s*පුවරුව", r"\bshow\s*console\b", r"\bshow\s*hud\b"]),
     ("SHOW_FACE", [r"රොබෝ\s*මූණ", r"මුහුණ\s*පෙන්නන්න", r"\bshow\s*face\b"]),
 ]

@@ -29,6 +29,12 @@ class UltrasonicMonitor:
             "left": 180.0,
             "right": 180.0,
         }
+        self._esp32_cm: Dict[str, Optional[float]] = {
+            "front": None,
+            "left": None,
+            "right": None,
+        }
+        self._last_esp32_ts: float = 0.0
         self._init_sensors()
 
     def _try_attach(self, name: str, trig: Optional[int], echo: Optional[int]) -> None:
@@ -57,12 +63,43 @@ class UltrasonicMonitor:
                 exc,
             )
 
+    def ingest_esp32_distances(
+        self,
+        center_cm: Optional[float] = None,
+        left_cm: Optional[float] = None,
+        right_cm: Optional[float] = None,
+    ) -> None:
+        """Ingest live 3-zone HC-SR04 distances from ESP32 over Wi-Fi (takes priority over empty Pi GPIO)."""
+        import time
+
+        updated = False
+        for side, raw_val in (("front", center_cm), ("left", left_cm), ("right", right_cm)):
+            if raw_val is not None:
+                clamped = max(2.0, min(400.0, float(raw_val)))
+                self._esp32_cm[side] = clamped
+                self._sim_cm[side] = clamped
+                # Immediate safety response: never delay close-range obstacle detection behind stale 180cm samples
+                if clamped <= self.cfg.stop_distance_cm or not self._samples[side]:
+                    self._samples[side].clear()
+                self._samples[side].append(clamped)
+                updated = True
+        if updated:
+            self._last_esp32_ts = time.monotonic()
+
     def set_simulated_distance(self, distance_cm: float, side: str = "front") -> None:
         """Allow UI or tests to simulate front/left/right obstacle distance in cm."""
         if side in self._sim_cm:
             self._sim_cm[side] = max(2.0, min(400.0, float(distance_cm)))
 
     def _read_channel_cm(self, side: str) -> Optional[float]:
+        import time
+
+        # Priority 1: Live Wi-Fi telemetry from ESP32 3-zone HC-SR04 sensors (fresh within 4.5s)
+        esp_val = self._esp32_cm.get(side)
+        if esp_val is not None and self._last_esp32_ts > 0 and (time.monotonic() - self._last_esp32_ts) <= 4.5:
+            self._samples[side].append(float(esp_val))
+            return round(float(statistics.median(self._samples[side])), 1)
+
         sensor = self._sensors.get(side)
         if self.simulated:
             if side != "front" and getattr(self.cfg, f"{side}_trig") is None and self._sim_cm[side] == 180.0:

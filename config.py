@@ -74,9 +74,10 @@ class TB6612Config:
     left_trim: float = float(os.getenv("ROBOT_LEFT_TRIM", "1.0"))
     right_trim: float = float(os.getenv("ROBOT_RIGHT_TRIM", "1.0"))
     max_speed: float = float(os.getenv("ROBOT_MAX_SPEED", "0.65"))
-    # Optional ESP32 Wi-Fi motor controller mirror (UDP port 4210)
+    # Optional ESP32 Wi-Fi motor controller mirror (UDP port 4210 + HTTP port 80)
     esp32_ip: str = field(default_factory=_discover_default_esp32_ip)
     esp32_udp_port: int = int(os.getenv("ROBOT_ESP32_PORT", "4210"))
+    esp32_http_port: int = int(os.getenv("ROBOT_ESP32_HTTP_PORT", "80"))
 
 
 @dataclass
@@ -154,6 +155,7 @@ class RobotConfig:
     host: str = os.getenv("ROBOT_HOST", "0.0.0.0")
     https_port: int = int(os.getenv("ROBOT_HTTPS_PORT", "8443"))
     http_port: int = int(os.getenv("ROBOT_HTTP_PORT", "8080"))
+    esp32_mirror_port: int = int(os.getenv("ROBOT_ESP32_MIRROR_PORT", "5480"))
 
     def to_dict(self) -> dict:
         return asdict(self)

@@ -474,3 +474,109 @@ def test_unrestricted_open_domain_conversation_and_customer_gaze_turning():
         client.post("/api/sensors", json={"guest_present": True, "guest_x": 0.0, "guest_y": 0.0})
         robot.step_control_once()
         assert robot.motors.left_speed == 0.0 and robot.motors.right_speed == 0.0
+
+
+def test_phone_voice_to_pi_brain_to_esp32_wifi_motor_execution():
+    """Verify full Phone UI Voice -> Raspberry Pi Brain -> ESP32 Wi-Fi UDP motor execution & 3-zone ultrasonic safety."""
+    import socket as _socket
+
+    # Spin up a real local UDP socket mimicking robot_siri_esp32.ino on the same Wi-Fi network
+    udp_rx = _socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM)
+    udp_rx.bind(("127.0.0.1", 0))
+    udp_rx.settimeout(0.5)
+    mock_esp_port = udp_rx.getsockname()[1]
+
+    prev_ip = robot.motors.esp32.esp32_ip
+    prev_port = robot.motors.esp32.udp_port
+    prev_proto = robot.motors.esp32.proto_version
+
+    def _drain_udp() -> list[str]:
+        pkts: list[str] = []
+        while True:
+            try:
+                data, _ = udp_rx.recvfrom(256)
+                pkts.append(data.decode("ascii", errors="ignore"))
+            except Exception:
+                break
+        return pkts
+
+    try:
+        robot.motors.esp32.udp_port = mock_esp_port
+        robot.motors.esp32.proto_version = 1
+        robot.motors.set_esp32_ip("127.0.0.1", mark_seen=True)
+        robot.reset_to_idle()
+        _drain_udp()
+
+        with TestClient(app) as client:
+            # 1. Phone Voice Command: "ඉදිරියට යන්න" -> Pi Brain parses STEP_MOVE forward -> ESP32 receives "forward:<spd>"!
+            r_fwd = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "ඉදිරියට යන්න", "surface": "robot_head"},
+            ).json()
+            assert r_fwd["intent"] == "STEP_MOVE"
+            pkts_fwd = _drain_udp()
+            assert any(p.startswith("forward:") for p in pkts_fwd), f"Expected forward:<spd>, got {pkts_fwd}"
+
+            # 2. Phone Voice Command: "වමට හැරෙන්න" -> ESP32 receives "left:<spd>"
+            r_left = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "වමට හැරෙන්න", "surface": "robot_head"},
+            ).json()
+            assert r_left["intent"] == "STEP_MOVE"
+            pkts_left = _drain_udp()
+            assert any(p.startswith("left:") for p in pkts_left), f"Expected left:<spd>, got {pkts_left}"
+
+            # 3. Phone Voice Command: "දකුණු පැත්තට හැරෙන්න" -> ESP32 receives "right:<spd>"
+            r_right = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "දකුණු පැත්තට හැරෙන්න", "surface": "robot_head"},
+            ).json()
+            assert r_right["intent"] == "STEP_MOVE"
+            pkts_right = _drain_udp()
+            assert any(p.startswith("right:") for p in pkts_right), f"Expected right:<spd>, got {pkts_right}"
+
+            # 4. Phone Voice Command: "දිගටම ඉදිරියට යන්න" -> continuous forward, then ESP32 posts 20cm obstacle -> auto-stops ESP32!
+            r_cont = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "දිගටම ඉදිරියට යන්න", "surface": "robot_head"},
+            ).json()
+            assert r_cont["intent"] == "STEP_MOVE"
+            assert any(p.startswith("forward:") for p in _drain_udp())
+
+            client.post(
+                "/api/nav/sensor",
+                json={"esp32": True, "center_cm": 18, "left_cm": 90, "right_cm": 120},
+            )
+            robot.step_control_once()
+            pkts_obs_stop = _drain_udp()
+            assert any(p == "stop:0" for p in pkts_obs_stop), f"Expected emergency stop:0, got {pkts_obs_stop}"
+            assert robot.motors.left_speed == 0.0 and robot.motors.right_speed == 0.0
+
+            # Clear obstacle and testProtocol v2 differential wheel PWM ("diff:<l_pwm>:<r_pwm>")
+            client.post(
+                "/api/nav/sensor",
+                json={"esp32": True, "proto": 2, "center_cm": 180, "left_cm": 180, "right_cm": 180},
+            )
+            assert robot.motors.esp32.proto_version == 2
+            client.post("/api/voice_audio", data={"text_hint": "පස්සට යන්න", "surface": "robot_head"})
+            pkts_v2 = _drain_udp()
+            assert any(p.startswith("diff:-") for p in pkts_v2), f"Expected diff:-pwm:-pwm, got {pkts_v2}"
+
+            # 5. Phone Voice Command: "නවතින්න" -> triple burst "stop:0" / "brake:0" sent immediately to ESP32!
+            r_stop = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "නවතින්න", "surface": "robot_head"},
+            ).json()
+            assert r_stop["intent"] == "EMERGENCY_STOP"
+            pkts_stop = _drain_udp()
+            assert any(p in ("stop:0", "brake:0") for p in pkts_stop), f"Expected stop/brake packet, got {pkts_stop}"
+
+            st_esp = client.get("/api/esp32/status").json()
+            assert st_esp["ok"] is True and st_esp["commands_sent"] >= 5
+    finally:
+        robot.reset_to_idle()
+        robot.motors.esp32.proto_version = prev_proto
+        robot.motors.esp32.udp_port = prev_port
+        robot.motors.set_esp32_ip(prev_ip, mark_seen=False)
+        udp_rx.close()
+
