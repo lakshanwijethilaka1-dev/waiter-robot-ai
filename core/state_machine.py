@@ -32,9 +32,11 @@ from vision.detector import ArucoPoseDetector
 from vision.floor_analyzer import analyze_scene_and_floor
 from voice.voice_assistant import (
     LocalSpeakerTTS,
+    answer_open_domain_fallback,
     format_sinhala_number_list,
     match_spoken_menu_items,
     parse_voice_command,
+    speech_queue,
     synthesize_male_robot_voice,
     understand_voice_turn,
 )
@@ -75,6 +77,28 @@ class WaiterRobotController:
         self._table_wait_started: Optional[float] = None
         self._last_obstacle_announce: float = 0.0
 
+        # 100% Autonomous Self-Control ("ස්වයං පාලනය") + Live Customer Gaze/Chassis Orientation state
+        self.autonomous_mode: bool = True
+        self.auto_kitchen_prep_sec: float = 15.0
+        self.auto_table_release_sec: float = 1800.0
+        self.current_station_id: int = 0
+        self.guest_detected: bool = False
+        self.guest_x_norm: float = 0.0  # -1.0 (left) .. 0.0 (center) .. +1.0 (right)
+        self.guest_y_norm: float = 0.0  # -1.0 (up)   .. 0.0 (center) .. +1.0 (down)
+        self._last_guest_seen_ts: float = 0.0
+        self._orienting_to_guest: bool = False
+        self._last_face_check_ts: float = 0.0
+        self._last_guest_greet_ts: float = 0.0
+        self._last_low_batt_ts: float = 0.0
+        self._face_cascade = None
+        try:
+            cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+            fc = cv2.CascadeClassifier(cascade_path)
+            if not fc.empty():
+                self._face_cascade = fc
+        except Exception:
+            self._face_cascade = None
+
         self.latest_detections: List[Dict[str, object]] = []
         self.latest_nav_info: Dict[str, object] = {}
         self.latest_scene_info: Dict[str, object] = {
@@ -107,17 +131,18 @@ class WaiterRobotController:
         self._speech_seq: int = 0
         self.last_speech: Dict[str, object] = {
             "seq": 0,
-            "text_si": "වේටර් රොබෝ පද්ධතිය සූදානම්.",
-            "text_en": "Waiter robot system is ready.",
+            "text_si": "ආයුබෝවන්! මම රොබෝ සිරි. ඕනෑම දෙයක් ගැන මා සමඟ නිදහසේ කතා කරන්න.",
+            "text_en": "Ayubowan! I am Robot Siri. Feel free to talk with me about anything.",
             "tone": "ready",
         }
+        self.chat_history: Deque[Dict[str, str]] = deque(maxlen=24)
         self.event_log: Deque[Dict[str, object]] = deque(maxlen=45)
 
         self._running = False
         self._control_thread: Optional[threading.Thread] = None
         self._capture_thread: Optional[threading.Thread] = None
 
-        self._log_event("System initialized (Phone/Tablet Full-Sensor Fusion + Order Webhook Queue).")
+        self._log_event("System initialized (100% Autonomous + Unrestricted Open-Domain Chat + Gaze Tracking).")
 
     def _log_event(self, message: str) -> None:
         entry = {
@@ -145,7 +170,7 @@ class WaiterRobotController:
     # Phone / Tablet IMU, Accelerometer, Battery, Mic, Torch Ingestion
     # ------------------------------------------------------------------
     def ingest_phone_sensors(self, payload: Dict[str, object]) -> Dict[str, object]:
-        """Fuse real-time IMU orientation, accelerometer bump, battery, and mic telemetry from Phone/Tablet."""
+        """Fuse real-time IMU orientation, accelerometer bump, battery, customer gaze, and mic telemetry."""
         now = time.monotonic()
         with self._lock:
             heading = payload.get("heading_deg")
@@ -157,11 +182,27 @@ class WaiterRobotController:
             if heading is not None:
                 self.navigator.imu_heading_deg = float(heading) % 360.0
 
-            # Anti-spill tray tilt guard (Note: phone mounted upright on robot head may have ~75 deg pitch;
-            # roll measures side-to-side chassis tilt directly!)
+            # Ingest 15-20 FPS client-side browser FaceDetector / Customer Tracker coordinates if present
+            if payload.get("guest_present") is True and payload.get("guest_x") is not None:
+                gx = max(-1.0, min(1.0, float(payload["guest_x"])))
+                gy = max(-1.0, min(1.0, float(payload.get("guest_y") or 0.0)))
+                was_fresh = self.guest_detected and (now - self._last_guest_seen_ts) <= 1.2
+                self.guest_detected = True
+                if abs(gx) < 0.08:
+                    self.guest_x_norm = 0.0
+                elif not was_fresh:
+                    self.guest_x_norm = round(gx, 3)
+                else:
+                    self.guest_x_norm = round(0.30 * self.guest_x_norm + 0.70 * gx, 3)
+                self.guest_y_norm = round(gy if not was_fresh else (0.30 * self.guest_y_norm + 0.70 * gy), 3)
+                self._last_guest_seen_ts = now
+
             tilt_abs = abs(roll)
             tilt_warning = tilt_abs >= 14.0
             self.navigator.tray_tilt_slowdown = 0.5 if tilt_warning else 1.0
+
+            batt_val = payload.get("battery_pct", self.phone_sensors.get("battery_pct"))
+            chg_val = payload.get("charging", self.phone_sensors.get("charging"))
 
             self.phone_sensors.update(
                 {
@@ -170,8 +211,8 @@ class WaiterRobotController:
                     "pitch_deg": round(pitch, 1),
                     "roll_deg": round(roll, 1),
                     "accel_g": round(accel_g, 2),
-                    "battery_pct": payload.get("battery_pct", self.phone_sensors.get("battery_pct")),
-                    "charging": payload.get("charging", self.phone_sensors.get("charging")),
+                    "battery_pct": batt_val,
+                    "charging": chg_val,
                     "mic_level": round(float(payload.get("mic_level") or 0.0), 2),
                     "torch_on": bool(payload.get("torch_on", self.phone_sensors.get("torch_on"))),
                     "wake_lock": bool(payload.get("wake_lock", self.phone_sensors.get("wake_lock"))),
@@ -195,10 +236,25 @@ class WaiterRobotController:
                     "Impact detected by onboard accelerometer! Emergency brake engaged.",
                     tone="error",
                 )
+            elif (
+                self.autonomous_mode
+                and batt_val is not None
+                and float(batt_val) <= 15.0
+                and not bool(chg_val)
+                and self.state == RobotState.IDLE
+                and self.current_station_id != 0
+                and (now - self._last_low_batt_ts) >= 60.0
+            ):
+                self._last_low_batt_ts = now
+                self._log_event(f"🔋 Low battery ({batt_val}%) — autonomously returning to Kitchen base.")
+                self.dispatch_to_destination(0)
 
             return {
                 "ok": True,
                 "recommend_torch": self.phone_sensors["recommend_torch"],
+                "guest_x": self.guest_x_norm,
+                "guest_y": self.guest_y_norm,
+                "guest_detected": self.guest_detected,
                 "state": self.state.value,
             }
 
@@ -214,17 +270,74 @@ class WaiterRobotController:
         return True
 
     def process_bgr_frame(self, bgr: np.ndarray) -> None:
-        """Run ArUco 3D pose + OpenCV floor/brightness analysis and build HUD JPEG."""
+        """Run ArUco 3D pose + OpenCV floor/brightness + Live Customer Gaze & Humble Proactive Greeting."""
         now = time.monotonic()
         with self._lock:
             target = self.target_id
+            auto_on = self.autonomous_mode
+            cur_state = self.state
 
         detections, annotated = self.detector.detect(bgr, target_id=target, annotate=True)
         scene = analyze_scene_and_floor(bgr)
 
         h, w = annotated.shape[:2]
+
+        # Real-Time Customer Face Position Tracking (~5 Hz) so Robot Siri turns toward the customer!
+        if (
+            cur_state in (RobotState.IDLE, RobotState.LISTENING, RobotState.WAITING_AT_TABLE)
+            and self._face_cascade is not None
+            and (now - self._last_face_check_ts) >= 0.2
+        ):
+            self._last_face_check_ts = now
+            try:
+                small_w = 180
+                small_h = max(100, int(h * (180.0 / max(1, w))))
+                gray_sm = cv2.cvtColor(cv2.resize(bgr, (small_w, small_h)), cv2.COLOR_BGR2GRAY)
+                faces = self._face_cascade.detectMultiScale(
+                    gray_sm, scaleFactor=1.18, minNeighbors=4, minSize=(20, 20)
+                )
+                if len(faces) > 0:
+                    # Track the closest/largest customer face
+                    fx, fy, fw, fh = max(faces, key=lambda b: b[2] * b[3])
+                    gx = ((fx + fw * 0.5) / float(small_w) - 0.5) * 2.0
+                    gy = ((fy + fh * 0.5) / float(small_h) - 0.5) * 2.0
+                    sx = w / float(small_w)
+                    sy = h / float(small_h)
+                    cv2.rectangle(
+                        annotated,
+                        (int(fx * sx), int(fy * sy)),
+                        (int((fx + fw) * sx), int((fy + fh) * sy)),
+                        (255, 229, 0),
+                        2,
+                    )
+                    with self._lock:
+                        self.guest_detected = True
+                        self.guest_x_norm = round(0.4 * self.guest_x_norm + 0.6 * gx, 3)
+                        self.guest_y_norm = round(0.4 * self.guest_y_norm + 0.6 * gy, 3)
+                        self._last_guest_seen_ts = now
+                    if auto_on and cur_state == RobotState.IDLE and (now - self._last_guest_greet_ts) >= 45.0:
+                        self._last_guest_greet_ts = now
+                        avail = self.orders.get_table_availability()
+                        rec = avail.get("recommended_table")
+                        free_part = f" මේස අංක {rec} නිදහස්ව තිබෙනවා." if rec else ""
+                        self.announce(
+                            f"ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව ඉතා ගෞරවයෙන් පිළිගන්නවා.{free_part} කරුණාකර ඔබට අවශ්‍ය ආහාර හඬින් පවසන්න.",
+                            "Ayubowan! Warmest welcome to Siridevi Hotel.",
+                            tone="info",
+                        )
+                else:
+                    with self._lock:
+                        if (now - self._last_guest_seen_ts) > 1.6:
+                            self.guest_detected = False
+                            self.guest_x_norm = round(self.guest_x_norm * 0.65, 3)
+                            self.guest_y_norm = round(self.guest_y_norm * 0.65, 3)
+            except Exception:
+                pass
+
         cv2.rectangle(annotated, (0, 0), (w, 34), (20, 24, 34), -1)
         banner = f"STATE: {self.state.value}"
+        if auto_on:
+            banner += " | AUTO"
         if target is not None:
             dest_name = self.cfg.destinations.get(target, {}).get("name_en", f"ID {target}")
             banner += f" | TARGET: {dest_name}"
@@ -309,10 +422,42 @@ class WaiterRobotController:
                 "order_id": order_id,
             }
 
-    def try_dispatch_next_queued_order(self, announce: bool = True) -> Optional[Dict[str, object]]:
-        """If robot is IDLE at the kitchen and auto-dispatch is enabled, launch next READY_FOR_ROBOT order."""
+    def set_autonomous_mode(
+        self,
+        enabled: bool,
+        auto_kitchen_prep_sec: Optional[float] = None,
+    ) -> Dict[str, object]:
+        """Enable or pause 100% Autonomous Self-Control ('ස්වයං පාලනය')."""
         with self._lock:
-            if self.state != RobotState.IDLE or not self.cfg.auto_dispatch_ready_orders:
+            self.autonomous_mode = bool(enabled)
+            if auto_kitchen_prep_sec is not None:
+                self.auto_kitchen_prep_sec = max(0.0, float(auto_kitchen_prep_sec))
+            if self.autonomous_mode and self.state in (RobotState.EMERGENCY_STOP, RobotState.MANUAL_OVERRIDE):
+                self.motors.stop()
+                self.target_id = None
+                self.state = RobotState.IDLE
+            self._log_event(
+                f"🤖 ස්වයං පාලනය (Full Autonomy): {'ON' if self.autonomous_mode else 'OFF'} "
+                f"(auto_prep={self.auto_kitchen_prep_sec}s)"
+            )
+            return {
+                "ok": True,
+                "autonomous_mode": self.autonomous_mode,
+                "auto_kitchen_prep_sec": self.auto_kitchen_prep_sec,
+                "state": self.state.value,
+            }
+
+    def try_dispatch_next_queued_order(self, announce: bool = True) -> Optional[Dict[str, object]]:
+        """If robot is IDLE and autonomy/auto-dispatch is enabled, collect from Kitchen (ID 0) and deliver next READY_FOR_ROBOT order."""
+        with self._lock:
+            if self.state != RobotState.IDLE or not (self.cfg.auto_dispatch_ready_orders or self.autonomous_mode):
+                return None
+            if not self.orders.has_ready_orders():
+                return None
+            # If robot is away from Kitchen (ID 0), autonomously return to Kitchen first to pick up the food!
+            if self.autonomous_mode and self.current_station_id != 0:
+                self._log_event("🏠 Order ready at Kitchen — autonomously returning to Kitchen (ID 0) for pickup.")
+                self.dispatch_to_destination(0, announce=announce)
                 return None
             next_order = self.orders.pop_next_ready_order()
             if next_order is None:
@@ -360,6 +505,7 @@ class WaiterRobotController:
             self.motors.stop()
             self.target_id = None
             self.active_order_id = None
+            self.current_station_id = 0
             self._resume_nav_state = None
             self._table_wait_started = None
             self.state = RobotState.IDLE
@@ -415,6 +561,7 @@ class WaiterRobotController:
             manual_tap=manual_tap,
             cart=cart or [],
             table_availability=table_avail,
+            chat_history=list(self.chat_history),
         )
         if ai.get("ignore"):
             return {"ok": True, "ignore": True}
@@ -444,6 +591,8 @@ class WaiterRobotController:
                 ai["move_dir"] = det_fallback.get("move_dir")
             if not ai.get("device_action") and det_fallback.get("device_action"):
                 ai["device_action"] = det_fallback.get("device_action")
+            if not ai.get("autonomy_action") and det_fallback.get("autonomy_action"):
+                ai["autonomy_action"] = det_fallback.get("autonomy_action")
 
         eff_table = int(target_tbl) if target_tbl in range(1, 9) else max(1, min(8, int(table_id or 1)))
         set_table: Optional[int] = int(target_tbl) if target_tbl in range(1, 9) else None
@@ -488,8 +637,11 @@ class WaiterRobotController:
         ):
             intent = "ADD_TO_CART"
 
-        # Hard guarantee: if guest explicitly asked for the menu ("මෙනු එක" / "menu") and didn't ask to close it
-        if intent in ("UNKNOWN", "CHAT") and re.search(r"(මෙනු|මෙනූ|\bmenu\b|කෑම\s*ලැයිස්තුව|මොනවද\s*තියෙන්නේ|කන්න\s*මොනවද)", tr_low):
+        # Hard guarantee: if guest explicitly asked for the food menu ("මෙනු එක" / "menu") and didn't ask to close it
+        if intent in ("UNKNOWN", "CHAT") and re.search(
+            r"(මෙනු|මෙනූ|\bmenu\b|කෑම\s*ලැයිස්තුව|^මොනවද\s*තියෙන්නේ\??$|කන්න\s*මොනවද)",
+            tr_low.strip(),
+        ):
             if not re.search(r"(වහන්න|close|hide)", tr_low):
                 intent = "OPEN_MENU"
 
@@ -503,7 +655,17 @@ class WaiterRobotController:
 
         self._log_event(f"🎙️ [{surface}] '{transcript}' -> {intent}")
 
-        if intent == "EMERGENCY_STOP":
+        if intent == "AUTONOMY_CONTROL":
+            auto_act = str(ai.get("autonomy_action") or det_fallback.get("autonomy_action") or "AUTONOMY_ON").upper()
+            if auto_act == "AUTONOMY_OFF":
+                self.set_autonomous_mode(False)
+                reply = "හරි, ස්වයං පාලන ප්‍රකාරය තාවකාලිකව නතර කළා."
+            else:
+                self.set_autonomous_mode(True)
+                self.try_dispatch_next_queued_order(announce=False)
+                reply = "බොහොම හොඳයි, සම්පූර්ණ ස්වයං පාලන ප්‍රකාරය දැන් සක්‍රීයයි. අමුත්තන් පිළිගැනීම, ආහාර ඇණවුම් සහ මේස වෙත බෙදාහැරීම මම ස්වයංක්‍රීයවම සිදු කරනවා."
+
+        elif intent == "EMERGENCY_STOP":
             self.emergency_stop(announce=False)
             reply = "හරි, ආරක්ෂාව සඳහා රොබෝ ගමන මේ මොහොතේම නතර කළා."
 
@@ -708,22 +870,38 @@ class WaiterRobotController:
         elif intent == "CONFIRM_PICKUP":
             if self.state == RobotState.WAITING_AT_TABLE:
                 self.confirm_order_picked_up(announce=False)
-            else:
+                reply = "බොහොම ස්තූතියි! ඔබට සුබ ආහාර වේලක් වේවා. මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා."
+            elif re.search(r"(ගත්තා|ලැබුණා|හරි\s*යන්න|picked\s*up)", tr_low):
                 self.dispatch_to_destination(0, announce=False)
-            reply = "බොහොම ස්තූතියි! ඔබට සුබ ආහාර වේලක් වේවා. මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා."
+                reply = "බොහොම ස්තූතියි! ඔබට සුබ ආහාර වේලක් වේවා. මම දැන් නැවත මුළුතැන්ගෙය වෙත යනවා."
+            else:
+                intent = "CHAT"
+                reply = (
+                    "බොහොම ස්තූතියි! ඔබ සමඟ නිදහසේ කතා කිරීමට සහ ඔබට සේවය කිරීමට ලැබීම මට ලොකු සතුටක්. තවත් ඕනෑම දෙයක් ගැන නිදහසේ විමසන්න."
+                    if lang == "si"
+                    else "Thank you so much! It is a genuine pleasure chatting with you—feel free to ask me about anything at all."
+                )
 
         elif intent == "CHAT" and reply:
             pass
         else:
-            reply = reply or "ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා. ආහාර බැලීමට මෙනු එක කියන්න, නැතිනම් නිදහස් මේසයක් දැනගැනීමට ෆ්‍රී මේස මොනවද කියා විමසන්න."
+            intent = "CHAT"
+            reply = reply or answer_open_domain_fallback(
+                transcript, lang=lang, chat_history=list(self.chat_history)
+            )
 
-        audio_out, out_mime, tts_engine = synthesize_male_robot_voice(reply, lang=lang)
+        if transcript:
+            self.chat_history.append({"role": "user", "text": transcript})
+        if reply:
+            self.chat_history.append({"role": "assistant", "text": reply})
+
+        speech_segments, audio_out, out_mime, tts_engine = speech_queue.synthesize_sentences(reply, lang=lang)
         audio_b64 = base64.b64encode(audio_out).decode("ascii") if audio_out else ""
 
         # NOTE: Do NOT increment self._speech_seq here!
-        # audio_b64 is returned directly to WaiterVoiceController; bumping _speech_seq would
+        # speech_segments / audio_b64 are returned directly to WaiterVoiceController; bumping _speech_seq would
         # cause pollTelemetry() on /api/status to play a second overlapping <audio> echo!
-        self._log_event(f"🔊 [{tts_engine}] {reply}")
+        self._log_event(f"🔊 [{tts_engine} ×{len(speech_segments)} sent] {reply}")
 
         return {
             "ok": True,
@@ -742,10 +920,12 @@ class WaiterRobotController:
             "clear_cart": clear_cart,
             "order": created_order,
             "table_availability": self.orders.get_table_availability(),
+            "speech_segments": speech_segments,
             "audio_b64": audio_b64,
             "audio_mime": out_mime,
             "voice_engine": tts_engine,
             "ai_engine": ai.get("engine", "local"),
+            "autonomous_mode": self.autonomous_mode,
             "state": self.state.value,
         }
 
@@ -755,12 +935,58 @@ class WaiterRobotController:
     # ------------------------------------------------------------------
     # Background 20 Hz Control Loop & Optional IP Webcam Capture Loop
     # ------------------------------------------------------------------
+    def _orient_chassis_toward_customer(self, now_mono: float) -> None:
+        """Gently pivot Robot Siri's physical chassis toward an off-center customer so it faces them while conversing."""
+        guest_fresh = self.guest_detected and (now_mono - self._last_guest_seen_ts) <= 1.2
+        if not self.autonomous_mode or not guest_fresh:
+            if self._orienting_to_guest:
+                self.motors.stop()
+                self._orienting_to_guest = False
+            return
+
+        safety = self.ultrasonic.evaluate_safety(
+            visual_free_bias=float(self.latest_scene_info.get("visual_free_bias", 0.0))
+        )
+        if safety.get("zone") == "DANGER":
+            if self._orienting_to_guest:
+                self.motors.stop()
+                self._orienting_to_guest = False
+            return
+
+        if self.guest_x_norm < -0.36:
+            self.motors.turn_left(0.24)
+            self._orienting_to_guest = True
+        elif self.guest_x_norm > 0.36:
+            self.motors.turn_right(0.24)
+            self._orienting_to_guest = True
+        elif self._orienting_to_guest and abs(self.guest_x_norm) <= 0.24:
+            self.motors.stop()
+            self._orienting_to_guest = False
+
     def step_control_once(self, now: Optional[float] = None) -> None:
         t = time.monotonic() if now is None else now
         with self._lock:
-            if self.state == RobotState.IDLE:
+            if self.autonomous_mode:
+                newly_ready = self.orders.advance_autonomous_orders(
+                    now_mono=t,
+                    auto_prep_sec=self.auto_kitchen_prep_sec,
+                    auto_release_sec=self.auto_table_release_sec,
+                )
+                for ro in newly_ready:
+                    self._log_event(
+                        f"👨‍🍳 [Auto-Kitchen] Order #{ro['order_id']} (Table {ro['table_id']}) ready for delivery."
+                    )
+
+            if self.state in (RobotState.IDLE, RobotState.LISTENING):
                 # Check if a ready order is waiting in the queue
-                self.try_dispatch_next_queued_order()
+                if self.orders.has_ready_orders() and (self.cfg.auto_dispatch_ready_orders or self.autonomous_mode):
+                    if self._orienting_to_guest:
+                        self.motors.stop()
+                        self._orienting_to_guest = False
+                    self.state = RobotState.IDLE
+                    self.try_dispatch_next_queued_order()
+                    return
+                self._orient_chassis_toward_customer(t)
                 return
 
             if self.state in (
@@ -768,6 +994,7 @@ class WaiterRobotController:
                 RobotState.RETURNING_HOME,
                 RobotState.OBSTACLE_PAUSED,
             ):
+                self._orienting_to_guest = False
                 if self.target_id is None:
                     self.motors.stop()
                     self.state = RobotState.IDLE
@@ -787,8 +1014,8 @@ class WaiterRobotController:
                     if (t - self._last_obstacle_announce) > 6.0:
                         self._last_obstacle_announce = t
                         self.announce(
-                            "කරුණාකර ඉඩ දෙන්න, ඉදිරියෙන් බාධකයක් ඇත.",
-                            "Obstacle ahead. Please clear the way.",
+                            "කරුණාකර මඳක් ඉඩ ලබා දෙන්න, ඉදිරියෙන් බාධකයක් තිබෙනවා.",
+                            "Obstacle ahead. Please kindly clear the way.",
                             tone="warn",
                         )
                 elif action == "BYPASSING_OBSTACLE":
@@ -804,13 +1031,14 @@ class WaiterRobotController:
 
                     if action == "ARRIVED":
                         arrived_id = self.target_id
+                        self.current_station_id = int(arrived_id) if arrived_id is not None else 0
                         dest = self.cfg.destinations.get(arrived_id, {})
                         if arrived_id == 0:
                             self.target_id = None
                             self.active_order_id = None
                             self.state = RobotState.IDLE
                             self.announce(
-                                "මම මුළුතැන්ගෙය වෙත පැමිණියා. මීළඟ ඇණවුම පිළිගැන්වීමට සූදානම්.",
+                                "මම මුළුතැන්ගෙය වෙත පැමිණියා. මීළඟ ඇණවුම ගෞරවයෙන් පිළිගැන්වීමට සූදානම්.",
                                 "Arrived at the kitchen. Ready for the next order.",
                                 tone="arrival",
                             )
@@ -819,7 +1047,7 @@ class WaiterRobotController:
                             self.state = RobotState.WAITING_AT_TABLE
                             self._table_wait_started = t
                             self.announce(
-                                f"ආයුබෝවන්! {dest.get('name_si', 'මේසය')} වෙත ඔබගේ ආහාර ඇණවුම රැගෙන පැමිණියා. කරුණාකර ආහාරය පිළිගෙන ස්තූතියි කියා පවසන්න.",
+                                f"ආයුබෝවන්! {dest.get('name_si', 'මේසය')} වෙත ඔබගේ ආහාර ඇණවුම ගෞරවයෙන් රැගෙන පැමිණියා. කරුණාකර ආහාරය පිළිගෙන ස්තූතියි කියා පවසන්න.",
                                 f"Arrived at {dest.get('name_en', 'table')}. Please take your order and say thank you.",
                                 tone="arrival",
                             )
@@ -834,7 +1062,9 @@ class WaiterRobotController:
                         )
 
             elif self.state == RobotState.WAITING_AT_TABLE:
-                self.motors.stop()
+                self._orient_chassis_toward_customer(t)
+                if not self._orienting_to_guest:
+                    self.motors.stop()
                 if (
                     self._table_wait_started is not None
                     and (t - self._table_wait_started) >= self.cfg.navigation.table_wait_timeout_sec
@@ -924,7 +1154,13 @@ class WaiterRobotController:
             return {
                 "state": self.state.value,
                 "target_id": self.target_id,
+                "current_station_id": self.current_station_id,
                 "active_order_id": self.active_order_id,
+                "autonomous_mode": self.autonomous_mode,
+                "auto_kitchen_prep_sec": self.auto_kitchen_prep_sec,
+                "guest_detected": self.guest_detected,
+                "guest_x": self.guest_x_norm,
+                "guest_y": self.guest_y_norm,
                 "target": target_meta,
                 "fps": self.fps,
                 "frame_age_sec": frame_age,

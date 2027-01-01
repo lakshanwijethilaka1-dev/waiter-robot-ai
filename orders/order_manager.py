@@ -135,6 +135,7 @@ class OrderManager:
             )
 
         with self._lock:
+            now_mono = time.monotonic()
             order = {
                 "order_id": self._next_id,
                 "table_id": int(table_id),
@@ -145,6 +146,8 @@ class OrderManager:
                 "status": "READY_FOR_ROBOT" if mark_ready else "PENDING",
                 "created_at": time.strftime("%H:%M:%S"),
                 "updated_at": time.strftime("%H:%M:%S"),
+                "created_mono": now_mono,
+                "delivered_mono": None,
             }
             self._next_id += 1
             self.orders.append(order)
@@ -245,14 +248,68 @@ class OrderManager:
     def complete_delivering_for_table(self, table_id: int) -> List[int]:
         completed_ids: List[int] = []
         with self._lock:
+            now_mono = time.monotonic()
             for order in self.orders:
                 if int(order["table_id"]) == int(table_id) and order["status"] == "DELIVERING":
                     order["status"] = "DELIVERED"
                     order["updated_at"] = time.strftime("%H:%M:%S")
+                    order["delivered_mono"] = now_mono
                     completed_ids.append(int(order["order_id"]))
             if completed_ids:
                 self._save()
         return completed_ids
+
+    def has_ready_orders(self) -> bool:
+        with self._lock:
+            return any(o["status"] == "READY_FOR_ROBOT" for o in self.orders)
+
+    def advance_autonomous_orders(
+        self,
+        now_mono: Optional[float] = None,
+        auto_prep_sec: float = 0.0,
+        auto_release_sec: float = 1800.0,
+    ) -> List[Dict[str, object]]:
+        """Autonomously progress kitchen orders (PENDING -> PREPARING -> READY_FOR_ROBOT) and auto-free finished tables."""
+        t = time.monotonic() if now_mono is None else now_mono
+        newly_ready: List[Dict[str, object]] = []
+        changed = False
+        with self._lock:
+            if auto_prep_sec > 0:
+                for o in self.orders:
+                    st = str(o.get("status") or "")
+                    if st not in ("PENDING", "PREPARING"):
+                        continue
+                    c_mono = o.get("created_mono")
+                    if c_mono is None:
+                        o["created_mono"] = t
+                        continue
+                    age = t - float(c_mono)
+                    if age >= auto_prep_sec:
+                        o["status"] = "READY_FOR_ROBOT"
+                        o["updated_at"] = time.strftime("%H:%M:%S")
+                        newly_ready.append(dict(o))
+                        changed = True
+                    elif st == "PENDING" and age >= auto_prep_sec * 0.35:
+                        o["status"] = "PREPARING"
+                        o["updated_at"] = time.strftime("%H:%M:%S")
+                        changed = True
+
+            if auto_release_sec > 0 and self.occupied_tables:
+                for tbl in list(self.occupied_tables):
+                    tbl_orders = [o for o in self.orders if int(o["table_id"]) == tbl]
+                    if not tbl_orders:
+                        continue
+                    has_active = any(o["status"] not in ("DELIVERED", "CANCELLED") for o in tbl_orders)
+                    if has_active:
+                        continue
+                    deliv_times = [float(o["delivered_mono"]) for o in tbl_orders if o.get("delivered_mono") is not None]
+                    if deliv_times and (t - max(deliv_times)) >= auto_release_sec:
+                        self.occupied_tables.discard(tbl)
+                        changed = True
+
+            if changed:
+                self._save()
+        return newly_ready
 
     def list_orders(self, active_only: bool = False) -> List[Dict[str, object]]:
         with self._lock:

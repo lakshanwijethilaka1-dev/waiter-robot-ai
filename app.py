@@ -56,7 +56,7 @@ import uvicorn
 from config import BASE_DIR, MARKERS_DIR, SSL_CERT_FILE, SSL_KEY_FILE
 from core.state_machine import WaiterRobotController
 from vision.aruco_generator import generate_all_markers
-from voice.voice_assistant import load_gemini_api_key, synthesize_male_robot_voice
+from voice.voice_assistant import load_gemini_api_key, speech_queue, synthesize_male_robot_voice
 
 logging.basicConfig(
     level=logging.INFO,
@@ -245,18 +245,87 @@ async def api_voice_audio(
 
 @app.post("/api/voice_welcome")
 async def api_voice_welcome():
-    """Return clear, respectful Sri Lankan gentleman welcome greeting when activated."""
+    """Return clear, respectful Sri Lankan gentleman welcome greeting as queued word-synced sentence segments."""
     import base64
 
-    welcome = "ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා. ඔබට අවශ්‍ය ආහාර මෙනුව, නිදහස් මේසයක්, හෝ ඕනෑම ඇණවුමක් දැන් කටහඬින්ම පවසන්න පුළුවන්."
-    audio_bytes, mime, engine = await asyncio.to_thread(synthesize_male_robot_voice, welcome, "si")
+    welcome = "ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව ඉතා ගෞරවයෙන් පිළිගන්නවා. මම රොබෝ සිරි. ආහාරපාන හෝ ලෝකයේ ඕනෑම දෙයක් ගැන ඔබට මා සමඟ නිදහසේ කතා කරන්න පුළුවන්."
+    segments, audio_bytes, mime, engine = await asyncio.to_thread(
+        speech_queue.synthesize_sentences, welcome, "si"
+    )
     return {
         "ok": True,
         "reply": welcome,
+        "speech_segments": segments,
         "audio_b64": base64.b64encode(audio_bytes).decode("ascii") if audio_bytes else "",
         "audio_mime": mime,
         "voice_engine": engine,
     }
+
+
+@app.post("/api/voice_barge_in")
+async def api_voice_barge_in():
+    """Clear pending TTS sentence queue (queue.queue.clear()) and signal threading.Event() stop flag on Barge-In."""
+    gen = speech_queue.barge_in_stop()
+    robot.local_tts.barge_in_stop()
+    return {"ok": True, "generation": gen}
+
+
+@app.get("/api/gemini_status")
+async def api_gemini_status():
+    from voice.voice_assistant import load_gemini_api_key
+
+    return {"ok": True, "configured": bool(load_gemini_api_key()), "unrestricted_chat": True}
+
+
+@app.post("/api/gemini_key")
+async def api_gemini_key(request: Request):
+    from voice.voice_assistant import save_gemini_api_key
+
+    payload = await request.json()
+    saved = save_gemini_api_key(str(payload.get("api_key") or ""))
+    return {"ok": saved, "configured": saved}
+
+
+@app.post("/api/chat_reset")
+async def api_chat_reset():
+    robot.chat_history.clear()
+    return {"ok": True}
+
+
+@app.post("/api/system/self_update")
+async def api_system_self_update():
+    """Pull latest code from GitHub (origin/main), clear stale TTS cache, and schedule systemd service restart on Raspberry Pi."""
+    import subprocess
+    import threading
+    from config import BASE_DIR, TTS_CACHE_DIR
+
+    proc = await asyncio.to_thread(
+        subprocess.run,
+        ["git", "-C", str(BASE_DIR), "pull", "--ff-only", "origin", "main"],
+        capture_output=True,
+        text=True,
+        timeout=25,
+        check=False,
+    )
+    out = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+    if TTS_CACHE_DIR.is_dir():
+        for f in TTS_CACHE_DIR.glob("*"):
+            try:
+                if f.is_file():
+                    f.unlink()
+            except Exception:
+                pass
+    updated = proc.returncode == 0
+    if updated and "Already up to date" not in out:
+        threading.Timer(
+            1.2,
+            lambda: subprocess.run(
+                ["sudo", "-n", "systemctl", "restart", "waiter-robot"],
+                capture_output=True,
+                check=False,
+            ),
+        ).start()
+    return {"ok": updated, "output": out[:500]}
 
 
 @app.post("/api/camera_frame")
@@ -344,6 +413,27 @@ async def api_set_table_occupancy(table_id: int, request: Request):
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+@app.get("/api/autonomy")
+async def api_get_autonomy():
+    return {
+        "ok": True,
+        "autonomous_mode": robot.autonomous_mode,
+        "auto_kitchen_prep_sec": robot.auto_kitchen_prep_sec,
+        "current_station_id": robot.current_station_id,
+    }
+
+
+@app.post("/api/autonomy")
+async def api_set_autonomy(request: Request):
+    body = await request.json()
+    enabled = bool(body.get("autonomous_mode", True))
+    prep_sec = body.get("auto_kitchen_prep_sec")
+    return robot.set_autonomous_mode(
+        enabled=enabled,
+        auto_kitchen_prep_sec=float(prep_sec) if prep_sec is not None else None,
+    )
+
+
 @app.get("/api/orders")
 async def api_list_orders(active_only: bool = False):
     return {
@@ -358,15 +448,16 @@ async def api_list_orders(active_only: bool = False):
 async def api_create_order(req: CreateOrderRequest):
     try:
         raw_items = [i.model_dump(exclude_none=True) for i in req.items]
-        order = robot.orders.create_order(
-            table_id=req.table_id,
-            items=raw_items,
-            note=req.note,
-            source="qr_menu",
-            mark_ready=req.auto_dispatch,
-        )
-        robot._log_event(f"🧾 New Order #{order['order_id']} -> Table {req.table_id}")
-        dispatched = robot.try_dispatch_next_queued_order() if req.auto_dispatch else None
+        with robot._lock:
+            order = robot.orders.create_order(
+                table_id=req.table_id,
+                items=raw_items,
+                note=req.note,
+                source="qr_menu",
+                mark_ready=req.auto_dispatch,
+            )
+            robot._log_event(f"🧾 New Order #{order['order_id']} -> Table {req.table_id}")
+            dispatched = robot.try_dispatch_next_queued_order() if req.auto_dispatch else None
         return {"ok": True, "order": order, "dispatched": dispatched is not None}
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
@@ -381,19 +472,21 @@ async def api_webhook_order(
         raise HTTPException(status_code=401, detail="Invalid webhook secret")
     try:
         raw_items = [i.model_dump(exclude_none=True) for i in req.items]
-        order = robot.orders.create_order(
-            table_id=req.table_id,
-            items=raw_items,
-            note=req.note,
-            source="webhook",
-            mark_ready=req.auto_dispatch,
-        )
-        dispatched = robot.try_dispatch_next_queued_order() if req.auto_dispatch else None
+        with robot._lock:
+            order = robot.orders.create_order(
+                table_id=req.table_id,
+                items=raw_items,
+                note=req.note,
+                source="webhook",
+                mark_ready=req.auto_dispatch,
+            )
+            dispatched = robot.try_dispatch_next_queued_order() if req.auto_dispatch else None
+            cur_state = robot.state.value
         return {
             "ok": True,
             "order": order,
             "dispatched_immediately": dispatched is not None,
-            "robot_state": robot.state.value,
+            "robot_state": cur_state,
         }
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

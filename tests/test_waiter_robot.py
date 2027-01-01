@@ -310,6 +310,8 @@ def test_free_tables_full_voice_control_and_deep_clear_sinhala_speech():
 
 def test_sinhala_stt_phonetic_menu_matching_and_no_double_echo_seq():
     """Verify Google STT (si-LK) non-ZWJ / non-retroflex spellings match all 56 foods and never trigger double-echo seq bumps."""
+    robot.reset_to_idle()
+    robot.latest_detections = []
     with TestClient(app) as client:
         seq_before = int(client.get("/api/status").json()["speech"]["seq"])
 
@@ -357,3 +359,118 @@ def test_sinhala_stt_phonetic_menu_matching_and_no_double_echo_seq():
         robot.reset_to_idle()
 
 
+def test_sentence_queue_word_sync_barge_in_and_full_autonomy(tmp_path: Path):
+    """Verify SentenceSpeechQueue (queue.Queue + worker thread), word-synced segments, Barge-In stop, and 100% Autonomous loop."""
+    import time as _time
+
+    robot.orders = OrderManager(db_path=tmp_path / "autonomy_orders.json")
+    robot.reset_to_idle()
+    robot.set_autonomous_mode(True, auto_kitchen_prep_sec=0.3)
+
+    with TestClient(app) as client:
+        # 1. Multi-sentence voice reply produces ordered word-synced speech_segments via SentenceSpeechQueue
+        r_add = client.post(
+            "/api/voice_audio",
+            data={"text_hint": "චිකන් කොත්තු දෙකක්", "surface": "robot_head", "table_id": "4"},
+        ).json()
+        assert r_add["intent"] == "ADD_TO_CART"
+        segs = r_add.get("speech_segments") or []
+        assert len(segs) >= 2
+        assert all(isinstance(s["words"], list) and len(s["words"]) > 0 and s["audio_b64"] for s in segs)
+
+        # 2. Barge-In endpoint clears TTS sentence queue and increments generation ID
+        b1 = client.post("/api/voice_barge_in").json()
+        b2 = client.post("/api/voice_barge_in").json()
+        assert b1["ok"] is True and b2["generation"] > b1["generation"]
+
+        # 3. Full Autonomous Self-Control: place order for Table 4 while robot is parked away at Table 2!
+        robot.reset_to_idle()
+        robot.current_station_id = 2  # Robot is currently away from Kitchen (ID 0)
+        order = robot.orders.create_order(
+            table_id=4,
+            items=[{"id": "chicken_kottu", "qty": 1}],
+            source="voice_ai",
+            mark_ready=False,
+        )
+        t0 = float(order["created_mono"])
+
+        # At t0 + 0.5s (>= auto_kitchen_prep_sec=0.3), step_control_once autonomously marks order READY_FOR_ROBOT
+        # AND because robot is at station 2 (not Kitchen 0), autonomously dispatches robot to Kitchen (ID 0) first!
+        robot.step_control_once(now=t0 + 0.5)
+        assert robot.state == RobotState.RETURNING_HOME
+        assert robot.target_id == 0
+
+        # Robot arrives at Kitchen (Marker ID 0) -> autonomously picks up Order and dispatches to Table 4!
+        robot.process_bgr_frame(_synthetic_marker_frame(marker_id=0, marker_px=260))
+        robot.step_control_once()
+        assert robot.current_station_id == 0
+        assert robot.state == RobotState.NAVIGATING_TO_TABLE
+        assert robot.target_id == 4
+
+        # 4. Voice commands toggle Full Autonomy OFF and back ON
+        r_off = client.post("/api/voice_audio", data={"text_hint": "මැනුවල් දාන්න", "surface": "robot_head"}).json()
+        assert r_off["intent"] == "AUTONOMY_CONTROL"
+        assert r_off["autonomous_mode"] is False
+
+        r_on = client.post("/api/voice_audio", data={"text_hint": "ස්වයං පාලනය සක්‍රීය කරන්න", "surface": "robot_head"}).json()
+        assert r_on["intent"] == "AUTONOMY_CONTROL"
+        assert r_on["autonomous_mode"] is True
+
+    robot.set_autonomous_mode(True, auto_kitchen_prep_sec=15.0)
+    robot.reset_to_idle()
+
+
+def test_unrestricted_open_domain_conversation_and_customer_gaze_turning():
+    """Verify unrestricted free conversation on ANY topic (math, time, jokes, general knowledge, multi-turn) & customer gaze chassis turning."""
+    robot.reset_to_idle()
+    robot.chat_history.clear()
+
+    with TestClient(app) as client:
+        # 1. Math & symbolic expressions ("25 වැඩි කිරීම 8 කීයද?" & "2+2") must solve math, NEVER hijack into GOTO_TABLE
+        r_math = client.post("/api/voice_audio", data={"text_hint": "25 වැඩි කිරීම 8 කීයද?", "surface": "robot_head"}).json()
+        assert r_math["intent"] == "CHAT"
+        assert "200" in r_math["reply"]
+
+        r_sym = client.post("/api/voice_audio", data={"text_hint": "2+2", "surface": "robot_head"}).json()
+        assert r_sym["intent"] == "CHAT"
+        assert "4" in r_sym["reply"]
+        assert robot.state == RobotState.IDLE
+
+        # 2. General knowledge (Sri Lanka, Solar System) & live time
+        r_sl = client.post("/api/voice_audio", data={"text_hint": "ශ්‍රී ලංකාව ගැන කියන්න", "surface": "robot_head"}).json()
+        assert r_sl["intent"] == "CHAT"
+        assert "ශ්‍රී ලංකාව" in r_sl["reply"]
+        assert "ආහාර බැලීමට මෙනු එක කියන්න" not in r_sl["reply"]
+
+        r_space = client.post("/api/voice_audio", data={"text_hint": "සූර්යග්‍රහ මණ්ඩලය ගැන කියන්න", "surface": "robot_head"}).json()
+        assert r_space["intent"] == "CHAT"
+        assert "බ්‍රහස්පති" in r_space["reply"]
+
+        r_time = client.post("/api/voice_audio", data={"text_hint": "දැන් වෙලාව කීයද?", "surface": "robot_head"}).json()
+        assert r_time["intent"] == "CHAT"
+        assert "වේලාව" in r_time["reply"]
+
+        # 3. Jokes + multi-turn follow-up ("තව එකක් කියන්න") using chat_history
+        r_j1 = client.post("/api/voice_audio", data={"text_hint": "මට විහිළුවක් කියන්න", "surface": "robot_head"}).json()
+        r_j2 = client.post("/api/voice_audio", data={"text_hint": "තව එකක් කියන්න", "surface": "robot_head"}).json()
+        assert r_j1["intent"] == "CHAT" and r_j2["intent"] == "CHAT"
+        assert r_j1["reply"] != r_j2["reply"]
+
+        # 4. Arbitrary open-ended life/philosophy discussion NEVER hits canned menu refusal, and casual "ස්තූතියි" while IDLE stays IDLE
+        r_open = client.post("/api/voice_audio", data={"text_hint": "අනාගත ලෝකයේ අභ්‍යවකාශ ගමන් කොහොම වෙයිද", "surface": "robot_head"}).json()
+        assert r_open["intent"] == "CHAT"
+        assert "ආහාර බැලීමට මෙනු එක කියන්න" not in r_open["reply"]
+
+        r_thx = client.post("/api/voice_audio", data={"text_hint": "ස්තූතියි", "surface": "robot_head"}).json()
+        assert r_thx["intent"] == "CHAT"
+        assert robot.state == RobotState.IDLE
+
+        # 5. Real-Time Customer Gaze Tracking: customer stands on left (guest_x = -0.65) -> chassis pivots left toward customer, then stops when centered!
+        client.post("/api/sensors", json={"guest_present": True, "guest_x": -0.65, "guest_y": 0.05})
+        robot.step_control_once()
+        assert robot.guest_detected is True
+        assert robot.motors.left_speed < robot.motors.right_speed  # Turning left toward customer
+
+        client.post("/api/sensors", json={"guest_present": True, "guest_x": 0.0, "guest_y": 0.0})
+        robot.step_control_once()
+        assert robot.motors.left_speed == 0.0 and robot.motors.right_speed == 0.0

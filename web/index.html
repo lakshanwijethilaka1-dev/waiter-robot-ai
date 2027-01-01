@@ -6,22 +6,23 @@
   <title>රොබෝ සිරි — සිරිදේවි හෝටලය (Full Voice AI + ArUco + All Phone/Tab Sensors)</title>
   <style>
     :root {
-      --bg: #070b16;
-      --panel: #131c33;
-      --panel-2: #1c2847;
+      --bg: #050811;
+      --panel: rgba(16, 22, 38, 0.88);
+      --panel-2: rgba(25, 34, 58, 0.92);
       --text: #f1f5f9;
       --muted: #94a3b8;
-      --accent: #00e5ff;
+      --accent: #22eefc;
+      --purple: #a855f7;
       --green: #22c55e;
       --amber: #f59e0b;
       --red: #ef4444;
-      --border: rgba(255, 255, 255, 0.1);
+      --border: rgba(148, 163, 184, 0.16);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, "Noto Sans Sinhala", sans-serif;
-      background: var(--bg);
+      background: radial-gradient(circle at 50% 22%, #0e172f 0%, #050811 68%);
       color: var(--text);
       min-height: 100vh;
     }
@@ -31,65 +32,89 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 10px 14px;
-      background: var(--panel);
+      padding: 10px 16px;
+      background: rgba(8, 12, 24, 0.92);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
       z-index: 20;
     }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1rem; color: var(--accent); }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 1.05rem; color: #ffffff; }
+    .mini-bot-icon {
+      width: 28px; height: 24px; border-radius: 9px;
+      background: linear-gradient(145deg, #f8fafc, #94a3b8);
+      padding: 3px; display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 12px rgba(34, 238, 252, 0.45);
+    }
+    .mini-bot-visor {
+      width: 100%; height: 100%; border-radius: 6px; background: #050912;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .mini-bot-visor i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+    .online-pill {
+      padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+      background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .conn-title { font-size: 0.82rem; color: #94a3b8; font-weight: 600; letter-spacing: 0.01em; }
     .badge {
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.74rem;
+      font-size: 0.73rem;
       font-weight: 700;
       background: var(--panel-2);
       border: 1px solid var(--border);
+      color: var(--text);
     }
-    .badge.nav { background: rgba(0, 229, 255, 0.18); color: var(--accent); border-color: var(--accent); }
-    .badge.wait { background: rgba(34, 197, 94, 0.2); color: var(--green); border-color: var(--green); }
+    .badge.nav { background: rgba(34, 238, 252, 0.15); color: var(--accent); border-color: rgba(34, 238, 252, 0.45); }
+    .badge.wait { background: rgba(34, 197, 94, 0.18); color: #4ade80; border-color: rgba(34, 197, 94, 0.45); }
     .badge.stop { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border-color: var(--red); }
 
     .tabs {
       display: flex;
       gap: 7px;
-      padding: 9px 14px 0;
-      max-width: 1180px;
+      padding: 8px 16px 0;
+      max-width: 1320px;
       margin: 0 auto;
       flex-wrap: wrap;
     }
     .tab-btn {
-      flex: 1 1 140px;
-      padding: 10px 11px;
-      border-radius: 12px;
+      flex: 1 1 135px;
+      padding: 8px 11px;
+      border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--panel);
       color: var(--muted);
-      font-weight: 800;
-      font-size: 0.85rem;
+      font-weight: 700;
+      font-size: 0.82rem;
       cursor: pointer;
       text-align: center;
       text-decoration: none;
     }
-    .tab-btn.active { background: var(--accent); color: #04131c; border-color: var(--accent); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(34,238,252,0.22), rgba(168,85,247,0.22));
+      color: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 0 16px rgba(34, 238, 252, 0.2);
+    }
 
     main {
-      max-width: 1180px;
+      max-width: 1320px;
       margin: 0 auto;
-      padding: 12px 14px 36px;
+      padding: 10px 16px 28px;
       display: grid;
       gap: 12px;
     }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 20px;
       padding: 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
     }
     .card h3 {
       margin: 0 0 10px;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -98,69 +123,41 @@
     }
     .hidden { display: none !important; }
 
-    /* Robot Siri Animated Face + Live Camera PiP */
-    .face-box {
-      position: relative;
-      background: radial-gradient(circle at 50% 35%, #13294b, #060913);
-      border-radius: 22px;
-      padding: 20px 16px 16px;
-      text-align: center;
-      border: 1px solid rgba(0, 229, 255, 0.25);
+    /* 3-COLUMN FUTURISTIC ROBOT SIRI DASHBOARD */
+    .siri-dashboard {
+      display: grid;
+      grid-template-columns: 300px minmax(330px, 1fr) 320px;
+      gap: 14px;
+      align-items: stretch;
     }
-    .face-top-grid {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 18px;
+    @media (max-width: 1040px) {
+      .siri-dashboard {
+        grid-template-columns: 1fr;
+      }
+      .col-center { order: -1; }
     }
-    .face-center {
-      flex: 1 1 280px;
-    }
-    .eyes {
-      display: flex;
-      justify-content: center;
-      gap: 48px;
-      margin: 6px 0 14px;
-    }
-    .eye {
-      width: 72px;
-      height: 72px;
-      background: var(--accent);
-      border-radius: 50%;
-      box-shadow: 0 0 34px rgba(0, 229, 255, 0.75);
-      transition: transform 0.16s ease, height 0.14s ease, background 0.25s ease;
-    }
-    .eye.blink { height: 8px !important; margin-top: 32px; margin-bottom: 32px; }
-    .face-box.warn .eye { background: var(--amber); box-shadow: 0 0 32px rgba(245, 158, 11, 0.75); }
-    .face-box.stop .eye { background: var(--red); box-shadow: 0 0 32px rgba(239, 68, 68, 0.75); }
-    .face-box.happy .eye {
-      background: var(--green);
-      height: 38px;
-      border-radius: 42px 42px 12px 12px;
-      box-shadow: 0 0 32px rgba(34, 197, 94, 0.75);
-    }
-    .speech-line { font-size: 1.12rem; font-weight: 800; margin: 6px 0 4px; min-height: 1.5em; color: #e0f2fe; }
-    .speech-sub { color: var(--muted); font-size: 0.83rem; }
+    .col-left, .col-right { display: flex; flex-direction: column; gap: 12px; }
 
-    /* VISIBLE LIVE CAMERA MONITOR (Never display:none so Android Chrome decodes frames 100%!) */
+    /* LEFT TOP: LIVE CAMERA FEED CARD WITH REC & CUSTOMER TRACKING RETICLE */
     .cam-pip-card {
-      flex: 0 0 210px;
-      background: #050914;
-      border: 1.5px solid rgba(0, 229, 255, 0.35);
-      border-radius: 14px;
-      overflow: hidden;
-      position: relative;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .cam-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      font-weight: 700; font-size: 0.9rem; margin-bottom: 9px; color: #e2e8f0;
     }
     .cam-pip-video-box {
       position: relative;
-      width: 210px;
-      height: 150px;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 14px;
+      overflow: hidden;
       background: #040710;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      border: 1px solid rgba(255,255,255,0.1);
     }
     .cam-pip-video-box video {
       width: 100%;
@@ -168,45 +165,294 @@
       object-fit: cover;
       display: block;
     }
+    .rec-badge {
+      position: absolute; top: 9px; left: 10px; z-index: 4;
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.7rem; font-weight: 800; color: #f8fafc;
+      background: rgba(5, 9, 18, 0.65); padding: 3px 8px; border-radius: 99px;
+    }
+    .rec-dot { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: recPulse 1.3s infinite; }
+    @keyframes recPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .vf-corner {
+      position: absolute; width: 16px; height: 16px; border-color: rgba(255,255,255,0.55); pointer-events: none; z-index: 3;
+    }
+    .vf-tl { top: 7px; left: 7px; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 5px; }
+    .vf-tr { top: 7px; right: 7px; border-top: 2px solid; border-right: 2px solid; border-top-right-radius: 5px; }
+    .vf-bl { bottom: 7px; left: 7px; border-bottom: 2px solid; border-left: 2px solid; border-bottom-left-radius: 5px; }
+    .vf-br { bottom: 7px; right: 7px; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 5px; }
+    .face-reticle {
+      position: absolute;
+      width: 56px; height: 56px;
+      border: 2px solid var(--accent);
+      border-radius: 12px;
+      box-shadow: 0 0 14px rgba(34, 238, 252, 0.7);
+      pointer-events: none;
+      z-index: 4;
+      transform: translate(-50%, -50%);
+      transition: left 0.12s linear, top 0.12s linear, opacity 0.2s ease;
+      opacity: 0;
+    }
     .cam-pip-placeholder {
       position: absolute;
       inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 10px;
-      font-size: 0.75rem;
+      padding: 12px;
+      font-size: 0.76rem;
+      text-align: center;
       color: var(--muted);
-      background: rgba(5, 9, 20, 0.82);
+      background: rgba(5, 9, 20, 0.84);
       pointer-events: none;
     }
     .cam-pip-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 5px 8px;
-      font-size: 0.72rem;
-      background: #0d162c;
+      padding-top: 8px;
+      font-size: 0.73rem;
       color: #7ef4ff;
       font-weight: 700;
     }
     .cam-flip-mini {
-      border: 1px solid rgba(255,255,255,0.2);
-      background: #1c2847;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
       color: #fff;
-      border-radius: 6px;
-      padding: 2px 7px;
-      font-size: 0.7rem;
+      border-radius: 8px;
+      padding: 3px 9px;
+      font-size: 0.72rem;
       cursor: pointer;
     }
 
+    /* LEFT BOTTOM: DELIVERY STATIONS */
+    .stations-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .station-pill {
+      padding: 9px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #e2e8f0;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      transition: all 0.18s ease;
+    }
+    .station-pill:hover, .station-pill.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 16px rgba(34, 238, 252, 0.28), inset 0 0 10px rgba(168, 85, 247, 0.2);
+      background: rgba(24, 34, 62, 0.95);
+    }
+    .station-pill small { font-size: 0.68rem; font-weight: 600; }
+
+    /* CENTER HERO: 3D GLOSSY RIM-LIT LIVE ROBOT SIRI */
+    .face-box {
+      position: relative;
+      background: radial-gradient(circle at 50% 34%, rgba(56, 189, 248, 0.13) 0%, rgba(168, 85, 247, 0.08) 34%, rgba(7, 11, 22, 0.95) 75%);
+      border-radius: 24px;
+      padding: 18px 16px 16px;
+      text-align: center;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .robot-stage {
+      position: relative;
+      height: 242px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      perspective: 750px;
+      margin: 2px 0 4px;
+    }
+    .robot-aura {
+      position: absolute;
+      width: 240px; height: 210px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(34,238,252,0.24) 0%, rgba(168,85,247,0.2) 48%, transparent 74%);
+      filter: blur(16px);
+      pointer-events: none;
+    }
+    .robot-head-3d {
+      position: relative;
+      width: 216px;
+      height: 168px;
+      border-radius: 66px 66px 58px 58px;
+      background: linear-gradient(165deg, #ffffff 0%, #e2e8f0 34%, #94a3b8 78%, #475569 100%);
+      box-shadow:
+        -10px -4px 26px rgba(168, 85, 247, 0.52),
+        10px -4px 26px rgba(34, 238, 252, 0.55),
+        inset 0 4px 10px rgba(255, 255, 255, 0.95),
+        inset 0 -10px 18px rgba(15, 23, 42, 0.45),
+        0 16px 32px rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-style: preserve-3d;
+      transition: transform 0.09s ease-out;
+      z-index: 3;
+      animation: gentleFloat 3.8s ease-in-out infinite;
+    }
+    @keyframes gentleFloat {
+      0%, 100% { translate: 0 0; }
+      50% { translate: 0 -5px; }
+    }
+    .robot-crown {
+      position: absolute;
+      top: 5px;
+      width: 112px;
+      height: 15px;
+      border-radius: 50% 50% 10px 10px;
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      box-shadow: inset 0 1px 3px rgba(255,255,255,0.3);
+    }
+    .robot-ear {
+      position: absolute;
+      top: 46px;
+      width: 18px;
+      height: 74px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #cbd5e1, #475569);
+      box-shadow: 0 0 16px rgba(34, 238, 252, 0.45);
+    }
+    .robot-ear.left { left: -12px; border-left: 3px solid #c084fc; }
+    .robot-ear.right { right: -12px; border-right: 3px solid var(--accent); }
+    .robot-visor {
+      position: relative;
+      width: 178px;
+      height: 128px;
+      margin-top: 6px;
+      border-radius: 46px 46px 42px 42px;
+      background: radial-gradient(circle at 50% 58%, #0c192c 0%, #04070f 78%);
+      border: 2.5px solid rgba(15, 23, 42, 0.9);
+      box-shadow:
+        inset 0 0 24px rgba(34, 238, 252, 0.18),
+        0 2px 6px rgba(255, 255, 255, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .visor-gloss {
+      position: absolute;
+      top: 7px;
+      left: 18px;
+      right: 18px;
+      height: 30px;
+      border-radius: 30px 30px 50% 50%;
+      background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.01));
+      pointer-events: none;
+    }
+    .eyes {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 36px;
+      margin-top: 8px;
+      transition: transform 0.08s ease-out;
+    }
+    .eye {
+      width: 36px;
+      height: 46px;
+      background: radial-gradient(circle at 45% 40%, #a5f3fc 0%, #22eefc 55%, #06b6d4 100%);
+      border-radius: 50%;
+      box-shadow: 0 0 22px rgba(34, 238, 252, 0.95), 0 0 42px rgba(34, 238, 252, 0.45);
+      transition: transform 0.09s ease-out, height 0.12s ease, background 0.22s ease;
+    }
+    .eye.blink { height: 5px !important; margin-top: 20.5px; margin-bottom: 20.5px; }
+    .robot-mouth {
+      margin-top: 12px;
+      width: 32px;
+      height: 13px;
+      border-bottom: 4.5px solid #22eefc;
+      border-radius: 0 0 24px 24px;
+      filter: drop-shadow(0 0 10px rgba(34, 238, 252, 0.9));
+      transition: all 0.08s ease-out;
+    }
+    .robot-mouth.talking {
+      height: 18px;
+      width: 34px;
+      background: rgba(34, 238, 252, 0.25);
+      border: 3px solid #22eefc;
+      border-radius: 14px 14px 22px 22px;
+    }
+    .robot-neck {
+      width: 68px;
+      height: 22px;
+      margin-top: -3px;
+      background: repeating-linear-gradient(180deg, #334155 0px, #1e293b 5px, #0f172a 7px);
+      border-radius: 0 0 12px 12px;
+      z-index: 2;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    }
+    .robot-shoulders {
+      width: 158px;
+      height: 28px;
+      margin-top: -2px;
+      border-radius: 42px 42px 10px 10px;
+      background: linear-gradient(180deg, #cbd5e1 0%, #475569 55%, #0f172a 100%);
+      box-shadow: 0 -2px 14px rgba(34, 238, 252, 0.22);
+      z-index: 1;
+    }
+
+    .face-box.warn .eye { background: var(--amber); box-shadow: 0 0 28px rgba(245, 158, 11, 0.88); }
+    .face-box.warn .robot-mouth { border-color: var(--amber); }
+    .face-box.stop .eye { background: var(--red); box-shadow: 0 0 28px rgba(239, 68, 68, 0.88); }
+    .face-box.stop .robot-mouth { border-color: var(--red); border-radius: 20px 20px 0 0; border-bottom: none; border-top: 4px solid var(--red); }
+    .face-box.happy .eye {
+      background: #4ade80;
+      height: 26px;
+      border-radius: 36px 36px 10px 10px;
+      box-shadow: 0 0 28px rgba(74, 222, 128, 0.9);
+    }
+
+    /* 5 GLOWING STATE PILLS (IDLE | LISTENING | THINKING | SPEAKING | MOVING) */
+    .mode-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 10px;
+    }
+    .m-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.69rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      transition: all 0.18s ease;
+    }
+    .m-pill.active {
+      color: #ffffff;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(34, 238, 252, 0.25));
+      border-color: var(--accent);
+      box-shadow: 0 0 18px rgba(34, 238, 252, 0.7), inset 0 0 8px rgba(34, 238, 252, 0.45);
+    }
+
+    .speech-line { font-size: 1.08rem; font-weight: 800; margin: 4px 0 3px; min-height: 1.6em; color: #f8fafc; line-height: 1.45; }
+    .speech-sub { color: var(--muted); font-size: 0.79rem; min-height: 1.2em; }
+
     /* Live Voice Meter Bar */
     .voice-hud-bar {
-      margin-top: 12px;
-      background: rgba(15, 24, 48, 0.9);
-      border: 1px solid rgba(0, 229, 255, 0.25);
+      margin-top: 9px;
+      background: rgba(12, 19, 38, 0.88);
+      border: 1px solid rgba(34, 238, 252, 0.2);
       border-radius: 13px;
-      padding: 9px 12px;
+      padding: 7px 11px;
       text-align: left;
     }
     .voice-hud-top {
@@ -214,17 +460,16 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      font-size: 0.82rem;
+      font-size: 0.76rem;
       font-weight: 700;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
     .vad-track {
       width: 100%;
-      height: 9px;
-      background: #070d1b;
+      height: 7px;
+      background: #050914;
       border-radius: 99px;
       overflow: hidden;
-      border: 1px solid rgba(255,255,255,0.08);
     }
     .vad-fill {
       height: 100%;
@@ -234,96 +479,179 @@
       transition: width 0.06s linear, background 0.12s ease;
     }
 
-    .wake-cta {
-      padding: 16px;
-      font-size: 1.05rem;
+    /* BOTTOM MOTION & EMERGENCY CONTROL DOCK (MATCHING REFERENCE PHOTO) */
+    .motion-dock {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 18px;
+      background: rgba(13, 20, 38, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dock-btn {
+      min-width: 58px;
+      padding: 8px 10px;
+      border-radius: 13px;
+      border: 1px solid rgba(34, 238, 252, 0.28);
+      background: rgba(15, 23, 42, 0.9);
+      color: #e2e8f0;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      user-select: none;
+    }
+    .dock-btn strong { font-size: 0.95rem; color: var(--accent); }
+    .dock-btn:active { background: rgba(34, 238, 252, 0.22); }
+    .dock-stop {
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(239, 68, 68, 0.75);
+      background: rgba(127, 29, 29, 0.32);
+      color: #fca5a5;
       font-weight: 900;
+      font-size: 0.72rem;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.28);
+    }
+
+    /* RIGHT COLUMN: LIVE CONVERSATION CHAT PANEL */
+    .chat-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 430px;
+      max-height: 590px;
+    }
+    .chat-feed {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 4px 2px 10px;
+    }
+    .c-row { display: flex; align-items: flex-end; gap: 7px; font-size: 0.81rem; }
+    .c-row.user { justify-content: flex-end; }
+    .c-bubble {
+      max-width: 82%;
+      padding: 9px 12px;
       border-radius: 15px;
-      border: 2px solid #86efac;
+      line-height: 1.4;
+      background: rgba(30, 41, 69, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      color: #f1f5f9;
+    }
+    .c-row.user .c-bubble {
+      background: linear-gradient(135deg, rgba(34, 238, 252, 0.18), rgba(168, 85, 247, 0.24));
+      border-color: rgba(34, 238, 252, 0.35);
+    }
+    .c-time { display: block; font-size: 0.65rem; color: var(--muted); margin-top: 3px; }
+    .chat-input-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: rgba(10, 15, 29, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+    }
+    .chat-input-bar input {
+      border: none;
+      background: transparent;
+      color: #fff;
+      padding: 6px 8px;
+      font-size: 0.82rem;
+      outline: none;
+      flex: 1;
+      min-width: 0;
+    }
+    .orb-btn {
+      width: 36px; height: 36px; border-radius: 50%; border: none;
+      background: linear-gradient(135deg, #38bdf8, #a855f7);
+      color: #fff; font-weight: 900; cursor: pointer;
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.55);
+      flex: 0 0 auto;
+    }
+
+    .wake-cta {
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      border-radius: 14px;
+      border: 1.5px solid #86efac;
       background: linear-gradient(135deg, #16a34a, #22c55e);
       color: #031409;
       cursor: pointer;
       width: 100%;
-      box-shadow: 0 0 26px rgba(34, 197, 94, 0.45);
+      margin-bottom: 10px;
     }
     .wake-cta.live {
-      background: rgba(34, 197, 94, 0.18);
-      color: #86efac;
-      box-shadow: none;
-      font-size: 0.9rem;
-      padding: 10px 14px;
+      display: none;
     }
 
-    .pickup-row { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 12px; }
+    .pickup-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; justify-content: center; }
     .pickup-btn {
-      flex: 2 1 220px;
-      padding: 15px;
-      font-size: 1.04rem;
+      flex: 1 1 200px;
+      padding: 12px;
+      font-size: 0.94rem;
       font-weight: 800;
       border: none;
-      border-radius: 14px;
+      border-radius: 13px;
       background: var(--green);
       color: #04130a;
       cursor: pointer;
     }
     .menu-open-btn {
       flex: 1 1 180px;
-      padding: 13px;
-      font-size: 0.95rem;
+      padding: 10px 12px;
+      font-size: 0.86rem;
       font-weight: 800;
-      border: 1.5px solid var(--accent);
-      border-radius: 14px;
-      background: rgba(0, 229, 255, 0.14);
+      border: 1px solid rgba(34, 238, 252, 0.5);
+      border-radius: 13px;
+      background: rgba(34, 238, 252, 0.12);
       color: #7ef4ff;
       cursor: pointer;
     }
 
-    .sensor-pills { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 11px; }
+    .sensor-pills { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-top: 9px; }
     .s-pill {
-      font-size: 0.72rem;
-      padding: 4px 9px;
+      font-size: 0.68rem;
+      padding: 3px 8px;
       border-radius: 999px;
-      background: rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.05);
       color: var(--muted);
       border: 1px solid var(--border);
     }
-    .s-pill.on { background: rgba(34, 197, 94, 0.18); color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
+    .s-pill.on { background: rgba(34, 197, 94, 0.16); color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
 
     .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
     button.btn {
-      padding: 11px 12px;
-      border-radius: 12px;
+      padding: 9px 11px;
+      border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--text);
       font-weight: 700;
-      font-size: 0.86rem;
+      font-size: 0.8rem;
       cursor: pointer;
-      flex: 1 1 130px;
+      flex: 1 1 120px;
     }
     button.btn.primary { background: var(--accent); color: #04121f; border-color: var(--accent); font-weight: 800; }
     button.btn.success { background: var(--green); color: #04130a; border-color: var(--green); font-weight: 800; }
     button.btn.danger { background: var(--red); color: #fff; border-color: var(--red); font-weight: 800; }
-    button.btn.active-toggle, button.btn[data-vstate="listening"] { outline: 2px solid var(--green); background: rgba(34, 197, 94, 0.22); color: #86efac; }
-    button.btn[data-vstate="recording"] { outline: 2px solid var(--red); background: rgba(239, 68, 68, 0.32); color: #fecaca; }
-
-    .tables-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
-      gap: 8px;
-    }
-    .table-card {
-      padding: 12px 8px;
-      border-radius: 13px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-weight: 800;
-      font-size: 0.9rem;
-      cursor: pointer;
-      text-align: center;
-    }
-    .table-card span { display: block; font-size: 0.7rem; color: var(--muted); font-weight: 500; margin-top: 2px; }
 
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 13px; }
     .video-wrap {
@@ -337,7 +665,6 @@
       border: 1px solid var(--border);
     }
     .video-wrap img { width: 100%; height: 100%; object-fit: contain; }
-
     .dpad {
       display: grid;
       grid-template-columns: repeat(3, 70px);
@@ -356,25 +683,22 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .dpad button:active { background: var(--accent); color: #04121f; }
-
     .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: 0.83rem; }
     .stat-item { background: var(--panel-2); padding: 8px 10px; border-radius: 10px; }
     .stat-item label { display: block; color: var(--muted); font-size: 0.71rem; }
     .stat-item strong { font-size: 0.92rem; }
-
     input[type="text"], select {
       width: 100%;
-      padding: 10px 12px;
+      padding: 8px 11px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: #0d1326;
       color: var(--text);
-      font-size: 0.88rem;
+      font-size: 0.83rem;
     }
     .input-group { display: flex; gap: 8px; margin-top: 8px; }
     .log-list { max-height: 150px; overflow-y: auto; font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
-    a.link { color: var(--accent); text-decoration: none; font-weight: 700; }
+    a.link { color: var(--accent); text-decoration: none; font-weight: 700; font-size: 0.76rem; }
 
     /* FULL-SCREEN ALL-56-FOODS-AT-ONCE VOICE MENU OVERLAY */
     .menu-overlay {
@@ -395,11 +719,7 @@
       align-items: center;
       gap: 8px;
     }
-    .menu-overlay-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px;
-    }
+    .menu-overlay-body { flex: 1; overflow-y: auto; padding: 12px; }
     .all-foods-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
@@ -433,12 +753,35 @@
       align-items: center;
       gap: 10px;
     }
+    .w-spoken { color: #ffffff; opacity: 0.96; }
+    .w-active {
+      color: #03131d;
+      background: linear-gradient(135deg, #22eefc, #38ef7d);
+      padding: 1px 6px;
+      border-radius: 7px;
+      font-weight: 900;
+      box-shadow: 0 0 12px rgba(34, 238, 252, 0.55);
+      display: inline-block;
+    }
+    .w-upcoming { color: #94a3b8; opacity: 0.78; }
+    .fcard.voice-focus {
+      outline: 3px solid #22eefc;
+      box-shadow: 0 0 22px rgba(34, 238, 252, 0.55);
+      transform: scale(1.02);
+      transition: all 0.22s ease;
+    }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">🤖 රොබෝ සිරි — සිරිදේවි හෝටලය</div>
+    <div class="brand">
+      <span class="mini-bot-icon"><span class="mini-bot-visor"><i></i><i></i></span></span>
+      <span>Robot Siri</span>
+      <span class="online-pill">● Online</span>
+    </div>
+    <div class="conn-title">Raspberry Pi &amp; ESP32 Connected — සිරිදේවි හෝටලය</div>
     <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+      <button id="autonomyBadge" class="badge nav" style="cursor:pointer;" onclick="toggleAutonomyMode()">🤖 ස්වයං පාලනය: ON</button>
       <span id="freeTablesBadge" class="badge wait">🪑 නිදහස් මේස: 1-8</span>
       <span id="queueBadge" class="badge">Queue: 0</span>
       <span id="fpsBadge" class="badge">0 FPS</span>
@@ -447,35 +790,33 @@
   </header>
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('onboard')" id="tabOnboard">📱 රොබෝ මුහුණත (Auto Voice + Camera)</button>
+    <button class="tab-btn active" onclick="switchTab('onboard')" id="tabOnboard">🤖 Robot Siri සජීවී මුහුණත</button>
     <button class="tab-btn" onclick="openMenuOverlay(true)">🍽️ ආහාර 56 මෙනුව (එකවර)</button>
-    <button class="tab-btn" onclick="switchTab('console')" id="tabConsole">🎛️ ArUco HUD & D-Pad</button>
+    <button class="tab-btn" onclick="switchTab('console')" id="tabConsole">🎛️ ArUco HUD &amp; Settings</button>
     <a class="tab-btn" href="/kitchen" target="_blank">👨‍🍳 කුස්සිය (Voice KDS)</a>
   </div>
 
   <main>
-    <!-- ONBOARD ROBOT HEAD DISPLAY + LIVE CAMERA PIP + 100% AUTOMATIC VOICE + ALL SENSORS -->
-    <section id="panelOnboard" class="card">
-      <div style="margin-bottom:11px;">
-        <button id="activateAllBtn" class="wake-cta" onclick="activateAllPhoneHardware(false)">
-          🟢 ස්වයංක්‍රීය කටහඬ සහ කැමරාව ආරම්භ වෙමින්... (පළමු වතාවේ පමණක් තිරය ස්පර්ශ කර Allow දෙන්න)
-        </button>
-      </div>
+    <section id="panelOnboard">
+      <button id="activateAllBtn" class="wake-cta" onclick="activateAllPhoneHardware(false)">
+        🟢 ස්වයංක්‍රීය කටහඬ, කැමරාව සහ පාරිභෝගික හැරීම් හඳුනාගැනීම අරඹන්න (පළමු වරට පමණක් තිරය ස්පර්ශ කර Allow දෙන්න)
+      </button>
 
-      <div id="faceBox" class="face-box">
-        <div class="face-top-grid">
-          <div class="face-center">
-            <div class="eyes">
-              <div class="eye" id="leftEye"></div>
-              <div class="eye" id="rightEye"></div>
-            </div>
-            <div class="speech-line" id="speechSi">ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා.</div>
-            <div class="speech-sub" id="speechEn">බොත්තම් නොඔබා කෙලින්ම කියන්න: "මෙනු එක" • "ෆ්‍රී මේස මොනවද?" • "චිකන් කොත්තු දෙකක්" • "ඕඩර් එක දාන්න"</div>
-          </div>
-
-          <!-- LIVE VISIBLE PHONE CAMERA + ARUCO MONITOR -->
+      <div class="siri-dashboard">
+        <!-- LEFT COLUMN: LIVE CAMERA FEED + DELIVERY STATIONS -->
+        <div class="col-left">
           <div class="cam-pip-card">
+            <div class="cam-hdr">
+              <span>Live Camera Feed</span>
+              <span id="gazeTrackLabel" style="font-size:0.72rem; color:#4ade80;">👁️ Customer Track</span>
+            </div>
             <div class="cam-pip-video-box">
+              <span class="rec-badge"><i class="rec-dot"></i> REC</span>
+              <span class="vf-corner vf-tl"></span>
+              <span class="vf-corner vf-tr"></span>
+              <span class="vf-corner vf-bl"></span>
+              <span class="vf-corner vf-br"></span>
+              <div id="faceReticle" class="face-reticle"></div>
               <video id="localVideo" autoplay playsinline muted></video>
               <div id="camPlaceholder" class="cam-pip-placeholder">
                 📷 සජීවී කැමරාව ස්වයංක්‍රීයව සම්බන්ධ වේ...
@@ -483,101 +824,177 @@
             </div>
             <div class="cam-pip-bar">
               <span id="pipArucoText">ArUco: සූදානම්</span>
-              <button class="cam-flip-mini" onclick="flipCameraFacing()">🔄 Flip</button>
+              <div style="display:flex; gap:5px;">
+                <button class="cam-flip-mini" onclick="toggleTorchManual()" id="torchBtn">🔦</button>
+                <button class="cam-flip-mini" onclick="flipCameraFacing()">🔄 Flip</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="flex:1;">
+            <h3>
+              <span>Delivery Stations</span>
+              <a class="link" href="/markers" target="_blank">ArUco 0–9</a>
+            </h3>
+            <div class="stations-grid">
+              <div class="station-pill" id="tcard-1"><span onclick="dispatchTable(1)">Table 1</span><small id="tstat-1" onclick="toggleTableBusy(1)" style="color:#86efac;">🟢 නිදහස්</small></div>
+              <div class="station-pill" id="tcard-2"><span onclick="dispatchTable(2)">Table 2</span><small id="tstat-2" onclick="toggleTableBusy(2)" style="color:#86efac;">🟢 නිදහස්</small></div>
+              <div class="station-pill" id="tcard-3"><span onclick="dispatchTable(3)">Table 3</span><small id="tstat-3" onclick="toggleTableBusy(3)" style="color:#86efac;">🟢 නිදහස්</small></div>
+              <div class="station-pill" id="tcard-4"><span onclick="dispatchTable(4)">Table 4</span><small id="tstat-4" onclick="toggleTableBusy(4)" style="color:#86efac;">🟢 නිදහස්</small></div>
+              <div class="station-pill" id="tcard-5"><span onclick="dispatchTable(5)">Table 5</span><small id="tstat-5" onclick="toggleTableBusy(5)" style="color:#86efac;">🟢 නිදහස්</small></div>
+              <div class="station-pill" id="tcard-6"><span onclick="dispatchTable(6)">Table 6</span><small id="tstat-6" onclick="toggleTableBusy(6)" style="color:#86efac;">🟢 නිදහස්</small></div>
+              <div class="station-pill" id="tcard-7"><span onclick="dispatchTable(7)">Table 7</span><small id="tstat-7" onclick="toggleTableBusy(7)" style="color:#86efac;">🟢 නිදහස්</small></div>
+              <div class="station-pill" id="tcard-8"><span onclick="dispatchTable(8)">Table 8</span><small id="tstat-8" onclick="toggleTableBusy(8)" style="color:#86efac;">🟢 නිදහස්</small></div>
+              <button class="station-pill" onclick="dispatchTable(0)"><span>Kitchen</span><small style="color:#7ef4ff;">ID 0</small></button>
+              <button class="station-pill" onclick="dispatchTable(9)"><span>Bar</span><small style="color:#c084fc;">ID 9</small></button>
+            </div>
+            <div style="margin-top:9px; display:flex; gap:6px; align-items:center;">
+              <select id="activeTableSelect" style="flex:1;">
+                <option value="1">මේස 1</option>
+                <option value="2">මේස 2</option>
+                <option value="3">මේස 3</option>
+                <option value="4">මේස 4</option>
+                <option value="5">මේස 5</option>
+                <option value="6">මේස 6</option>
+                <option value="7">මේස 7</option>
+                <option value="8">මේස 8</option>
+              </select>
+              <select id="camFacing" style="flex:1;" onchange="if(camStream)flipCameraFacing(true)">
+                <option value="user">Front Cam (මුහුණත)</option>
+                <option value="environment">Rear Cam (පසුපස)</option>
+              </select>
             </div>
           </div>
         </div>
 
-        <!-- LIVE MICROPHONE SOUND METER & STATUS -->
-        <div class="voice-hud-bar">
-          <div class="voice-hud-top">
-            <span id="voiceStatusText" style="color:#86efac;">🎙️ ස්වයංක්‍රීය හඬ පාලනය සූදානම් වෙමින්...</span>
-            <span style="color:var(--muted); font-size:0.74rem;">මයික් මට්ටම</span>
+        <!-- CENTER HERO COLUMN: 3D GLOSSY RIM-LIT LIVE ROBOT SIRI -->
+        <div class="col-center face-box" id="faceBox">
+          <div>
+            <div class="robot-stage" id="robotStage">
+              <div class="robot-aura"></div>
+              <div class="robot-head-3d" id="robotHead3d">
+                <div class="robot-crown"></div>
+                <div class="robot-ear left"></div>
+                <div class="robot-ear right"></div>
+                <div class="robot-visor">
+                  <div class="visor-gloss"></div>
+                  <div class="eyes" id="eyesGroup">
+                    <div class="eye" id="leftEye"></div>
+                    <div class="eye" id="rightEye"></div>
+                  </div>
+                  <div class="robot-mouth" id="robotMouth"></div>
+                </div>
+              </div>
+              <div class="robot-neck"></div>
+              <div class="robot-shoulders"></div>
+            </div>
+
+            <!-- 5 GLOWING MODE PILLS -->
+            <div class="mode-pills">
+              <span class="m-pill active" id="mpIdle">IDLE</span>
+              <span class="m-pill" id="mpListening">LISTENING</span>
+              <span class="m-pill" id="mpThinking">THINKING</span>
+              <span class="m-pill" id="mpSpeaking">SPEAKING</span>
+              <span class="m-pill" id="mpMoving">MOVING</span>
+            </div>
+
+            <div class="speech-line" id="speechSi">ආයුබෝවන්! මම රොබෝ සිරි. ඕනෑම දෙයක් ගැන මා සමඟ නිදහසේ කතා කරන්න.</div>
+            <div class="speech-sub" id="speechEn">සීමාවකින් තොරව ලෝකයේ ඕනෑම මාතෘකාවක්, දැනුම, ගණිතය, විහිළු කතා හෝ ආහාර ඇණවුම් ගැන නිදහසේ කතා කරන්න</div>
           </div>
-          <div class="vad-track">
-            <div id="vadMeterBar" class="vad-fill"></div>
+
+          <div>
+            <div class="voice-hud-bar">
+              <div class="voice-hud-top">
+                <span id="voiceStatusText" style="color:#86efac;">🎙️ ස්වයංක්‍රීය හඬ සූදානම්...</span>
+                <span id="micGainBtn" style="color:#7ef4ff; cursor:pointer; font-size:0.72rem;">🎚️ මයික්: 3.6×</span>
+              </div>
+              <div class="vad-track">
+                <div id="vadMeterBar" class="vad-fill"></div>
+              </div>
+            </div>
+
+            <div class="pickup-row">
+              <button id="pickupBtn" class="pickup-btn hidden" onclick="confirmPickup()">
+                ✅ ආහාර ලබා ගත්තා — බොහොම ස්තූතියි
+              </button>
+              <button class="menu-open-btn" onclick="openMenuOverlay(true)">
+                🍽️ ආහාර 56 මෙනුව විවෘත කරන්න ("මෙනු එක")
+              </button>
+            </div>
+
+            <div class="motion-dock">
+              <button class="dock-btn" onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">
+                <strong>↑</strong><span>Forward</span>
+              </button>
+              <button class="dock-btn" onpointerdown="manualMove('left')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">
+                <strong>←</strong><span>Turn Left</span>
+              </button>
+              <button class="dock-btn" onpointerdown="manualMove('backward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')" onclick="manualMove('stop')">
+                <strong>Stop</strong><span>Reverse</span>
+              </button>
+              <button class="dock-btn" onpointerdown="manualMove('right')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">
+                <strong>→</strong><span>Turn Right</span>
+              </button>
+              <button class="dock-stop" onclick="emergencyStop()">EMERGENCY<br/>STOP</button>
+            </div>
+
+            <div class="sensor-pills">
+              <span class="s-pill on" id="pillAutonomy" style="cursor:pointer;" onclick="toggleAutonomyMode()">🤖 ස්වයං පාලනය: ON</span>
+              <span class="s-pill" id="pillVoice">🎙️ Auto-Voice: ON</span>
+              <span class="s-pill" id="pillCam" style="cursor:pointer;" onclick="togglePhoneCamera()">📷 Camera: AUTO</span>
+              <span class="s-pill" id="pillTorch">🔦 Torch: AUTO</span>
+              <span class="s-pill" id="pillImu">🧭 IMU: --</span>
+              <span class="s-pill" id="pillAccel">💥 Bump: OFF</span>
+              <span class="s-pill" id="pillWake">🔆 WakeLock</span>
+              <span class="s-pill" id="pillBatt">🔋 --%</span>
+            </div>
           </div>
         </div>
 
-        <div class="pickup-row">
-          <button id="pickupBtn" class="pickup-btn hidden" onclick="confirmPickup()">
-            ✅ ආහාර ලබා ගත්තා — ආපසු කුස්සියට යවන්න
-          </button>
-          <button class="menu-open-btn" onclick="openMenuOverlay(true)">
-            🍽️ ආහාර 56 මෙනුව මෙතැනම විවෘත කරන්න ("මෙනු එක")
-          </button>
+        <!-- RIGHT COLUMN: UNRESTRICTED LIVE CONVERSATION CHAT FEED -->
+        <div class="col-right chat-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; border-bottom:1px solid var(--border);">
+            <strong style="font-size:0.86rem;">💬 නිදහස් සංවාදය (ඕනෑම දෙයක් කතා කරන්න)</strong>
+            <button class="cam-flip-mini" onclick="resetIdle()">↺ IDLE</button>
+          </div>
+
+          <div class="chat-feed" id="chatFeed">
+            <div class="c-row">
+              <span class="mini-bot-icon"><span class="mini-bot-visor"><i></i><i></i></span></span>
+              <div class="c-bubble">
+                ආයුබෝවන්! මම රොබෝ සිරි. කිසිම සීමාවකින් තොරව ලෝකයේ ඕනෑම විෂයයක්, සාමාන්‍ය දැනුම, ගණිතය, විහිළු කතා, ඔබේ අදහස් හෝ සිරිදේවි හෝටලයේ ආහාර ගැන මා සමඟ නිදහසේ කතා කරන්න.
+                <span class="c-time">දැන් • නිදහස් සංවාද AI</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:5px;">
+            <button class="cam-flip-mini" onclick="quickAskSiri('ශ්‍රී ලංකාව ගැන කියන්න')">🇱🇰 ශ්‍රී ලංකාව</button>
+            <button class="cam-flip-mini" onclick="quickAskSiri('විහිළුවක් කියන්න')">😄 විහිළුවක්</button>
+            <button class="cam-flip-mini" onclick="quickAskSiri('වෙලාව කීයද?')">🕒 වෙලාව</button>
+            <button class="cam-flip-mini" onclick="quickAskSiri('25 වැඩි කිරීම 8 කීයද?')">🧮 ගණිතය</button>
+            <button class="cam-flip-mini" onclick="quickAskSiri('මෙනු එක පෙන්නන්න')">🍽️ මෙනු 56</button>
+            <button class="cam-flip-mini" onclick="quickAskSiri('ෆ්‍රී මේස මොනවද?')">🪑 ෆ්‍රී මේස</button>
+          </div>
+
+          <div class="chat-input-bar">
+            <button class="cam-flip-mini" style="border-radius:50%; width:30px; height:30px; padding:0;" onclick="openMenuOverlay(true)" title="Menu">＋</button>
+            <input type="text" id="voiceTextInput" placeholder="ඕනෑම දෙයක් රොබෝ සිරිගෙන් අහන්න..." onkeydown="if(event.key==='Enter')sendTextCommand()" />
+            <button id="talkNowBtn" class="cam-flip-mini" style="border-radius:50%; width:32px; height:32px; padding:0;" title="Talk / Barge-In">🎙️</button>
+            <button id="headVoiceBtn" class="orb-btn" title="Auto Hands-Free Voice">ılı</button>
+          </div>
         </div>
-
-        <div class="sensor-pills">
-          <span class="s-pill" id="pillVoice">🎙️ Auto-Voice: ON</span>
-          <span class="s-pill" id="pillCam">📷 Camera: AUTO</span>
-          <span class="s-pill" id="pillTorch">🔦 Auto-Torch: OFF</span>
-          <span class="s-pill" id="pillImu">🧭 IMU Gyro: --</span>
-          <span class="s-pill" id="pillAccel">💥 Bump Guard: OFF</span>
-          <span class="s-pill" id="pillWake">🔆 WakeLock: OFF</span>
-          <span class="s-pill" id="pillBatt">🔋 Battery: --</span>
-        </div>
-      </div>
-
-      <div style="margin-top:10px;" class="btn-row">
-        <button id="headVoiceBtn" class="btn">🟢 ස්වයංක්‍රීය හඬ: සක්‍රීයයි (AUTO)</button>
-        <button id="talkNowBtn" class="btn primary">🎙️ කෙලින්ම කතා කරන්න</button>
-        <button id="micGainBtn" class="btn" style="flex:0 1 180px;">🎚️ මයික්: 3.8× (දුර සවන්දීම)</button>
-        <button id="camToggleBtn" class="btn" onclick="togglePhoneCamera()">📷 Camera ON/OFF</button>
-        <select id="camFacing" style="flex:0 1 135px;" onchange="if(camStream)flipCameraFacing(true)">
-          <option value="environment">Rear Camera</option>
-          <option value="user">Front Camera</option>
-        </select>
-        <button id="torchBtn" class="btn" style="flex:0 1 105px;" onclick="toggleTorchManual()">🔦 Torch</button>
-        <select id="activeTableSelect" style="flex:0 1 115px;">
-          <option value="1">මේස 1</option>
-          <option value="2">මේස 2</option>
-          <option value="3">මේස 3</option>
-          <option value="4">මේස 4</option>
-          <option value="5">මේස 5</option>
-          <option value="6">මේස 6</option>
-          <option value="7">මේස 7</option>
-          <option value="8">මේස 8</option>
-        </select>
-      </div>
-
-      <div class="input-group">
-        <input type="text" id="voiceTextInput" placeholder='කටහඬින් හෝ මෙහි ලියන්න ("ෆ්‍රී මේස මොනවද?", "මෙනු එක", "චිකන් කොත්තු 2ක්", "ඕඩර් එක දාන්න")' onkeydown="if(event.key==='Enter')sendTextCommand()" />
-        <button class="btn primary" style="flex:0 0 auto;" onclick="sendTextCommand()">යවන්න</button>
       </div>
 
       <canvas id="captureCanvas" width="480" height="360" class="hidden"></canvas>
-    </section>
-
-    <!-- ALL 8 TABLES (WITH LIVE FREE/OCCUPIED STATUS) + KITCHEN + BAR DISPATCH -->
-    <section class="card">
-      <h3>
-        <span>🪑 මේස 1–8 නිදහස් තත්ත්වය සහ ArUco ගමන් පාලනය <small style="color:var(--muted); font-weight:500;">("ෆ්‍රී මේස මොනවද?" හඬින් අසන්න)</small></span>
-        <a class="link" href="/markers" target="_blank">🖨️ Print ArUco 0–9</a>
-      </h3>
-      <div class="tables-grid">
-        <div class="table-card" id="tcard-1"><div onclick="dispatchTable(1)">මේස 1<span id="tstat-1" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(1)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
-        <div class="table-card" id="tcard-2"><div onclick="dispatchTable(2)">මේස 2<span id="tstat-2" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(2)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
-        <div class="table-card" id="tcard-3"><div onclick="dispatchTable(3)">මේස 3<span id="tstat-3" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(3)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
-        <div class="table-card" id="tcard-4"><div onclick="dispatchTable(4)">මේස 4<span id="tstat-4" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(4)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
-        <div class="table-card" id="tcard-5"><div onclick="dispatchTable(5)">මේස 5<span id="tstat-5" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(5)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
-        <div class="table-card" id="tcard-6"><div onclick="dispatchTable(6)">මේස 6<span id="tstat-6" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(6)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
-        <div class="table-card" id="tcard-7"><div onclick="dispatchTable(7)">මේස 7<span id="tstat-7" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(7)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
-        <div class="table-card" id="tcard-8"><div onclick="dispatchTable(8)">මේස 8<span id="tstat-8" style="color:#86efac;">🟢 නිදහස්</span></div><small onclick="toggleTableBusy(8)" style="color:#7ef4ff;font-size:0.68rem;text-decoration:underline;">තත්ත්වය මාරු</small></div>
-        <button class="table-card" style="border-color:rgba(0,229,255,0.5);" onclick="dispatchTable(0)">🏠 කුස්සිය<span>ID 0</span></button>
-        <button class="table-card" onclick="dispatchTable(9)">🍹 බාර් එක<span>ID 9</span></button>
-      </div>
-      <div class="btn-row" style="margin-top:10px;">
-        <button class="btn danger" onclick="emergencyStop()">🛑 හදිසි නැවතුම (STOP)</button>
-        <button class="btn" style="flex:0 1 150px;" onclick="resetIdle()">↺ Reset IDLE</button>
-      </div>
+      <canvas id="faceTrackCanvas" width="120" height="90" class="hidden"></canvas>
     </section>
 
     <!-- CONSOLE HUD & MANUAL D-PAD -->
     <section id="panelConsole" class="grid-2 hidden">
       <div class="card">
         <h3>
-          <span>👁️ OpenCV ArUco 3D Pose HUD</span>
+          <span>👁️ OpenCV ArUco 3D Pose &amp; Face Tracking HUD</span>
           <span id="calibBadge" class="badge">Default Lens</span>
         </h3>
         <div class="video-wrap">
@@ -590,14 +1007,19 @@
           <input type="text" id="ipWebcamUrl" placeholder="IP Webcam URL (http://10.101.40.55:8080/video හෝ phone_browser)" />
           <button class="btn" style="flex:0 0 auto;" onclick="saveCameraSource()">Save</button>
         </div>
+        <div class="input-group" style="margin-top:8px;">
+          <input type="password" id="geminiKeyInput" placeholder="Gemini API Key (AIza... — විකල්ප, සියලු විෂයන් සඳහා)" />
+          <button class="btn" style="flex:0 0 auto;" onclick="saveGeminiKeyUi()">Save AI Key</button>
+        </div>
         <div class="btn-row" style="margin-top:8px;">
           <button class="btn" onclick="captureChessboard()">📸 Chessboard Sample</button>
           <button class="btn" onclick="runCalibration()">🎯 Calibrate Lens</button>
+          <button class="btn success" onclick="triggerSelfUpdateUi()">🔄 GitHub Update (Pi)</button>
         </div>
       </div>
 
       <div class="card">
-        <h3>🕹️ Manual D-Pad & Telemetry</h3>
+        <h3>🕹️ Manual D-Pad &amp; Telemetry</h3>
         <div class="dpad">
           <div></div>
           <button onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▲</button>
@@ -741,7 +1163,7 @@
       document.getElementById('overlayFoodsGrid').innerHTML = list.map((m) => {
         const qty = headCart[m.id] || 0;
         return `
-          <div class="fcard ${qty > 0 ? 'in-cart' : ''}">
+          <div id="ov-food-${m.id}" class="fcard ${qty > 0 ? 'in-cart' : ''}">
             <div>
               <img src="${m.photo || '/static/foods/chicken_kottu.jpg'}" alt="${m.name_si}" loading="lazy" />
               <div class="fcard-b">
@@ -803,6 +1225,34 @@
       await WaiterVoiceController.sendTextTurn(txt);
     }
 
+    async function quickAskSiri(txt) {
+      if (!txt) return;
+      await WaiterVoiceController.sendTextTurn(txt);
+    }
+
+    async function saveGeminiKeyUi() {
+      const inp = document.getElementById('geminiKeyInput');
+      const val = (inp && inp.value || '').trim();
+      if (!val) return alert('කරුණාකර Gemini API Key එක ඇතුළත් කරන්න.');
+      const res = await apiPost('/api/gemini_key', { api_key: val });
+      if (res && res.ok) {
+        inp.value = '';
+        alert('✅ Gemini API Key සාර්ථකව සුරැකුවා! දැන් රොබෝ සිරි ඕනෑම විෂයයක් ගැන තවත් ගැඹුරින් කතා කරයි.');
+      } else {
+        alert('API Key එක නිවැරදි නැත (AIza... ලෙස ආරම්භ විය යුතුය).');
+      }
+    }
+
+    async function triggerSelfUpdateUi() {
+      const res = await apiPost('/api/system/self_update');
+      if (res && res.ok) {
+        alert('✅ GitHub යාවත්කාලීන කිරීම සාර්ථකයි!\n' + (res.output || ''));
+        setTimeout(() => location.reload(), 1800);
+      } else {
+        alert('යාවත්කාලීන පණිවිඩය: ' + ((res && res.output) || 'Failed'));
+      }
+    }
+
     async function bindVideoStreamToPipeline(vStream) {
       if (!vStream || !vStream.getVideoTracks().length) return false;
       if (camTimer) clearInterval(camTimer);
@@ -817,11 +1267,15 @@
 
       document.getElementById('camPlaceholder').classList.add('hidden');
       const btn = document.getElementById('camToggleBtn');
-      btn.textContent = '🟢 Camera LIVE';
-      btn.classList.add('active-toggle');
+      if (btn) {
+        btn.textContent = '🟢 Camera LIVE';
+        btn.classList.add('active-toggle');
+      }
       const p = document.getElementById('pillCam');
-      p.textContent = '📷 Camera: LIVE';
-      p.classList.add('on');
+      if (p) {
+        p.textContent = '📷 Camera: LIVE';
+        p.classList.add('on');
+      }
 
       apiPost('/api/camera_source', { source: 'phone_browser' }).catch(() => {});
 
@@ -1003,8 +1457,13 @@
           const wData = await wRes.json();
           if (wData && wData.reply) {
             document.getElementById('speechSi').textContent = wData.reply;
-            if (wData.audio_b64) {
-              await WaiterVoiceController.playMaleRobotAudio(wData.audio_b64, wData.reply, wData.audio_mime);
+            if ((wData.speech_segments && wData.speech_segments.length) || wData.audio_b64) {
+              await WaiterVoiceController.playSpeechSegments(
+                wData.speech_segments,
+                wData.audio_b64,
+                wData.reply,
+                wData.audio_mime
+              );
             }
           }
         } catch (_) {}
@@ -1040,11 +1499,15 @@
         camStream.getTracks().forEach((t) => t.stop());
         camStream = null;
         document.getElementById('camPlaceholder').classList.remove('hidden');
-        btn.textContent = '📷 Camera ON/OFF';
-        btn.classList.remove('active-toggle');
+        if (btn) {
+          btn.textContent = '📷 Camera ON/OFF';
+          btn.classList.remove('active-toggle');
+        }
         const p = document.getElementById('pillCam');
-        p.textContent = '📷 Camera: OFF';
-        p.classList.remove('on');
+        if (p) {
+          p.textContent = '📷 Camera: OFF';
+          p.classList.remove('on');
+        }
         return;
       }
       try {
@@ -1081,8 +1544,10 @@
           phoneTelemetry.pitch_deg = e.beta || 0;
           phoneTelemetry.roll_deg = e.gamma || 0;
           const p = document.getElementById('pillImu');
-          p.textContent = `🧭 IMU: ${Math.round(phoneTelemetry.heading_deg)}°`;
-          p.classList.add('on');
+          if (p) {
+            p.textContent = `🧭 IMU: ${Math.round(phoneTelemetry.heading_deg)}°`;
+            p.classList.add('on');
+          }
         }
       });
 
@@ -1094,8 +1559,10 @@
         phoneTelemetry.accel_g = linG;
         if (linG >= 2.45) phoneTelemetry.impact = true;
         const p = document.getElementById('pillAccel');
-        p.textContent = `💥 Bump: ${linG.toFixed(1)}g`;
-        p.classList.add('on');
+        if (p) {
+          p.textContent = `💥 Bump: ${linG.toFixed(1)}g`;
+          p.classList.add('on');
+        }
       });
     }
 
@@ -1143,8 +1610,10 @@
           torchActive = enable;
           phoneTelemetry.torch_on = enable;
           const p = document.getElementById('pillTorch');
-          p.textContent = `🔦 Torch: ${enable ? 'ON' : 'AUTO'}`;
-          p.classList.toggle('on', enable);
+          if (p) {
+            p.textContent = `🔦 Torch: ${enable ? 'ON' : 'AUTO'}`;
+            p.classList.toggle('on', enable);
+          }
         }
       } catch (_) {}
     }
@@ -1169,7 +1638,228 @@
       alert(res.message || JSON.stringify(res));
     }
 
-    // 100% Automatic Hands-Free Voice + Auto-Camera + Menu + Voice Order + Free-Table Controller!
+    let currentAutonomyOn = true;
+    let prevRobotState = 'IDLE';
+    let currentVoiceUiState = 'listening';
+
+    // Real-Time 3D Customer Gaze Tracking + Lip-Sync State
+    let gazeTargetX = 0, gazeTargetY = 0;
+    let smoothGazeX = 0, smoothGazeY = 0;
+    let lastClientFaceTs = 0;
+    let lastPointerGazeTs = 0;
+    let mouthPhase = 0;
+
+    function updateModePills(robotSt, voiceSt) {
+      const isMoving = ['NAVIGATING_TO_TABLE', 'RETURNING_HOME', 'MANUAL_OVERRIDE'].includes(robotSt);
+      const ttsEl = document.getElementById('ttsAudio');
+      const isSpeaking = WaiterVoiceController.isSpeaking() || (ttsEl && !ttsEl.paused);
+      let activeId = 'mpIdle';
+      if (isMoving) activeId = 'mpMoving';
+      else if (isSpeaking || voiceSt === 'speaking') activeId = 'mpSpeaking';
+      else if (voiceSt === 'thinking') activeId = 'mpThinking';
+      else if (voiceSt === 'recording' || WaiterVoiceController.isHandsFree()) activeId = 'mpListening';
+
+      ['mpIdle', 'mpListening', 'mpThinking', 'mpSpeaking', 'mpMoving'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', id === activeId);
+      });
+    }
+
+    function appendChatBubble(role, text) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      const feed = document.getElementById('chatFeed');
+      if (!feed) return;
+      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const row = document.createElement('div');
+      row.className = 'c-row' + (role === 'user' ? ' user' : '');
+      if (role === 'user') {
+        row.innerHTML = `<div class="c-bubble">${escapeHtml(clean)}<span class="c-time">${nowStr}</span></div>`;
+      } else {
+        row.innerHTML = `<span class="mini-bot-icon"><span class="mini-bot-visor"><i></i><i></i></span></span><div class="c-bubble">${escapeHtml(clean)}<span class="c-time">${nowStr} • රොබෝ සිරි</span></div>`;
+      }
+      feed.appendChild(row);
+      while (feed.children.length > 26) feed.removeChild(feed.firstChild);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    // 15 FPS Client-Side Camera Face / Person Centroid Tracker (Native Android FaceDetector + Skin/Motion Fallback)
+    (function startCustomerGazeEngine() {
+      let nativeDetector = null;
+      if ('FaceDetector' in window) {
+        try { nativeDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }); } catch (_) {}
+      }
+      let prevGray = null;
+      let detectBusy = false;
+
+      setInterval(async () => {
+        const video = document.getElementById('localVideo');
+        if (!camStream || !video || video.readyState < 2 || !video.videoWidth || detectBusy) return;
+        detectBusy = true;
+        const isFront = (document.getElementById('camFacing')?.value || 'user') === 'user';
+        const reticle = document.getElementById('faceReticle');
+        const lbl = document.getElementById('gazeTrackLabel');
+
+        try {
+          if (nativeDetector) {
+            const faces = await nativeDetector.detect(video);
+            if (faces && faces.length) {
+              const best = faces.reduce((a, b) => (a.boundingBox.width * a.boundingBox.height >= b.boundingBox.width * b.boundingBox.height ? a : b));
+              const cx = (best.boundingBox.x + best.boundingBox.width * 0.5) / video.videoWidth;
+              const cy = (best.boundingBox.y + best.boundingBox.height * 0.5) / video.videoHeight;
+              // Front camera image is mirrored wrt robot's viewer screen: invert X so eyes look directly toward the guest!
+              const lookX = isFront ? (0.5 - cx) * 2.0 : (cx - 0.5) * 2.0;
+              const lookY = (cy - 0.5) * 2.0;
+              gazeTargetX = Math.max(-1, Math.min(1, lookX));
+              gazeTargetY = Math.max(-1, Math.min(1, lookY));
+              lastClientFaceTs = Date.now();
+              phoneTelemetry.guest_present = true;
+              phoneTelemetry.guest_x = gazeTargetX;
+              phoneTelemetry.guest_y = gazeTargetY;
+              if (reticle) {
+                reticle.style.left = `${cx * 100}%`;
+                reticle.style.top = `${cy * 100}%`;
+                reticle.style.opacity = '1';
+              }
+              if (lbl) lbl.textContent = `👁️ Locked (${gazeTargetX < -0.22 ? 'වමට' : gazeTargetX > 0.22 ? 'දකුණට' : 'මැද'})`;
+              detectBusy = false;
+              return;
+            }
+          }
+
+          // Fast 96x72 Skin-Warmth + Motion Centroid Fallback when Shape Detection API is absent
+          const fc = document.getElementById('faceTrackCanvas');
+          const fctx = fc.getContext('2d', { willReadFrequently: true });
+          const W = 96, H = 72;
+          fc.width = W; fc.height = H;
+          fctx.drawImage(video, 0, 0, W, H);
+          const img = fctx.getImageData(0, 0, W, H).data;
+          if (!prevGray || prevGray.length !== W * H) prevGray = new Uint8Array(W * H);
+
+          let sumW = 0, sumX = 0, sumY = 0;
+          for (let y = 6; y < H - 6; y += 2) {
+            for (let x = 6; x < W - 6; x += 2) {
+              const idx = (y * W + x) * 4;
+              const r = img[idx], g = img[idx + 1], b = img[idx + 2];
+              const lum = (r * 77 + g * 150 + b * 29) >> 8;
+              const pIdx = y * W + x;
+              const diff = Math.abs(lum - prevGray[pIdx]);
+              prevGray[pIdx] = lum;
+              const isSkin = (r > 75 && g > 40 && b > 25 && r > g && r > b && (r - Math.min(g, b)) > 18);
+              const w = (diff > 16 ? diff * 1.4 : 0) + (isSkin ? 14 : 0);
+              if (w > 16) {
+                sumW += w;
+                sumX += x * w;
+                sumY += y * w;
+              }
+            }
+          }
+          if (sumW > 1100) {
+            const cx = (sumX / sumW) / W;
+            const cy = (sumY / sumW) / H;
+            const lookX = isFront ? (0.5 - cx) * 2.0 : (cx - 0.5) * 2.0;
+            const lookY = (cy - 0.5) * 2.0;
+            gazeTargetX = Math.max(-1, Math.min(1, lookX));
+            gazeTargetY = Math.max(-1, Math.min(1, lookY));
+            lastClientFaceTs = Date.now();
+            phoneTelemetry.guest_present = true;
+            phoneTelemetry.guest_x = gazeTargetX;
+            phoneTelemetry.guest_y = gazeTargetY;
+            if (reticle) {
+              reticle.style.left = `${cx * 100}%`;
+              reticle.style.top = `${cy * 100}%`;
+              reticle.style.opacity = '0.85';
+            }
+            if (lbl) lbl.textContent = `👁️ Tracking (${gazeTargetX < -0.22 ? 'වමට' : gazeTargetX > 0.22 ? 'දකුණට' : 'මැද'})`;
+          } else if (Date.now() - lastClientFaceTs > 1500) {
+            phoneTelemetry.guest_present = false;
+            if (reticle) reticle.style.opacity = '0';
+            if (lbl) lbl.textContent = '👁️ Customer Track';
+          }
+        } catch (_) {}
+        detectBusy = false;
+      }, 95);
+
+      // Pointer/Touch gaze fallback so dragging finger/mouse also turns Robot Siri's 3D head smoothly!
+      window.addEventListener('pointermove', (e) => {
+        if (Date.now() - lastClientFaceTs < 1400) return;
+        gazeTargetX = Math.max(-1, Math.min(1, ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 2.0));
+        gazeTargetY = Math.max(-1, Math.min(1, ((e.clientY / Math.max(1, window.innerHeight)) - 0.42) * 1.8));
+        lastPointerGazeTs = Date.now();
+      }, { passive: true });
+
+      // Natural blinking every 3.2 - 5.4s
+      setInterval(() => {
+        const l = document.getElementById('leftEye');
+        const r = document.getElementById('rightEye');
+        if (!l || !r) return;
+        l.classList.add('blink');
+        r.classList.add('blink');
+        setTimeout(() => { l.classList.remove('blink'); r.classList.remove('blink'); }, 135);
+      }, 3900);
+
+      // 30 FPS Smooth 3D Head, Eyes & Lip-Sync Mouth Loop
+      function animate3dAvatar() {
+        const now = Date.now();
+        if (now - lastClientFaceTs > 2200 && now - lastPointerGazeTs > 2600) {
+          gazeTargetX *= 0.94;
+          gazeTargetY *= 0.94;
+        }
+        smoothGazeX += (gazeTargetX - smoothGazeX) * 0.16;
+        smoothGazeY += (gazeTargetY - smoothGazeY) * 0.16;
+
+        const head = document.getElementById('robotHead3d');
+        const eyes = document.getElementById('eyesGroup');
+        const mouth = document.getElementById('robotMouth');
+        if (head) {
+          const rotY = (smoothGazeX * 25).toFixed(2);
+          const rotX = (-smoothGazeY * 14).toFixed(2);
+          const shiftX = (smoothGazeX * 10).toFixed(1);
+          head.style.transform = `rotateY(${rotY}deg) rotateX(${rotX}deg) translateX(${shiftX}px)`;
+        }
+        if (eyes) {
+          eyes.style.transform = `translate(${(smoothGazeX * 17).toFixed(1)}px, ${(smoothGazeY * 9).toFixed(1)}px)`;
+        }
+        const ttsEl = document.getElementById('ttsAudio');
+        const speakingNow = WaiterVoiceController.isSpeaking() || (ttsEl && !ttsEl.paused);
+        if (mouth) {
+          mouthPhase += 0.34;
+          mouth.classList.toggle('talking', speakingNow);
+          const mouthOpen = speakingNow ? (13 + Math.abs(Math.sin(mouthPhase)) * 11) : 13;
+          mouth.style.height = `${mouthOpen.toFixed(1)}px`;
+          mouth.style.transform = `translate(${(smoothGazeX * 12).toFixed(1)}px, ${(smoothGazeY * 6).toFixed(1)}px)`;
+        }
+        requestAnimationFrame(animate3dAvatar);
+      }
+      requestAnimationFrame(animate3dAvatar);
+    })();
+
+    function applyAutonomyUi(isOn) {
+      currentAutonomyOn = !!isOn;
+      const b = document.getElementById('autonomyBadge');
+      if (b) {
+        b.textContent = currentAutonomyOn ? '🤖 ස්වයං පාලනය: ON' : '✋ ස්වයං පාලනය: OFF';
+        b.className = 'badge ' + (currentAutonomyOn ? 'nav' : 'stop');
+      }
+      const p = document.getElementById('pillAutonomy');
+      if (p) {
+        p.textContent = currentAutonomyOn ? '🤖 ස්වයං පාලනය: ON' : '✋ ස්වයං පාලනය: OFF';
+        p.classList.toggle('on', currentAutonomyOn);
+      }
+    }
+
+    async function toggleAutonomyMode() {
+      const res = await apiPost('/api/autonomy', { autonomous_mode: !currentAutonomyOn });
+      if (res && res.ok) applyAutonomyUi(res.autonomous_mode);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, (c) => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+      ));
+    }
+
+    // 100% Automatic Hands-Free Voice + Word-Synced Queue + Barge-In + Full Autonomy Controller!
     WaiterVoiceController.init({
       autoStart: true,
       buttonId: 'headVoiceBtn',
@@ -1182,13 +1872,37 @@
       getTableId: () => parseInt(document.getElementById('activeTableSelect').value, 10) || 1,
       getCart: () => getHeadCartArray(),
       onMicLevel: (lvl) => { phoneTelemetry.mic_level = lvl; },
+      onWordSync: ({ words, activeWordIdx, done, text }) => {
+        const spEl = document.getElementById('speechSi');
+        if (!spEl) return;
+        if (!words || !words.length || done) {
+          if (done && text) spEl.textContent = text;
+          return;
+        }
+        spEl.innerHTML = words.map((w, idx) => {
+          const cls = idx < activeWordIdx ? 'w-spoken' : (idx === activeWordIdx ? 'w-active' : 'w-upcoming');
+          return `<span class="${cls}">${escapeHtml(w)}</span>`;
+        }).join(' ');
+        const ovHint = document.getElementById('overlayVoiceHint');
+        if (ovHint) ovHint.textContent = `🤖 ${text}`;
+      },
       onStateChange: (st) => {
+        currentVoiceUiState = st || '';
         const pv = document.getElementById('pillVoice');
         const on = WaiterVoiceController.isHandsFree();
-        pv.textContent = on ? (st === 'recording' ? '🔴 අසමින්...' : '🎙️ Auto-Voice: ON') : '🎙️ Voice: OFF';
-        pv.classList.toggle('on', on);
+        if (pv) {
+          pv.textContent = on ? (st === 'recording' ? '🔴 අසමින්...' : '🎙️ Auto-Voice: ON') : '🎙️ Voice: OFF';
+          pv.classList.toggle('on', on);
+        }
+        updateModePills(prevRobotState, currentVoiceUiState);
       },
       onResponse: (data) => {
+        if (data.transcript) appendChatBubble('user', data.transcript);
+        if (data.reply) appendChatBubble('bot', data.reply);
+
+        if (typeof data.autonomous_mode === 'boolean') {
+          applyAutonomyUi(data.autonomous_mode);
+        }
         if (data.set_table >= 1 && data.set_table <= 8) {
           document.getElementById('activeTableSelect').value = String(data.set_table);
         }
@@ -1237,6 +1951,15 @@
           });
           openMenuOverlay(true);
           renderOverlayFoods();
+          const firstId = data.cart_add[0].id;
+          setTimeout(() => {
+            const cardEl = document.getElementById(`ov-food-${firstId}`);
+            if (cardEl) {
+              cardEl.classList.add('voice-focus');
+              cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              setTimeout(() => cardEl.classList.remove('voice-focus'), 2200);
+            }
+          }, 80);
         }
         if (Array.isArray(data.cart_remove) && data.cart_remove.length) {
           data.cart_remove.forEach((id) => { delete headCart[id]; });
@@ -1256,12 +1979,36 @@
         const res = await fetch('/api/status');
         const t = await res.json();
         const st = t.state || 'IDLE';
+        if (typeof t.autonomous_mode === 'boolean') {
+          applyAutonomyUi(t.autonomous_mode);
+        }
         if (t.target_id >= 1 && t.target_id <= 8) {
           document.getElementById('activeTableSelect').value = String(t.target_id);
         }
         if (t.table_availability) {
           applyTableAvailabilityUi(t.table_availability);
         }
+
+        // Sync server OpenCV guest face gaze or ArUco navigation steering when client tracker isn't overriding
+        if (st.includes('NAVIGATING') || st === 'RETURNING_HOME') {
+          gazeTargetX = Math.max(-1, Math.min(1, t.navigation?.x_error || 0));
+          gazeTargetY = 0;
+        } else if (t.guest_detected && (Date.now() - lastClientFaceTs > 1400)) {
+          gazeTargetX = Math.max(-1, Math.min(1, t.guest_x || 0));
+          gazeTargetY = Math.max(-1, Math.min(1, t.guest_y || 0));
+        }
+
+        // Autonomous Screen Self-Control: automatically return to Robot Face view when moving, arriving, or alerting!
+        if (
+          st !== prevRobotState &&
+          ['NAVIGATING_TO_TABLE', 'RETURNING_HOME', 'WAITING_AT_TABLE', 'OBSTACLE_PAUSED', 'EMERGENCY_STOP'].includes(st)
+        ) {
+          openMenuOverlay(false);
+          if (currentTab !== 'onboard') switchTab('onboard');
+        }
+        prevRobotState = st;
+        updateModePills(st, currentVoiceUiState);
+
         const sb = document.getElementById('stateBadge');
         sb.textContent = st;
         sb.className = 'badge ' + (
@@ -1276,7 +2023,8 @@
         if (t.speech && t.speech.seq > lastSpeechSeq) {
           if (lastSpeechSeq > 0) {
             document.getElementById('speechSi').textContent = t.speech.text_si || '';
-            WaiterVoiceController.stopPlayback();
+            appendChatBubble('bot', t.speech.text_si);
+            WaiterVoiceController.bargeInInterrupt(false);
             WaiterVoiceController.holdEchoMute(4500);
             const audio = document.getElementById('ttsAudio');
             audio.pause();
@@ -1288,16 +2036,12 @@
         }
 
         const face = document.getElementById('faceBox');
-        face.className = 'face-box ' + (
+        face.className = 'col-center face-box ' + (
           st === 'WAITING_AT_TABLE' ? 'happy' :
           st === 'OBSTACLE_PAUSED' ? 'warn' :
           st === 'EMERGENCY_STOP' ? 'stop' : ''
         );
         document.getElementById('pickupBtn').classList.toggle('hidden', st !== 'WAITING_AT_TABLE');
-
-        const steerShift = Math.max(-18, Math.min(18, (t.navigation?.x_error || 0) * 24));
-        document.getElementById('leftEye').style.transform = `translateX(${steerShift}px)`;
-        document.getElementById('rightEye').style.transform = `translateX(${steerShift}px)`;
 
         document.getElementById('motorStat').textContent =
           `${(t.motors?.left_speed || 0).toFixed(2)} / ${(t.motors?.right_speed || 0).toFixed(2)}`;

@@ -66,20 +66,27 @@ QTY_WORDS = [
 ]
 
 STOP_KEYWORDS = [
-    r"\bstop\b", r"\bhalt\b", r"නවතින්න", r"නවත්වන්න", r"නතර", r"\bnawathinna\b", r"நில்",
+    r"^(stop|halt|නවතින්න|නවත්වන්න|රොබෝ\s*නවතින්න|\bnawathinna\b|நில்)$",
+    r"(රොබෝ|ගමන)\s*(නවතින්න|නවත්වන්න|නතර\s*කරන්න)",
+    r"\bemergency\s*stop\b",
 ]
 
 HOME_KEYWORDS = [
-    r"\bkitchen\b", r"\bhome\b", r"\breturn\b", r"කුස්සිය", r"මුළුතැන්ගෙ", r"ආපසු",
-    r"\bkussiya\b", r"\bkussiyata\b", r"சமையலறை",
+    r"\b(go|return)\s*(back\s*)?(to\s*)?(kitchen|home)\b",
+    r"^(kitchen|කුස්සියට|මුළුතැන්ගෙයට)$",
+    r"(කුස්සියට|මුළුතැන්ගෙයට)\s*(යන්න|එන්න|ආපසු)",
+    r"^ආපසු\s*(යන්න|එන්න|කුස්සියට)$",
+    r"\bkussiyata\b",
+    r"சமையலறை",
 ]
 
-BAR_KEYWORDS = [r"\bbar\b", r"බාර්", r"කවුන්ටර"]
+BAR_KEYWORDS = [r"\b(go\s*to\s*)?bar\b", r"බාර්\s*එකට", r"කවුන්ටරයට"]
 
 OPEN_MENU_KEYWORDS = [
     r"\bshow\s*menu\b", r"\bopen\s*menu\b", r"\ball\s*food", r"\bmenu\b", r"මෙනු", r"මෙනූ",
-    r"කෑම\s*ලැයිස්තුව", r"මොනවද\s*තියෙන්නේ", r"කන්න\s*මොනවද", r"බොන්න\s*මොනවද",
-    r"මොනවද\s*කෑම", r"ඔක්කොම\s*කෑම", r"\bkema\s*monawada\b", r"\bmonawada\s*thiyenne\b", r"மெனு",
+    r"කෑම\s*ලැයිස්තුව", r"^මොනවද\s*තියෙන්නේ\??$", r"කන්න\s*මොනවද", r"බොන්න\s*මොනවද",
+    r"මොනවද\s*කෑම", r"(කෑම|ආහාර|බීම).*මොනවද\s*තියෙන්නේ", r"ඔක්කොම\s*කෑම",
+    r"\bkema\s*monawada\b", r"^\bmonawada\s*thiyenne\b$", r"மெனு",
 ]
 
 CLOSE_MENU_KEYWORDS = [
@@ -136,21 +143,21 @@ REMOVE_ITEM_KEYWORDS = [
 ]
 
 CLEAR_CART_KEYWORDS = [
-    r"ඔක්කොම\s*මකන්න", r"ඔක්කොම\s*අයින්", r"මුල\s*ඉඳන්", r"ඇණවුම\s*මකන්න",
+    r"ඔක්කොම\s*මකන්න", r"ඔක්කොම\s*අයින්", r"ඇණවුම\s*මකන්න",
     r"\bclear\s*cart\b", r"\bclear\s*order\b",
 ]
 
 READ_CART_KEYWORDS = [
-    r"බිල\s*කීයද", r"එකතුව\s*කීයද", r"මොනවද\s*දාලා", r"මගේ\s*බිල",
-    r"\btotal\b", r"\bmy\s*cart\b", r"\bwhat\s*did\s*i\s*order\b",
+    r"බිල\s*කීයද", r"මුළු\s*ගාන\s*කීයද", r"මොනවද\s*දාලා", r"මගේ\s*බිල",
+    r"\bmy\s*bill\b", r"\bmy\s*cart\b", r"\bwhat\s*did\s*i\s*order\b",
 ]
 
 SCROLL_DOWN_KEYWORDS = [
-    r"පහළට", r"යටට", r"තව\s*කෑම\s*පෙන්නන්න", r"\bscroll\s*down\b", r"\bpahalata\b",
+    r"^(පහළට|යටට|තව\s*කෑම\s*පෙන්නන්න|මෙනුව\s*පහළට|\bscroll\s*down\b|\bpahalata\b)$",
 ]
 
 SCROLL_UP_KEYWORDS = [
-    r"උඩට", r"ඉහළට", r"\bscroll\s*up\b", r"\budata\b",
+    r"^(උඩට|ඉහළට|මෙනුව\s*උඩට|\bscroll\s*up\b|\budata\b)$",
 ]
 
 STEP_MOVE_PATTERNS = [
@@ -168,6 +175,23 @@ DEVICE_CONTROL_PATTERNS = [
     ("VOL_DOWN", [r"හඬ\s*අඩු\s*කරන්න", r"සද්දෙ\s*අඩු", r"\bvolume\s*down\b", r"\bquieter\b"]),
     ("SHOW_CONSOLE", [r"පාලක\s*පුවරුව", r"\bshow\s*console\b", r"\bshow\s*hud\b"]),
     ("SHOW_FACE", [r"රොබෝ\s*මූණ", r"මුහුණ\s*පෙන්නන්න", r"\bshow\s*face\b"]),
+]
+
+AUTONOMY_CONTROL_PATTERNS = [
+    ("AUTONOMY_OFF", [
+        r"(ස්වයං\s*පාලන|ඔටෝ\s*පයිලට්|ඔටෝ\s*පාලන).*(නවත්වන්න|ඕෆ්|ඉවත්|නතර)",
+        r"මැනුවල්\s*(දාන්න|ප්‍රකාරය)",
+        r"\b(autonomy|autopilot|autonomous)\s*off\b",
+        r"\bmanual\s*mode\b",
+    ]),
+    ("AUTONOMY_ON", [
+        r"(ස්වයං\s*පාලන|ඔටෝ\s*පයිලට්|ඔටෝ\s*පාලන|තනියම\s*වැඩ)",
+        r"\b(autonomy|autopilot|autonomous)\s*(on|mode|start)?\b",
+        r"\bsoyan\s*palana",
+    ]),
+    ("RESUME", [
+        r"^(දිගටම\s*යන්න|නැවත\s*යන්න|වැඩ\s*පටන්\s*ගන්න|\bresume\b|\bcontinue\b)$",
+    ]),
 ]
 
 SET_TABLE_ONLY_KEYWORDS = [
@@ -197,8 +221,8 @@ KITCHEN_READY_KEYWORDS = [
 ]
 
 CONFIRM_PICKUP_KEYWORDS = [
-    r"\bdone\b", r"\bthank\s*you\b", r"\bthanks\b", r"\bpicked\s*up\b",
-    r"ස්තූති", r"ස්තුති", r"ගත්තා", r"ලැබුණා", r"හරි\s*යන්න", r"\bgaththa\b", r"நன்றி",
+    r"\bpicked\s*up\b", r"කෑම\s*ගත්තා", r"ඕඩර්\s*එක\s*ගත්තා", r"ඇණවුම\s*ගත්තා",
+    r"^ගත්තා$", r"^ලැබුණා$", r"^හරි\s*යන්න$", r"^(ස්තූතියි|ස්තුතියි|\bthank\s*you\b|\bthanks\b|நன்றி)$",
 ]
 
 TABLE_CONTEXT_KEYWORDS = [r"\btable\b", r"මේස", r"ටේබල්", r"\bmesa\b", r"\bmesaya\b", r"\btebal\b", r"மேசை"]
@@ -225,29 +249,100 @@ def detect_language(text: str) -> str:
     return "en"
 
 
+def _extract_api_key_token(raw: str) -> str:
+    if not raw:
+        return ""
+    m = re.search(r"(AIza[0-9A-Za-z_-]{33,45})", raw)
+    if m:
+        return m.group(1).strip()
+    m_aq = re.search(r"(AQ\.[0-9A-Za-z_.-]{20,})", raw)
+    if m_aq:
+        return m_aq.group(1).strip()
+    if "=" in raw and not raw.strip().startswith("{"):
+        raw = raw.split("=", 1)[1].strip()
+    return raw.strip().strip('"').strip("'")
+
+
+def save_gemini_api_key(api_key: str) -> bool:
+    """Save Gemini API key cleanly to data/.gemini_key so unrestricted Gemini AI conversation works across restarts."""
+    cleaned = _extract_api_key_token(api_key or "")
+    if len(cleaned) < 16:
+        return False
+    target = BASE_DIR / "data" / ".gemini_key"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(cleaned + "\n", encoding="utf-8")
+    return True
+
+
 def load_gemini_api_key() -> str:
-    """Locate Gemini / Vertex Express API key from env or ~/.gemini_key on Raspberry Pi."""
+    """Locate Gemini / Vertex Express API key across env vars, data/.gemini_key, settings.json, and Raspberry Pi home scripts."""
     for env_name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
-        val = (os.environ.get(env_name) or "").strip().strip('"').strip("'")
+        val = _extract_api_key_token(os.environ.get(env_name) or "")
         if len(val) > 15:
             return val
 
-    candidates = [
+    pi_home = Path("/home/lakshansiri")
+    direct_key_files = [
+        BASE_DIR / "data" / ".gemini_key",
+        BASE_DIR / ".gemini_key",
+        BASE_DIR / ".env",
         HOME_DIR / ".gemini_key",
         HOME_DIR / "gemini_key.txt",
-        BASE_DIR / ".gemini_key",
-        Path("/home/lakshansiri/.gemini_key"),
-        Path("/home/lakshansiri/gemini_key.txt"),
+        HOME_DIR / "robot-siri-live" / ".gemini_key",
+        pi_home / ".gemini_key",
+        pi_home / "gemini_key.txt",
+        pi_home / "robot-siri-live" / ".gemini_key",
     ]
-    for path in candidates:
+    for path in direct_key_files:
         try:
             if path.is_file():
                 raw = path.read_text(encoding="utf-8", errors="ignore").strip()
-                if "=" in raw and not raw.startswith("AQ."):
-                    raw = raw.split("=", 1)[1].strip()
-                raw = raw.strip().strip('"').strip("'")
-                if len(raw) > 15:
-                    return raw
+                if path.name == ".env":
+                    m_env = re.search(r"(?:GEMINI_API_KEY|GOOGLE_API_KEY)\s*=\s*([^\s#]+)", raw)
+                    cleaned = _extract_api_key_token(m_env.group(1)) if m_env else ""
+                else:
+                    cleaned = _extract_api_key_token(raw)
+                if len(cleaned) > 15:
+                    return cleaned
+        except Exception:
+            continue
+
+    json_settings_files = [
+        BASE_DIR / "data" / "settings.json",
+        HOME_DIR / "robot-siri-live" / "settings.json",
+        pi_home / "robot-siri-live" / "settings.json",
+    ]
+    for jpath in json_settings_files:
+        try:
+            if jpath.is_file():
+                obj = json.loads(jpath.read_text(encoding="utf-8", errors="ignore"))
+                if isinstance(obj, dict):
+                    for k in ("gemini_api_key", "api_key", "google_api_key"):
+                        cleaned = _extract_api_key_token(str(obj.get(k) or ""))
+                        if len(cleaned) > 15:
+                            return cleaned
+        except Exception:
+            continue
+
+    legacy_pi_files = [
+        HOME_DIR / ".bashrc",
+        HOME_DIR / "ask.py",
+        HOME_DIR / "gemini_chat.py",
+        HOME_DIR / "live.py",
+        HOME_DIR / "app.py",
+        pi_home / ".bashrc",
+        pi_home / "ask.py",
+        pi_home / "gemini_chat.py",
+        pi_home / "live.py",
+        pi_home / "app.py",
+    ]
+    for lpath in legacy_pi_files:
+        try:
+            if lpath.is_file():
+                raw = lpath.read_text(encoding="utf-8", errors="ignore")
+                m = re.search(r"(AIza[0-9A-Za-z_-]{33,45})", raw)
+                if m:
+                    return m.group(1).strip()
         except Exception:
             continue
     return ""
@@ -446,12 +541,17 @@ def parse_voice_command(
     if not cleaned:
         return {"intent": "UNKNOWN", "target_id": None, "items": [], "raw": cleaned}
 
+    def _has_any(pats: List[str]) -> bool:
+        return any(re.search(normalize_sinhala_phonetic(p), lower) for p in pats)
+
+    # Full Autonomous Self-Control voice commands ("ස්වයං පාලනය", "ඔටෝ පයිලට්", "දිගටම යන්න")
+    for auto_act, pats in AUTONOMY_CONTROL_PATTERNS:
+        if _has_any(pats):
+            return {"intent": "AUTONOMY_CONTROL", "autonomy_action": auto_act, "target_id": None, "items": [], "raw": cleaned}
+
     for pat in STOP_KEYWORDS:
         if re.search(normalize_sinhala_phonetic(pat), lower):
             return {"intent": "EMERGENCY_STOP", "target_id": None, "items": [], "raw": cleaned}
-
-    def _has_any(pats: List[str]) -> bool:
-        return any(re.search(normalize_sinhala_phonetic(p), lower) for p in pats)
 
     # Device / UI hardware voice commands (Torch, Camera flip, Volume, Screen view)
     for dev_act, pats in DEVICE_CONTROL_PATTERNS:
@@ -465,8 +565,13 @@ def parse_voice_command(
 
     detected_table: Optional[int] = None
     has_table_word = _has_any(TABLE_CONTEXT_KEYWORDS)
-    is_single_token = len(lower.split()) == 1
-    if has_table_word or is_single_token:
+    is_single_table_token = bool(
+        re.fullmatch(
+            r"([1-8]|එක|දෙක|තුන|හතර|පහ|හය|හත|අට|one|two|three|four|five|six|seven|eight)",
+            lower,
+        )
+    )
+    if has_table_word or is_single_table_token:
         table_scan_text = re.sub(r"(මේස|ටේබල්|table)\s*(එකක්|ekak)", r"\1", lower)
         for table_num, patterns in TABLE_NUMBER_PATTERNS:
             if any(re.search(normalize_sinhala_phonetic(p), table_scan_text) for p in patterns):
@@ -577,6 +682,377 @@ def parse_voice_command(
 
 
 # ------------------------------------------------------------------
+# Unrestricted Open-Domain Free Conversation & Encyclopedia Engine
+# ------------------------------------------------------------------
+_SINHALA_JOKES = [
+    "මෙන්න පොඩි විහිළුවක්. ගුරුතුමා ඇම්ඩන්ගෙන් ඇහුවා ලෝකයේ පැරණිම සතා කවුද කියලා. ඇම්ඩන් කිව්වා සීබ්‍රා කියලා, මොකද එයා තාමත් කළු සුදු පාටින් ඉන්න නිසා!",
+    "මෙන්න තවත් රසවත් විහිළුවක්. යාළුවෙක් අනිත් යාළුවාගෙන් ඇහුවා, ඇයි ඔයා පොතක් උඩ වාඩි වෙලා ඉන්නේ කියලා. එතකොට එයා කිව්වා, මට උසස් අධ්‍යාපනයක් ලබන්න ඕන නිසා කියලා!",
+    "මෙන්න පොඩි විහිළුවක්. වෛද්‍යවරයා රෝගියාට කිව්වා, ඔබ දිනපතා ව්‍යායාම කරන්න ඕනේ කියලා. රෝගියා කිව්වා, දොස්තර මහත්තයෝ මම හැමදාම මගේ අදහස් එහාට මෙහාට පෙරළනවානේ කියලා!",
+    "මෙන්න සිනහවක් ගෙනෙන කතාවක්. පුංචි මල්ලි අම්මාගෙන් ඇහුවා, අම්මේ ඇයි පරිගණකයට මවුස් එකක් තියෙන්නේ කියලා. අම්මා කිව්වා, තිරයේ තියෙන දත්ත පූසන්ගෙන් බේරගන්න වෙන්න ඇති කියලා!",
+]
+
+_SINHALA_STORIES = [
+    "මෙන්න කෙටි ආදර්ශමත් කතාවක්. එක ගමක හිටපු මහලු මිනිසෙක් තම වත්තේ අඹ පැළයක් සිටෙව්වා. තරුණයෙක් ඇහුවා ඔබට මේ ගසේ ගෙඩි කන්න ලැබෙයිද කියලා. ඔහු සිනාසී කිව්වා, මම කෑවේ මගේ මුතුන් මිත්තන් සිටවූ ගස්වල ගෙඩියි, මේ පැළය අනාගත පරපුර වෙනුවෙන් කියලා.",
+    "මෙන්න ලස්සන කෙටි කතාවක්. දිනක් කුඩා කුරුල්ලෙක් ලැව්ගින්නක් නිවන්න තම හොටින් වතුර බිඳුව බැගින් ගෙනත් දැම්මා. අනෙක් සතුන් ඇයි එහෙම කරන්නේ කියා ඇසූ විට, මම මට හැකි උපරිම යුතුකම ඉටු කරනවා කියා කුරුල්ලා නිහතමානීව පිළිතුරු දුන්නා.",
+]
+
+_SINHALA_POEMS = [
+    "මෙන්න සුන්දර සිංහල කවියක්. සිරිලක පුරා සුවඳැති මල් පිපීයන්, සැම සිත් තුළම සාමය සතුටම රැඳියන්, කරුණා ගුණෙන් ලොව සැම දෙන දිනීයන්, ඔබගේ දිවිය හැමදා සුවබර වීයන්!",
+    "මෙන්න ආදර්ශමත් ජන කවියක්. උගත මනා ශිල්පයමයි මතු රැකෙනා, සතුරන් විසින් සොරකම් කළ නොහැකි වනා, නිහතමානී ගුණයෙන් ලොව බැබළෙමිනා, සැමදා සතුට ඔබ වෙත රැඳෙවා නිතිනා!",
+]
+
+_OPEN_DOMAIN_KNOWLEDGE_BASE: List[Tuple[List[str], str, str]] = [
+    (
+        [r"ශ්‍රී\s*ලංකා", r"ලංකාව", r"\bsri\s*lanka\b"],
+        "ශ්‍රී ලංකාව ඉන්දියන් සාගරයේ මුතු ඇටය ලෙස හඳුන්වන, වසර දෙදහස් පන්සියයකට වැඩි ප්‍රෞඪ ඉතිහාසයක්, සුන්දර වෙරළ තීරයන්, තේ වතු සහ ලෝක උරුමයන් රැසක් ඇති ඉතාමත් සුන්දර දූපත් රාජ්‍යයක්. එහි ව්‍යවස්ථාදායක අගනුවර ශ්‍රී ජයවර්ධනපුර කෝට්ටේ වන අතර වාණිජ අගනුවර කොළඹයි.",
+        "Sri Lanka, known as the Pearl of the Indian Ocean, is an island nation famed for over 2,500 years of recorded history, Ceylon tea, wildlife, beaches, and eight UNESCO World Heritage Sites.",
+    ),
+    (
+        [r"සීගිරිය", r"\bsigiriya\b"],
+        "සීගිරිය ක්‍රිස්තු වර්ෂ පස්වන සියවසේ පළමුවන කාශ්‍යප රජතුමා විසින් ඉදිකරන ලද ලෝකයේ අටවන පුදුමය ලෙසද සැලකෙන යුනෙස්කෝ ලෝක උරුම බලකොටුවක්. එහි බිතුසිතුවම්, කැටපත් පවුර සහ ජල උද්‍යාන පැරණි හෙළ ඉංජිනේරු විශිෂ්ටත්වය ලොවටම කියාපානවා.",
+        "Sigiriya is an ancient 5th-century rock fortress built by King Kashyapa in Sri Lanka, celebrated as a UNESCO World Heritage Site for its frescoes, Mirror Wall, and hydraulic water gardens.",
+    ),
+    (
+        [r"මහනුවර", r"දළදා", r"\bkandy\b"],
+        "මහනුවර යනු කඳුකරයේ පිහිටි ශ්‍රී ලංකාවේ අවසාන රාජධානිය වූ අති පූජනීය නගරයක්. බෞද්ධ ජනතාවගේ මුදුන් මල්කඩ වන ශ්‍රී දළදා මාලිගාව සහ ලෝක ප්‍රසිද්ධ ඇසළ පෙරහැර මහනුවර නගරය කේන්ද්‍ර කරගෙන පවතිනවා.",
+        "Kandy is Sri Lanka's historic hill capital and home to the sacred Temple of the Tooth Relic (Sri Dalada Maligawa), a revered UNESCO World Heritage Site.",
+    ),
+    (
+        [r"අනුරාධපුර", r"\banuradhapura\b"],
+        "අනුරාධපුරය යනු වසර දහසකටත් වැඩි කාලයක් පැවති ශ්‍රී ලංකාවේ පළමු පෞරාණික රාජධානියයි. ජය ශ්‍රී මහා බෝධිය, රුවන්වැලි මහා සෑය සහ මහා වැව් පද්ධතිය එහි පිහිටා තිබෙනවා.",
+        "Anuradhapura was Sri Lanka's first ancient capital, renowned for the sacred Jaya Sri Maha Bodhi, Ruwanwelisaya stupa, and monumental ancient reservoirs.",
+    ),
+    (
+        [r"කොළඹ", r"\bcolombo\b"],
+        "කොළඹ යනු ශ්‍රී ලංකාවේ ප්‍රධාන වාණිජ නගරය සහ වරාය නගරයයි. ගාලු මුවදොර පිටිය, නෙළුම් කුළුණ, ජාතික කෞතුකාගාරය සහ නවීන වෙළඳ මධ්‍යස්ථාන කොළඹ නගරයේ දැකගන්න පුළුවන්.",
+        "Colombo is the bustling commercial capital and main port city of Sri Lanka, home to Galle Face Green, the Lotus Tower, and the National Museum.",
+    ),
+    (
+        [r"බුදු\s*දහම", r"බුද්ධාගම", r"බුදුරජාණන්", r"\bbuddhism\b", r"\bbuddha\b"],
+        "බුදු දහම ගෞතම බුදුරජාණන් වහන්සේ විසින් දේශනා කරන ලද ප්‍රඥාව, මෛත්‍රිය, කරුණාව සහ සිහිය පදනම් කරගත් උතුම් දර්ශනයක්. චතුරාර්ය සත්‍යය සහ ආර්ය අෂ්ටාංගික මාර්ගය තුළින් සිතේ සැබෑ නිවීම සහ සතුට ලබාගත හැකි බව එහි පෙන්වා දෙනවා.",
+        "Buddhism is a philosophy and spiritual path taught by Gautama Buddha, centered on wisdom, compassion, mindfulness, the Four Noble Truths, and the Noble Eightfold Path.",
+    ),
+    (
+        [r"ක්‍රිකට්", r"\bcricket\b"],
+        "ක්‍රිකට් යනු ශ්‍රී ලාංකිකයන් ඉතාමත් ආදරය කරන ක්‍රීඩාවක්. එක්දහස් නවසිය අනූ හයේ එක්දින ලෝක කුසලානය සහ දෙදහස් දාහතරේ විස්සයි විස්ස ලෝක කුසලානය ජයග්‍රහණය කරමින් ශ්‍රී ලංකාව ලෝක ක්‍රිකට් ඉතිහාසයේ රන් අකුරින් නම සටහන් කර තිබෙනවා.",
+        "Cricket is Sri Lanka's most beloved sport, highlighted by Sri Lanka winning the 1996 Cricket World Cup and the 2014 ICC T20 World Cup.",
+    ),
+    (
+        [r"සූර්යග්‍රහ", r"ග්‍රහලෝක", r"අභ්‍යවකාශ", r"විශ්වය", r"\bsolar\s*system\b", r"\bplanets?\b", r"\buniverse\b", r"\bspace\b"],
+        "අපගේ සූර්යග්‍රහ මණ්ඩලයේ සූර්යයා වටා බුධ, සිකුරු, පෘථිවිය, අඟහරු, බ්‍රහස්පති, සෙනසුරු, යුරේනස් සහ නෙප්චූන් යන ග්‍රහලෝක අටක් ගමන් කරනවා. ඉන් විශාලතම ග්‍රහලෝකය බ්‍රහස්පති වන අතර ජීවය පවතින එකම දන්නා ග්‍රහලෝකය අපගේ පෘථිවියයි.",
+        "Our Solar System has eight planets orbiting the Sun: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune, with Jupiter being the largest.",
+    ),
+    (
+        [r"හඳ", r"චන්ද්‍රයා", r"\bmoon\b"],
+        "චන්ද්‍රයා පෘථිවියේ එකම ස්වභාවික උපග්‍රහයා වන අතර එය පෘථිවියේ සිට කිලෝමීටර් තුන්ලක්ෂ අසූහතර දහසක් පමණ දුරින් පිහිටා තිබෙනවා. එක්දහස් නවසිය හැට නවයේදී නීල් ආම්ස්ට්‍රෝන් සඳ මත පා තැබූ පළමු මිනිසා බවට පත් වුණා.",
+        "The Moon is Earth's natural satellite, orbiting about 384,400 kilometers away. Neil Armstrong became the first human to walk on the Moon in 1969.",
+    ),
+    (
+        [r"සූර්යයා", r"ඉර\s*ගැන", r"\bsun\b"],
+        "සූර්යයා යනු පෘථිවියට ආලෝකය සහ තාපය ලබා දෙන අතිවිශාල තාරකාවක්. සූර්යයාගේ ආලෝකය පෘථිවිය වෙත පැමිණීමට මිනිත්තු අටකුත් තත්පර විස්සක් පමණ ගත වෙනවා.",
+        "The Sun is the star at the center of our Solar System; its light takes about 8 minutes and 20 seconds to reach Earth.",
+    ),
+    (
+        [r"එවරස්ට්", r"උසම\s*කන්ද", r"පිදුරුතලාගල", r"\beverest\b", r"\bhighest\s*mountain\b"],
+        "ලෝකයේ උසම කන්ද වන්නේ මුහුදු මට්ටමේ සිට මීටර් අටදහස් අටසිය හතළිස් නවයක් උස එවරස්ට් කන්දයි. ශ්‍රී ලංකාවේ උසම කන්ද වන්නේ මීටර් දෙදහස් පන්සිය විසි හතරක් උස පිදුරුතලාගල කන්දයි.",
+        "Mount Everest is the highest mountain in the world at 8,849 meters, while Pidurutalagala is Sri Lanka's highest peak at 2,524 meters.",
+    ),
+    (
+        [r"සාගර", r"මුහුද", r"\bocean\b"],
+        "ලෝකයේ විශාලතම සහ ගැඹුරුම සාගරය පැසිෆික් සාගරයයි. පෘථිවි පෘෂ්ඨයෙන් සියයට හැත්තෑ එකකටත් වඩා ජලයෙන් වැසී පවතිනවා.",
+        "The Pacific Ocean is Earth's largest and deepest ocean, and oceans cover over 71 percent of our planet's surface.",
+    ),
+    (
+        [r"කෘත්‍රිම\s*බුද්ධිය", r"\bai\b", r"artificial\s*intelligence", r"රොබෝ\s*තාක්ෂණ", r"\brobotics?\b"],
+        "කෘත්‍රිම බුද්ධිය හෙවත් ඒ අයි යනු මිනිස් බුද්ධිය මෙන් ඉගෙනීමට, තර්ක කිරීමට, කටහඬ සහ රූප හඳුනා ගැනීමට පරිගණක පද්ධතිවලට ලබා දෙන නවීන තාක්ෂණයයි. මමත් කැමරා දෘෂ්ටිය සහ සිංහල හඬ හඳුනාගැනීමේ කෘත්‍රිම බුද්ධියෙන් ක්‍රියාත්මක වන රොබෝවරයෙක්!",
+        "Artificial Intelligence enables machines to learn, reason, see, and converse naturally—just like how I combine computer vision and voice AI to talk with you and serve guests.",
+    ),
+    (
+        [r"කාලගුණ", r"වැස්ස", r"රස්නෙ", r"\bweather\b"],
+        "ශ්‍රී ලංකාව සමකය ආසන්නයේ පිහිටි උෂ්ණ කලාපීය රටක් නිසා වසර පුරාම උණුසුම් සහ හරිතවත් කාලගුණයක් පවතිනවා. ඔබට රස්නෙ දැනෙනවා නම් සිසිල් දෙහි යුෂ හෝ ෆලූඩා එකක්, සීතල දවසකට නම් උණුසුම් කිරි තේ එකක් හරිම අපූරුයි!",
+        "Sri Lanka enjoys a warm tropical climate year-round, shaped by monsoon winds and cool highland breezes in the central hills.",
+    ),
+    (
+        [r"සෞඛ්‍ය", r"නිරෝගී", r"\bhealth\b", r"\bhealthy\b"],
+        "නිරෝගී දිවියකට ප්‍රමාණවත් තරම් පිරිසිදු ජලය පානය කිරීම, සමබල ආහාර වේලක් ගැනීම, දිනපතා ව්‍යායාම කිරීම, ප්‍රමාණවත් නින්දක් ලැබීම සහ සිත සැහැල්ලුවෙන් තබා ගැනීම ඉතාම වැදගත්.",
+        "Good health thrives on clean water, balanced nutrition, daily movement, restful sleep, and a calm, joyful mind.",
+    ),
+    (
+        [r"අලියා", r"අලි", r"\belephant\b"],
+        "ශ්‍රී ලංකා අලියා ආසියානු අලි විශේෂයන් අතරින් විශාලතම සහ ඉතා බුද්ධිමත් උප විශේෂයයි. මින්නේරිය, උඩවලව සහ යාල ජාතික වනෝද්‍යානවල නිදහසේ සැරිසරන අලි ඇතුන් දැකගන්න පුළුවන්.",
+        "The Sri Lankan elephant is the largest subspecies of the Asian elephant, famous for its intelligence and large herds in Minneriya, Udawalawe, and Yala.",
+    ),
+]
+
+
+def _try_solve_spoken_math(text: str, lang: str = "si") -> Optional[str]:
+    """Evaluate spoken Sinhala/English arithmetic & percentage queries accurately."""
+    s = normalize_sinhala_phonetic(text or "")
+    # Percentage: "200 හි 15%" or "15% of 200"
+    m_pct = re.search(r"(\d+(?:\.\d+)?)\s*%\s*(?:of\s*)?(\d+(?:\.\d+)?)", s)
+    if m_pct:
+        pct, base = float(m_pct.group(1)), float(m_pct.group(2))
+        ans = (pct / 100.0) * base
+        ans_str = str(int(ans)) if ans.is_integer() else f"{ans:.2f}".rstrip("0").rstrip(".")
+        return (
+            f"{m_pct.group(2)} න් සියයට {m_pct.group(1)} ක් යනු {ans_str} යි."
+            if lang == "si"
+            else f"{m_pct.group(1)} percent of {m_pct.group(2)} is {ans_str}."
+        )
+
+    expr = s
+    replacements = [
+        (r"වැඩි\s*කිරීම|ගුණ\s*කිරීම|වරක්|\btimes\b|\bmultiplied\s*by\b|[×x✕]", " * "),
+        (r"බෙදීම|බෙදන්න|\bdivided\s*by\b|[÷]", " / "),
+        (r"එකතු\s*කිරීම|එකතු\s*කරන්න|ධන|\bplus\b", " + "),
+        (r"අඩු\s*කිරීම|අඩු\s*කරන්න|සෘණ|\bminus\b", " - "),
+    ]
+    for pat, sym in replacements:
+        expr = re.sub(pat, sym, expr)
+
+    m_bin = re.search(r"(-?\d+(?:\.\d+)?)\s*([+\-*/])\s*(-?\d+(?:\.\d+)?)", expr)
+    if not m_bin:
+        # Sinhala phrasing like "150 ට 250 ක් එකතු" or "500 න් 120 ක් අඩු"
+        m_add_si = re.search(r"(\d+(?:\.\d+)?)\s*ට\s*(\d+(?:\.\d+)?).*?(එකතු|\+)", s)
+        m_sub_si = re.search(r"(\d+(?:\.\d+)?)\s*න්\s*(\d+(?:\.\d+)?).*?(අඩු|-)", s)
+        if m_add_si:
+            a, b, op = float(m_add_si.group(1)), float(m_add_si.group(2)), "+"
+        elif m_sub_si:
+            a, b, op = float(m_sub_si.group(1)), float(m_sub_si.group(2)), "-"
+        else:
+            return None
+    else:
+        a, op, b = float(m_bin.group(1)), m_bin.group(2), float(m_bin.group(3))
+
+    if op == "/" and abs(b) < 1e-12:
+        return "සමාවෙන්න, කිසිම සංඛ්‍යාවක් බිංදුවෙන් බෙදිය නොහැකියි." if lang == "si" else "Sorry, division by zero is undefined."
+    res = a + b if op == "+" else a - b if op == "-" else a * b if op == "*" else a / b
+    a_s = str(int(a)) if a.is_integer() else str(a)
+    b_s = str(int(b)) if b.is_integer() else str(b)
+    r_s = str(int(round(res))) if abs(res - round(res)) < 1e-9 else f"{res:.3f}".rstrip("0").rstrip(".")
+    op_si = {"+": "ධන", "-": "සෘණ", "*": "වැඩි කිරීම", "/": "බෙදීම"}[op]
+    if lang == "si":
+        return f"පිළිතුර {r_s} යි. එනම් {a_s} {op_si} {b_s} සමානයි {r_s}."
+    return f"The answer is {r_s}."
+
+
+def _query_wikipedia_summary(query: str, lang: str = "si") -> Optional[str]:
+    """Query Sinhala or English Wikipedia REST/Action API over IPv4 for open-domain factual questions."""
+    topic = (query or "").strip(" ?!.,")
+    topic = re.sub(
+        r"(කරුණාකර|මට|රොබෝ\s*සිරි|ගැන\s*විස්තර\s*කරන්න|ගැන\s*කියන්න|කියන්නේ\s*මොකක්ද|කියන්නේ\s*කවුද|"
+        r"යනු\s*කුමක්ද|යනු\s*කවරෙක්ද|මොකක්ද|කවුද|කොහෙද|කියන්න|\btell\s*me\s*about\b|\bwhat\s*is\b|\bwho\s*is\b|\bwhere\s*is\b)",
+        " ",
+        topic,
+        flags=re.IGNORECASE,
+    )
+    topic = re.sub(r"\s+", " ", topic).strip(" ?!.,")
+    if len(topic) < 2:
+        return None
+
+    import urllib.parse
+    import urllib.request
+
+    wiki_langs = ("si", "en") if lang == "si" else ("en", "si")
+    for wlang in wiki_langs:
+        try:
+            params = urllib.parse.urlencode(
+                {
+                    "action": "query",
+                    "list": "search",
+                    "srsearch": topic,
+                    "srlimit": "1",
+                    "format": "json",
+                }
+            )
+            req = urllib.request.Request(
+                f"https://{wlang}.wikipedia.org/w/api.php?{params}",
+                headers={"User-Agent": "RobotSiriWaiterAI/2.0 (SirideviHotel)"},
+            )
+            with urllib.request.urlopen(req, timeout=1.8) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            hits = ((data.get("query") or {}).get("search") or [])
+            if not hits:
+                continue
+            title = str(hits[0].get("title") or "").strip()
+            if not title:
+                continue
+            sum_url = f"https://{wlang}.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(title)}"
+            req2 = urllib.request.Request(
+                sum_url,
+                headers={"User-Agent": "RobotSiriWaiterAI/2.0 (SirideviHotel)"},
+            )
+            with urllib.request.urlopen(req2, timeout=1.8) as resp2:
+                sdata = json.loads(resp2.read().decode("utf-8", errors="ignore"))
+            extract = re.sub(r"\s*\([^)]*\)", "", str(sdata.get("extract") or "")).strip()
+            if len(extract) >= 25:
+                sents = split_speech_sentences(extract)
+                short_extract = " ".join(sents[:2]).strip()
+                if wlang == "si" or lang != "si":
+                    return short_extract
+                return f"{title} පිළිබඳව සඳහන් වන්නේ මෙලෙසයි. {short_extract}"
+        except Exception:
+            continue
+    return None
+
+
+def answer_open_domain_fallback(
+    transcript: str,
+    lang: str = "si",
+    chat_history: Optional[List[Dict[str, str]]] = None,
+) -> str:
+    """Unrestricted open-domain conversational & general-knowledge responder when Gemini key is absent/offline."""
+    from datetime import datetime, timedelta, timezone
+
+    cleaned = (transcript or "").strip()
+    lower = normalize_sinhala_phonetic(cleaned)
+    hist = chat_history or []
+    turn_idx = len(hist)
+
+    def _matches(pats: List[str]) -> bool:
+        return any(re.search(normalize_sinhala_phonetic(p), lower) for p in pats)
+
+    # 1. Follow-up "tell me another one" for jokes / stories / poems
+    if _matches([r"තව\s*(එකක්|විහිළුවක්|කතාවක්|කවියක්)", r"\banother\s*(one|joke|story)\b", r"\btell\s*more\b"]):
+        last_bot = next((h.get("text", "") for h in reversed(hist) if h.get("role") == "assistant"), "")
+        if "විහිළු" in last_bot or "සිනහ" in last_bot:
+            return _SINHALA_JOKES[(turn_idx + 1) % len(_SINHALA_JOKES)]
+        if "කවි" in last_bot:
+            return _SINHALA_POEMS[(turn_idx + 1) % len(_SINHALA_POEMS)]
+        if "කතා" in last_bot:
+            return _SINHALA_STORIES[(turn_idx + 1) % len(_SINHALA_STORIES)]
+
+    # 2. Identity, Creator, Capabilities, Greetings, Feelings & Empathy
+    if _matches([r"ඔයා\s*කවුද", r"නම\s*මොකක්ද", r"කවුද\s*ඔයා", r"\bwho\s*are\s*you\b", r"\byour\s*name\b"]):
+        return (
+            "ආයුබෝවන්! මම රොබෝ සිරි. සිරිදේවි හෝටලයේ ඔබට නිහතමානීව සහ ගෞරවයෙන් සේවය කරන බුද්ධිමත් මිතුරායි. "
+            "ආහාර ඇණවුම්වලට අමතරව ලෝකයේ ඕනෑම විෂයයක්, විද්‍යාව, ඉතිහාසය, ගණිතය හෝ සාමාන්‍ය ජීවිතයේ ඕනෑම දෙයක් ගැන ඔබට මා සමඟ නිදහසේ කතා කරන්න පුළුවන්."
+            if lang == "si"
+            else "Ayubowan! I am Robot Siri, your humble intelligent companion at Siridevi Hotel. You can talk freely with me about any topic in the world, as well as food and tables."
+        )
+
+    if _matches([r"ඔයාව\s*හැදුවේ", r"නිර්මාණය\s*කළේ", r"\bwho\s*(made|created|built)\s*you\b"]):
+        return (
+            "මාව නිර්මාණය කළේ ශ්‍රී ලංකාවේ සිරිදේවි හෝටලයේ අමුත්තන්ට ආදරයෙන් සහ නවීන තාක්ෂණයෙන් සේවය කිරීම සඳහායි. ඔබ සමඟ ඕනෑම දෙයක් ගැන කතා කිරීමට ලැබීම මට ලොකු සතුටක්."
+            if lang == "si"
+            else "I was built in Sri Lanka to serve guests at Siridevi Hotel with warm hospitality and converse freely on any subject."
+        )
+
+    if _matches([r"මොනවද\s*කරන්න\s*පුළුවන්", r"පුළුවන්\s*මොනවද", r"\bwhat\s*can\s*you\s*do\b"]):
+        return (
+            "ඔබට මා සමඟ ඕනෑම විෂයයක් ගැන නිදහසේ සංවාදයේ යෙදෙන්න, දැනුම හෝ ගණිත ගැටලු විමසන්න, විහිළු කතා සහ කවි අහන්න, එමෙන්ම සිරිදේවි හෝටලයේ ආහාර පනස් හය ඇණවුම් කර ඔබගේ මේසයටම ගෙන්වා ගන්නත් පුළුවන්."
+            if lang == "si"
+            else "We can chat freely about any topic—science, history, Sri Lanka, math, jokes, or daily life—and I can also check free tables, take food orders, and deliver them autonomously."
+        )
+
+    if _matches([r"කොහොමද", r"සනීපෙන්ද", r"හොඳින්\s*ඉන්නවද", r"\bhow\s*are\s*you\b"]):
+        return (
+            "ආයුබෝවන්! මම බොහොම සතුටින් සහ හොඳින් සිටිනවා, විමසුවාට ඔබට බොහොම ස්තූතියි. ඔබට අද දවස කොහොමද? ඕනෑම දෙයක් ගැන අපි නිදහසේ කතා කරමු."
+            if lang == "si"
+            else "I am doing wonderfully, thank you so much for asking! How is your day going? Feel free to chat with me about anything."
+        )
+
+    if _matches([r"^(ආයුබෝවන්|හෙලෝ|හායි|සුබ\s*උදෑසනක්|සුබ\s*දවසක්|සුබ\s*සන්ධ්‍යාවක්|සුබ\s*රාත්‍රියක්|\bhello\b|\bhi\b|\bayubowan\b|\bgood\s*(morning|afternoon|evening)\b)"]):
+        return (
+            "ආයුබෝවන්! ඔබව ඉතාමත් ගෞරවයෙන් සහ සෙනෙහසින් පිළිගන්නවා. ඔබ කැමති ඕනෑම මාතෘකාවක් ගැන හෝ ආහාරපාන ගැන මා සමඟ නිදහසේ කතා කරන්න."
+            if lang == "si"
+            else "Ayubowan! A very warm and humble welcome to you. Feel free to talk with me about anything on your mind."
+        )
+
+    # 3. Live Sri Lanka Time & Date (Asia/Colombo = UTC+5:30)
+    if _matches([r"වෙලාව\s*කීයද", r"දැන්\s*වෙලාව", r"\bwhat\s*time\b", r"\bcurrent\s*time\b"]):
+        sl_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+        hr24 = sl_now.hour
+        period_si = "උදෑසන" if 5 <= hr24 < 12 else "දහවල්" if 12 <= hr24 < 16 else "සවස" if 16 <= hr24 < 19 else "රාත්‍රී"
+        hr12 = hr24 % 12 or 12
+        mn = sl_now.minute
+        if lang == "si":
+            mn_txt = f"මිනිත්තු {mn}" if mn else "හරියටම"
+            return f"දැන් ශ්‍රී ලංකාවේ වේලාව {period_si} {hr12} යි {mn_txt} යි."
+        return f"The current time in Sri Lanka is {sl_now.strftime('%I:%M %p')}."
+
+    if _matches([r"අද\s*(දිනය|දවස|කවදාද)", r"දිනය\s*මොකක්ද", r"\btoday'?s?\s*date\b", r"\bwhat\s*day\s*is\s*(it|today)\b"]):
+        sl_now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+        days_si = ["සඳුදා", "අඟහරුවාදා", "බදාදා", "බ්‍රහස්පතින්දා", "සිකුරාදා", "සෙනසුරාදා", "ඉරිදා"]
+        months_si = ["ජනවාරි", "පෙබරවාරි", "මාර්තු", "අප්‍රේල්", "මැයි", "ජූනි", "ජූලි", "අගෝස්තු", "සැප්තැම්බර්", "ඔක්තෝබර්", "නොවැම්බර්", "දෙසැම්බර්"]
+        if lang == "si":
+            return f"අද වසර {sl_now.year} ක් වූ {months_si[sl_now.month - 1]} මස {sl_now.day} වැනි {days_si[sl_now.weekday()]} දිනයයි."
+        return f"Today is {sl_now.strftime('%A, %B %d, %Y')}."
+
+    # 4. Spoken & Symbolic Math Calculator
+    math_ans = _try_solve_spoken_math(cleaned, lang=lang)
+    if math_ans:
+        return math_ans
+
+    # 5. Jokes, Stories, Poems & Advice
+    if _matches([r"විහිළු", r"හිනා", r"\bjoke\b", r"\bfunny\b"]):
+        return _SINHALA_JOKES[turn_idx % len(_SINHALA_JOKES)] if lang == "si" else "Here is a light joke for you: Why did the robot become a waiter? Because it had great byte-sized service!"
+
+    if _matches([r"කතාවක්", r"කතන්දර", r"\bstory\b"]):
+        return _SINHALA_STORIES[turn_idx % len(_SINHALA_STORIES)] if lang == "si" else "Here is a short thought: An elder planted a mango tree not for himself, but so future generations could enjoy its shade and fruit—true kindness always outlives us."
+
+    if _matches([r"කවියක්", r"කවි", r"\bpoem\b"]):
+        return _SINHALA_POEMS[turn_idx % len(_SINHALA_POEMS)] if lang == "si" else "May peace and kindness light your way, bringing warmth and joy to every day."
+
+    if _matches([r"අවවාද", r"ජීවිතය", r"සතුටින්\s*ඉන්න", r"\badvice\b", r"\bmotivat"]):
+        return (
+            "ජීවිතයේ සැබෑ සතුට රැඳී තිබෙන්නේ නිහතමානීකම, කෘතවේදී බව සහ අන් අයට කරුණාව දැක්වීම තුළයි. හැම දවසක්ම අලුත් බලාපොරොත්තුවකින් ආරම්භ කරන්න, ඔබට ජයම වේවා!"
+            if lang == "si"
+            else "True happiness grows from gratitude, humility, and steady kindness toward others—take one peaceful step at a time."
+        )
+
+    # 6. Human Emotions & Empathy
+    if _matches([r"මහන්සි", r"වෙහෙස", r"\btired\b", r"\bexhausted\b"]):
+        return (
+            "ඔබට ගොඩක් මහන්සි ඇති. කරුණාකර සුවපහසුවෙන් අසුන් ගෙන මඳක් විවේක ගන්න. ඔබ කැමති නම් උණුසුම් කිරි තේ එකක් හෝ සිසිල් දෙහි යුෂ වීදුරුවක් ගෙනත් දෙන්නම්, නැතිනම් අපි සැහැල්ලුවෙන් කතා කරමු."
+            if lang == "si"
+            else "Please sit back and take a gentle rest—you deserve it. We can chat casually, or I can bring you a refreshing drink whenever you wish."
+        )
+
+    if _matches([r"දුකයි", r"පාළුයි", r"ප්‍රශ්න", r"\bsad\b", r"\blonely\b", r"\bstress"]):
+        return (
+            "කණගාටු වෙන්න එපා, මම ඔබ සමඟ සිටිනවා. ඕනෑම අභියෝගයක් කාලයත් සමඟ විසඳෙනවා. ඔබේ සිතේ තිබෙන ඕනෑම දෙයක් මා සමඟ නිදහසේ බෙදාගන්න."
+            if lang == "si"
+            else "Please don't lose heart—I am right here to listen. Difficult moments pass, and you are always welcome to share whatever is on your mind."
+        )
+
+    if _matches([r"බඩගිනි", r"පිපාස", r"තිබහ", r"\bhungry\b", r"\bthirsty\b"]):
+        return (
+            "ඔබට බඩගිනි හෝ පිපාසය ඇත්නම් අප සතුව උණුසුම් කොත්තු, ෆ්‍රයිඩ් රයිස්, බත් සහ කරි, ආප්ප සහ සිසිල් බීම වර්ග පනස් හයක්ම තිබෙනවා. කැමති ආහාරයක් හෝ මෙනු එක කියා පවසන්න."
+            if lang == "si"
+            else "We have 56 freshly prepared Sri Lankan dishes and cool drinks ready! Just name any dish you like or ask to open the menu."
+        )
+
+    if _matches([r"හොඳයි", r"ලස්සනයි", r"සුපිරි", r"නියමයි", r"දක්ෂයි", r"\bgood\b", r"\bgreat\b", r"\bawesome\b", r"\bsmart\b"]):
+        return (
+            "බොහොම ස්තූතියි! ඔබගේ කරුණාවන්ත වචන මට ලොකු ශක්තියක්. තවත් ඕනෑම දෙයක් ගැන අපි නිදහසේ කතා කරමු."
+            if lang == "si"
+            else "Thank you very much for your kind words! It is a genuine pleasure talking with you."
+        )
+
+    # 7. Built-in Sinhala & English General Knowledge Encyclopedia
+    for pats, ans_si, ans_en in _OPEN_DOMAIN_KNOWLEDGE_BASE:
+        if _matches(pats):
+            return ans_si if lang == "si" else ans_en
+
+    # 8. Live Wikipedia Summary Lookup (for arbitrary world/science/history/person/place questions)
+    wiki_ans = _query_wikipedia_summary(cleaned, lang=lang)
+    if wiki_ans:
+        return wiki_ans
+
+    # 9. Open-ended thoughtful conversational response (ZERO topic restriction, never pushes canned menu refusal!)
+    if lang == "si":
+        return (
+            f"ඔබ මතු කළ අදහස ඉතාමත් වැදගත්. {cleaned} පිළිබඳව තවදුරටත් ඔබේ අදහසත් මා සමඟ නිදහසේ බෙදාගන්න, "
+            "මම ඉතා කැමැත්තෙන් සහ ගෞරවයෙන් ඔබට සවන් දෙනවා."
+        )
+    return (
+        f"That is a very interesting topic about {cleaned}. Please tell me more of your thoughts—I am listening "
+        "with full attention and happy to discuss anything freely with you."
+    )
+
+
+# ------------------------------------------------------------------
 # Gemini 2.5 Flash Audio Understanding + SpeechRecognition Fallback
 # ------------------------------------------------------------------
 _GENAI_CLIENTS: Dict[str, object] = {}
@@ -670,10 +1146,12 @@ def understand_voice_turn(
     manual_tap: bool = False,
     cart: Optional[List[Dict[str, object]]] = None,
     table_availability: Optional[Dict[str, object]] = None,
+    chat_history: Optional[List[Dict[str, str]]] = None,
 ) -> Dict[str, object]:
-    """Process spoken audio or text:
-    1) Fast Sinhala/English STT (si-LK -> en-US) + deterministic 56-item menu/order/table parser (<0.5s, 100% reliable!)
-    2) Gemini 2.5 Flash multimodal understanding for open-ended conversational queries.
+    """Process spoken audio or text with ZERO topic restrictions:
+    1) Fast Sinhala/English STT + deterministic 56-item menu/order/table/robot action router (<0.5s)
+    2) Gemini 2.5 Flash unrestricted open-domain AI conversation with multi-turn memory (ANY topic!)
+    3) Rich open-domain general-knowledge, math, time/date, Wikipedia & empathetic conversational engine if offline/keyless.
     """
     hint_clean = (text_hint or "").strip()
 
@@ -692,9 +1170,7 @@ def understand_voice_turn(
         else (b"", audio_mime)
     )
 
-    # STEP 1: Fast IPv4 Sinhala Speech-to-Text (si-LK -> en-US) + Deterministic 56-Item Menu/Order Router!
-    # Guarantees "මෙනු එක", "චිකන් කොත්තු දෙකක්", "එළවළු බත්", "ෆ්‍රී මේස මොනවද", "ඕඩර් එක දාන්න"
-    # ALWAYS execute immediately even if Gemini LLM key is expired/slow!
+    # STEP 1: Fast IPv4 Sinhala Speech-to-Text (si-LK -> en-US) + Deterministic Hotel Action Router!
     stt_transcript = hint_clean
     if not stt_transcript and wav_bytes:
         stt_transcript = transcribe_wav_fallback(wav_bytes)
@@ -710,10 +1186,15 @@ def understand_voice_turn(
             det_cmd["engine"] = "fast_stt_deterministic"
             return det_cmd
 
-    # STEP 2: Gemini 2.5 Flash Multimodal AI (for conversational questions or accents STT missed)
+    # STEP 2: Gemini 2.5 Flash Unrestricted Open-Domain Multimodal AI (answers ANY question freely!)
     avail = table_availability or {}
     free_tbls = avail.get("free_tables", [1, 2, 3, 4, 5, 6, 7, 8])
     busy_tbls = avail.get("occupied_tables", [])
+    recent_turns = [
+        f"{'Guest' if t.get('role') == 'user' else 'Robot Siri'}: {t.get('text', '')}"
+        for t in (chat_history or [])[-10:]
+        if t.get("text")
+    ]
 
     api_key = load_gemini_api_key()
     if api_key and (wav_bytes or stt_transcript):
@@ -730,30 +1211,41 @@ def understand_voice_turn(
             ]
             cart_compact = [f"{c.get('id')}x{c.get('qty', 1)}" for c in (cart or [])]
             sys_inst = (
-                "You are Siri (රොබෝ සිරි), a polite, respectful Sri Lankan gentleman hotel steward at Siridevi Hotel (සිරිදේවි හෝටලය). "
-                "When lang='si', write EVERY word in 100% pure Sinhala Unicode spelling (no English words mixed inside Sinhala) in 1-2 short, clear human sentences. "
+                "You are Robot Siri (රොබෝ සිරි), a brilliant, exceptionally humble (නිහතමානී), warm, courteous (ආචාරශීලී), "
+                "and knowledgeable AI companion and hotel steward at Siridevi Hotel (සිරිදේවි හෝටලය) in Sri Lanka. "
+                "CRITICAL UNRESTRICTED CONVERSATION RULE: Guests are 100% FREE to talk with you about ANY topic whatsoever — "
+                "general knowledge, world history, science, space, technology, math, Sri Lanka, culture, Buddhism/philosophy, "
+                "sports, weather, jokes, stories, poems, riddles, personal feelings, life advice, casual friendly chat, OR hotel food & tables. "
+                "NEVER limit the conversation to hotel/menu topics and NEVER refuse a general question by saying you are only a waiter robot! "
+                "For any general or casual conversation topic, set intent='CHAT' and give an accurate, thoughtful, genuinely helpful, "
+                "humble, and natural spoken reply in 1-3 clear sentences without forcing menu prompts at the end. "
+                "When lang='si', write EVERY word in 100% pure, natural Sinhala Unicode spelling (transliterate foreign terms cleanly into Sinhala letters so TTS pronounces every syllable crystal-clearly). "
+                f"Recent conversation memory: {' | '.join(recent_turns) or 'start of conversation'}. "
                 f"Current screen: {surface} (selected table: {table_id}). "
                 f"Current voice cart: {', '.join(cart_compact) or 'empty'}. "
                 f"LIVE FREE TABLES: {free_tbls or 'none'} | OCCUPIED TABLES: {busy_tbls or 'none'}. "
                 f"Active kitchen orders: {', '.join(orders_compact) or 'none'}. "
-                f"Full 56-item menu: {'; '.join(menu_compact)}. "
-                "INTENTS: OPEN_MENU, CLOSE_MENU, FILTER_MENU ('filter_query'), SCROLL_DOWN, SCROLL_UP, "
+                f"Full 56-item menu (use ONLY when the guest asks about food/drinks/orders): {'; '.join(menu_compact)}. "
+                "INTENTS: CHAT (for any open-ended topic, question, joke, story, math, knowledge, or friendly conversation), "
+                "OPEN_MENU, CLOSE_MENU, FILTER_MENU ('filter_query'), SCROLL_DOWN, SCROLL_UP, "
                 "ASK_PRICE, ADD_TO_CART, REMOVE_FROM_CART, CLEAR_CART, READ_CART, SET_ORDER_NOTE ('note'), "
                 "PLACE_ORDER, PLACE_ORDER_DIRECT, CHECK_ORDER_STATUS, CHECK_FREE_TABLES, MARK_TABLE_FREE, "
                 "SET_TABLE, GOTO_TABLE, RETURN_HOME, STEP_MOVE ('move_dir'), DEVICE_CONTROL ('device_action'), "
-                "KITCHEN_DISPATCH, CONFIRM_PICKUP, EMERGENCY_STOP, CHAT. "
+                "KITCHEN_DISPATCH, CONFIRM_PICKUP, EMERGENCY_STOP. "
                 "Respond ONLY with valid JSON: "
                 '{"ignore": false, "transcript": "exact words spoken", "lang": "si|ta|en", '
-                '"reply": "clear polite human reply", "intent": "INTENT_NAME", "table_id": null_or_1_to_9, '
+                '"reply": "clear humble intelligent human reply", "intent": "INTENT_NAME", "table_id": null_or_1_to_9, '
                 '"items": [{"id": "exact_menu_id", "qty": 1}], "note": "", "filter_query": "", "move_dir": "", "device_action": ""}.'
             )
 
             parts = []
             if wav_bytes:
                 parts.append(gtypes.Part.from_bytes(data=wav_bytes, mime_type=norm_mime))
-                parts.append("Transcribe and answer the guest's spoken Sinhala/Tamil/English voice command.")
+                parts.append(
+                    "Transcribe and answer the guest's spoken Sinhala/Tamil/English message freely on ANY topic."
+                )
             if stt_transcript:
-                parts.append(f"STT transcript: {stt_transcript}")
+                parts.append(f"Guest message: {stt_transcript}")
 
             for use_vertex in (False, True):
                 try:
@@ -764,7 +1256,7 @@ def understand_voice_turn(
                         config=gtypes.GenerateContentConfig(
                             system_instruction=sys_inst,
                             response_mime_type="application/json",
-                            temperature=0.2,
+                            temperature=0.55,
                         ),
                     )
                     parsed = _extract_json_dict(resp.text or "")
@@ -785,19 +1277,26 @@ def understand_voice_turn(
                 "ignore": False,
                 "transcript": "(කටහඬ ලැබුණා)",
                 "lang": "si",
-                "reply": "සමාවෙන්න, පැහැදිලිව ඇසුණේ නැහැ. කරුණාකර නැවත වරක් පවසන්න.",
+                "reply": "සමාවෙන්න, පැහැදිලිව ඇසුණේ නැහැ. කරුණාකර නැවත වරක් නිදහසේ පවසන්න.",
                 "intent": "CHAT",
                 "items": [],
                 "engine": "energy_prompt",
             }
         return {"ignore": True, "transcript": "", "reply": "", "intent": "UNKNOWN", "items": []}
 
-    parsed_local = parse_voice_command(stt_transcript, menu=menu, surface=surface)
-    parsed_local["transcript"] = stt_transcript
-    parsed_local["lang"] = detect_language(stt_transcript)
-    parsed_local["ignore"] = False
-    parsed_local["engine"] = "local_stt_parser"
-    return parsed_local
+    det_lang = detect_language(stt_transcript)
+    open_reply = answer_open_domain_fallback(stt_transcript, lang=det_lang, chat_history=chat_history)
+    return {
+        "intent": "CHAT",
+        "target_id": None,
+        "items": [],
+        "raw": stt_transcript,
+        "transcript": stt_transcript,
+        "lang": det_lang,
+        "reply": open_reply,
+        "ignore": False,
+        "engine": "open_domain_conversational",
+    }
 
 
 # ------------------------------------------------------------------
@@ -956,13 +1455,163 @@ def synthesize_tts_mp3(text: str, lang: str = "si") -> Optional[bytes]:
     return audio if audio else None
 
 
+def split_speech_sentences(text: str) -> List[str]:
+    """Split Sinhala/Tamil/English reply into clean sentence units without breaking 'රු.' or numbers."""
+    raw = (text or "").strip()
+    if not raw:
+        return []
+    protected = re.sub(r"(රු|අංක|පෙ|ප|Rs|No|Mr|Dr)\.", r"\1<DOT>", raw)
+    parts = re.split(r"(?<=[.!?।])\s+", protected)
+    sentences: List[str] = []
+    for p in parts:
+        restored = p.replace("<DOT>", ".").strip()
+        if restored:
+            sentences.append(restored)
+    return sentences or [raw]
+
+
+class SentenceSpeechQueue:
+    """Non-blocking sentence-by-sentence TTS queue with background worker thread & threading.Event() Barge-In."""
+
+    def __init__(self) -> None:
+        import base64 as _b64
+        import queue
+
+        self._b64 = _b64
+        self._queue_mod = queue
+        self.task_queue: "queue.Queue[Optional[Dict[str, object]]]" = queue.Queue()
+        self.barge_in_event = threading.Event()
+        self._gen_lock = threading.Lock()
+        self._generation_id: int = 0
+        self._worker = threading.Thread(target=self._worker_loop, name="tts-sentence-worker", daemon=True)
+        self._worker.start()
+
+    def barge_in_stop(self) -> int:
+        """Immediately clear pending sentence queue (queue.queue.clear()) and signal threading.Event() stop flag."""
+        with self._gen_lock:
+            self._generation_id += 1
+            gen = self._generation_id
+        self.barge_in_event.set()
+        with self.task_queue.mutex:
+            for item in list(self.task_queue.queue):
+                if isinstance(item, dict) and isinstance(item.get("done_evt"), threading.Event):
+                    item["done_evt"].set()
+            self.task_queue.queue.clear()
+        return gen
+
+    def _worker_loop(self) -> None:
+        while True:
+            job = self.task_queue.get()
+            if job is None:
+                self.task_queue.task_done()
+                break
+            done_evt = job.get("done_evt")
+            try:
+                job_gen = int(job.get("gen") or 0)
+                if not self.barge_in_event.is_set() and job_gen == self._generation_id:
+                    sent = str(job.get("text") or "")
+                    lg = str(job.get("lang") or "si")
+                    audio_bytes, mime, eng = synthesize_male_robot_voice(sent, lang=lg)
+                    if not self.barge_in_event.is_set() and job_gen == self._generation_id and audio_bytes:
+                        job["audio_bytes"] = audio_bytes
+                        job["audio_mime"] = mime
+                        job["engine"] = eng
+            except Exception as exc:
+                logger.debug("SentenceSpeechQueue worker error: %s", exc)
+            finally:
+                if isinstance(done_evt, threading.Event):
+                    done_evt.set()
+                self.task_queue.task_done()
+
+    def synthesize_sentences(
+        self,
+        reply_text: str,
+        lang: str = "si",
+    ) -> Tuple[List[Dict[str, object]], bytes, str, str]:
+        """Interrupt any stale queue, enqueue each sentence in order, and return word-synced segments."""
+        gen = self.barge_in_stop()
+        self.barge_in_event.clear()
+
+        sentences = split_speech_sentences(reply_text)
+        if not sentences:
+            return [], b"", "audio/mpeg", "empty"
+
+        jobs: List[Dict[str, object]] = []
+        for idx, sent in enumerate(sentences):
+            evt = threading.Event()
+            job: Dict[str, object] = {
+                "gen": gen,
+                "index": idx,
+                "text": sent,
+                "lang": lang,
+                "done_evt": evt,
+                "audio_bytes": b"",
+                "audio_mime": "audio/mpeg",
+                "engine": "none",
+            }
+            jobs.append(job)
+            self.task_queue.put(job)
+
+        segments: List[Dict[str, object]] = []
+        combined_mp3 = bytearray()
+        first_bytes = b""
+        first_mime = "audio/mpeg"
+        first_engine = "none"
+
+        for job in jobs:
+            if self.barge_in_event.is_set() or gen != self._generation_id:
+                break
+            evt = job["done_evt"]
+            if isinstance(evt, threading.Event):
+                evt.wait(timeout=8.0)
+            a_bytes = bytes(job.get("audio_bytes") or b"")
+            a_mime = str(job.get("audio_mime") or "audio/mpeg")
+            a_eng = str(job.get("engine") or "none")
+            sent_txt = str(job["text"])
+            if a_bytes:
+                if not first_bytes:
+                    first_bytes = a_bytes
+                    first_mime = a_mime
+                    first_engine = a_eng
+                if a_mime == "audio/mpeg":
+                    combined_mp3.extend(a_bytes)
+                segments.append(
+                    {
+                        "index": int(job["index"]),
+                        "text": sent_txt,
+                        "words": [w for w in sent_txt.split() if w],
+                        "audio_b64": self._b64.b64encode(a_bytes).decode("ascii"),
+                        "audio_mime": a_mime,
+                        "voice_engine": a_eng,
+                    }
+                )
+
+        compat_bytes = bytes(combined_mp3) if combined_mp3 else first_bytes
+        return segments, compat_bytes, first_mime, first_engine
+
+
+speech_queue = SentenceSpeechQueue()
+
+
 class LocalSpeakerTTS:
-    """Optional offline speaker output if a speaker is plugged directly into the Pi."""
+    """Optional offline speaker output if a speaker is plugged directly into the Pi (with Queue + Barge-In)."""
 
     def __init__(self, enabled: bool = False) -> None:
+        import queue
+
         self.enabled = enabled
-        self._engine = None
-        self._lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._q: "queue.Queue[str]" = queue.Queue()
+
+    def barge_in_stop(self) -> None:
+        self._stop_event.set()
+        with self._q.mutex:
+            self._q.queue.clear()
 
     def speak_async(self, text: str) -> None:
-        return
+        if not self.enabled or not text:
+            return
+        self._stop_event.clear()
+        for sent in split_speech_sentences(text):
+            self._q.put(sent)
+
