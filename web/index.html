@@ -3,298 +3,181 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>රොබෝ සිරි — සිරිදේවි හෝටලය (Full Voice AI + ArUco + All Phone/Tab Sensors)</title>
+  <title>රොබෝ සිරි — සිරිදේවි හෝටලය</title>
   <style>
     :root {
-      --bg: #050811;
-      --panel: rgba(16, 22, 38, 0.88);
-      --panel-2: rgba(25, 34, 58, 0.92);
-      --text: #f1f5f9;
+      --bg-deep: #03060e;
+      --bg-glow: #0b1630;
+      --panel: rgba(11, 18, 34, 0.88);
+      --panel-strong: rgba(14, 23, 44, 0.95);
+      --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #22eefc;
       --purple: #a855f7;
       --green: #22c55e;
       --amber: #f59e0b;
       --red: #ef4444;
-      --border: rgba(148, 163, 184, 0.16);
+      --border: rgba(148, 163, 184, 0.18);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
       font-family: system-ui, -apple-system, "Noto Sans Sinhala", sans-serif;
-      background: radial-gradient(circle at 50% 22%, #0e172f 0%, #050811 68%);
+      background: radial-gradient(circle at 50% 38%, rgba(34, 238, 252, 0.14) 0%, rgba(168, 85, 247, 0.09) 34%, var(--bg-deep) 74%);
       color: var(--text);
-      min-height: 100vh;
-    }
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 16px;
-      background: rgba(8, 12, 24, 0.92);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-    .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 1.05rem; color: #ffffff; }
-    .mini-bot-icon {
-      width: 28px; height: 24px; border-radius: 9px;
-      background: linear-gradient(145deg, #f8fafc, #94a3b8);
-      padding: 3px; display: inline-flex; align-items: center; justify-content: center;
-      box-shadow: 0 0 12px rgba(34, 238, 252, 0.45);
-    }
-    .mini-bot-visor {
-      width: 100%; height: 100%; border-radius: 6px; background: #050912;
-      display: flex; align-items: center; justify-content: center; gap: 4px;
-    }
-    .mini-bot-visor i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
-    .online-pill {
-      padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
-      background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35);
-    }
-    .conn-title { font-size: 0.82rem; color: #94a3b8; font-weight: 600; letter-spacing: 0.01em; }
-    .badge {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.73rem;
-      font-weight: 700;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-    .badge.nav { background: rgba(34, 238, 252, 0.15); color: var(--accent); border-color: rgba(34, 238, 252, 0.45); }
-    .badge.wait { background: rgba(34, 197, 94, 0.18); color: #4ade80; border-color: rgba(34, 197, 94, 0.45); }
-    .badge.stop { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border-color: var(--red); }
-
-    .tabs {
-      display: flex;
-      gap: 7px;
-      padding: 8px 16px 0;
-      max-width: 1320px;
-      margin: 0 auto;
-      flex-wrap: wrap;
-    }
-    .tab-btn {
-      flex: 1 1 135px;
-      padding: 8px 11px;
-      border-radius: 11px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      color: var(--muted);
-      font-weight: 700;
-      font-size: 0.82rem;
-      cursor: pointer;
-      text-align: center;
-      text-decoration: none;
-    }
-    .tab-btn.active {
-      background: linear-gradient(135deg, rgba(34,238,252,0.22), rgba(168,85,247,0.22));
-      color: #ffffff;
-      border-color: var(--accent);
-      box-shadow: 0 0 16px rgba(34, 238, 252, 0.2);
-    }
-
-    main {
-      max-width: 1320px;
-      margin: 0 auto;
-      padding: 10px 16px 28px;
-      display: grid;
-      gap: 12px;
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 14px;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
-    }
-    .card h3 {
-      margin: 0 0 10px;
-      font-size: 0.94rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 6px;
+      user-select: none;
     }
     .hidden { display: none !important; }
 
-    /* 3-COLUMN FUTURISTIC ROBOT SIRI DASHBOARD */
-    .siri-dashboard {
-      display: grid;
-      grid-template-columns: 300px minmax(330px, 1fr) 320px;
-      gap: 14px;
-      align-items: stretch;
-    }
-    @media (max-width: 1040px) {
-      .siri-dashboard {
-        grid-template-columns: 1fr;
-      }
-      .col-center { order: -1; }
-    }
-    .col-left, .col-right { display: flex; flex-direction: column; gap: 12px; }
-
-    /* LEFT TOP: LIVE CAMERA FEED CARD WITH REC & CUSTOMER TRACKING RETICLE */
-    .cam-pip-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 12px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-    }
-    .cam-hdr {
-      display: flex; align-items: center; justify-content: space-between;
-      font-weight: 700; font-size: 0.9rem; margin-bottom: 9px; color: #e2e8f0;
-    }
-    .cam-pip-video-box {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      border-radius: 14px;
-      overflow: hidden;
-      background: #040710;
-      border: 1px solid rgba(255,255,255,0.1);
-    }
-    .cam-pip-video-box video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .rec-badge {
-      position: absolute; top: 9px; left: 10px; z-index: 4;
-      display: inline-flex; align-items: center; gap: 5px;
-      font-size: 0.7rem; font-weight: 800; color: #f8fafc;
-      background: rgba(5, 9, 18, 0.65); padding: 3px 8px; border-radius: 99px;
-    }
-    .rec-dot { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: recPulse 1.3s infinite; }
-    @keyframes recPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-    .vf-corner {
-      position: absolute; width: 16px; height: 16px; border-color: rgba(255,255,255,0.55); pointer-events: none; z-index: 3;
-    }
-    .vf-tl { top: 7px; left: 7px; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 5px; }
-    .vf-tr { top: 7px; right: 7px; border-top: 2px solid; border-right: 2px solid; border-top-right-radius: 5px; }
-    .vf-bl { bottom: 7px; left: 7px; border-bottom: 2px solid; border-left: 2px solid; border-bottom-left-radius: 5px; }
-    .vf-br { bottom: 7px; right: 7px; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 5px; }
-    .face-reticle {
-      position: absolute;
-      width: 56px; height: 56px;
-      border: 2px solid var(--accent);
-      border-radius: 12px;
-      box-shadow: 0 0 14px rgba(34, 238, 252, 0.7);
-      pointer-events: none;
-      z-index: 4;
-      transform: translate(-50%, -50%);
-      transition: left 0.12s linear, top 0.12s linear, opacity 0.2s ease;
-      opacity: 0;
-    }
-    .cam-pip-placeholder {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
-      font-size: 0.76rem;
-      text-align: center;
-      color: var(--muted);
-      background: rgba(5, 9, 20, 0.84);
-      pointer-events: none;
-    }
-    .cam-pip-bar {
+    /* SUBTLE CORNER ADMIN LINK & STATUS PILL */
+    .top-ambient-bar {
+      position: fixed;
+      top: 12px;
+      left: 16px;
+      right: 16px;
+      z-index: 25;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-top: 8px;
-      font-size: 0.73rem;
-      color: #7ef4ff;
-      font-weight: 700;
+      pointer-events: none;
     }
-    .cam-flip-mini {
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: #fff;
-      border-radius: 8px;
-      padding: 3px 9px;
-      font-size: 0.72rem;
-      cursor: pointer;
-    }
-
-    /* LEFT BOTTOM: DELIVERY STATIONS */
-    .stations-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
+    .ambient-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
       gap: 8px;
-    }
-    .station-pill {
-      padding: 9px 10px;
+      padding: 6px 13px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      color: #e2e8f0;
+      background: rgba(8, 14, 28, 0.68);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(34, 238, 252, 0.24);
+      font-size: 0.78rem;
       font-weight: 700;
-      font-size: 0.82rem;
-      cursor: pointer;
+      color: #cbd5e1;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      animation: dotPulse 1.8s infinite;
+    }
+    @keyframes dotPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
+    .admin-corner-link {
+      pointer-events: auto;
+      text-decoration: none;
+      color: rgba(148, 163, 184, 0.42);
+      font-size: 0.78rem;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(8, 14, 28, 0.35);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      transition: opacity 0.2s ease, color 0.2s ease;
+    }
+    .admin-corner-link:hover { color: var(--accent); border-color: rgba(34, 238, 252, 0.4); }
+
+    /* ONE-TIME WAKE OVERLAY (DISAPPEARS AUTOMATICALLY ONCE HARDWARE IS UNLOCKED) */
+    .wake-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(3, 6, 14, 0.82);
+      backdrop-filter: blur(10px);
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      transition: all 0.18s ease;
+      justify-content: center;
+      padding: 20px;
+      cursor: pointer;
     }
-    .station-pill:hover, .station-pill.selected {
-      border-color: var(--accent);
-      box-shadow: 0 0 16px rgba(34, 238, 252, 0.28), inset 0 0 10px rgba(168, 85, 247, 0.2);
-      background: rgba(24, 34, 62, 0.95);
-    }
-    .station-pill small { font-size: 0.68rem; font-weight: 600; }
-
-    /* CENTER HERO: 3D GLOSSY RIM-LIT LIVE ROBOT SIRI */
-    .face-box {
-      position: relative;
-      background: radial-gradient(circle at 50% 34%, rgba(56, 189, 248, 0.13) 0%, rgba(168, 85, 247, 0.08) 34%, rgba(7, 11, 22, 0.95) 75%);
-      border-radius: 24px;
-      padding: 18px 16px 16px;
+    .wake-card {
+      max-width: 460px;
       text-align: center;
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      overflow: hidden;
+      background: linear-gradient(145deg, rgba(14, 24, 48, 0.96), rgba(7, 12, 26, 0.96));
+      border: 1.5px solid rgba(34, 238, 252, 0.55);
+      border-radius: 28px;
+      padding: 26px 24px;
+      box-shadow: 0 0 44px rgba(34, 238, 252, 0.25);
     }
-    .robot-stage {
+    .wake-btn {
+      margin-top: 14px;
+      width: 100%;
+      padding: 15px 20px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #22eefc, #22c55e);
+      color: #021318;
+      font-weight: 900;
+      font-size: 1rem;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(34, 238, 252, 0.45);
+    }
+
+    /* FULL-SCREEN LIVE 3D ROBOT SIRI STAGE (100vw x 100vh) */
+    .siri-fullscreen-stage {
       position: relative;
-      height: 242px;
+      width: 100vw;
+      height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      perspective: 750px;
-      margin: 2px 0 4px;
+      padding: 58px 20px 26px;
+      transition: padding-right 0.3s ease;
+    }
+    .siri-fullscreen-stage.has-order {
+      padding-right: min(390px, 44vw);
+    }
+    @media (max-width: 820px) {
+      .siri-fullscreen-stage.has-order {
+        padding-right: 20px;
+        padding-bottom: 235px;
+      }
+    }
+
+    .robot-hero-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      perspective: 1100px;
+      transform: scale(clamp(1.05, min(1.55, 42vh / 220px), 1.62));
+      margin: 18px 0 28px;
     }
     .robot-aura {
       position: absolute;
-      width: 240px; height: 210px;
+      width: 390px;
+      height: 340px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(34,238,252,0.24) 0%, rgba(168,85,247,0.2) 48%, transparent 74%);
-      filter: blur(16px);
+      background: radial-gradient(circle, rgba(34, 238, 252, 0.30) 0%, rgba(168, 85, 247, 0.22) 48%, transparent 74%);
+      filter: blur(26px);
       pointer-events: none;
+      transition: background 0.3s ease;
     }
+    .siri-fullscreen-stage.happy .robot-aura {
+      background: radial-gradient(circle, rgba(34, 197, 94, 0.36) 0%, rgba(34, 238, 252, 0.22) 52%, transparent 75%);
+    }
+    .siri-fullscreen-stage.warn .robot-aura {
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.38) 0%, rgba(239, 68, 68, 0.22) 52%, transparent 75%);
+    }
+
     .robot-head-3d {
       position: relative;
-      width: 216px;
-      height: 168px;
-      border-radius: 66px 66px 58px 58px;
+      width: 286px;
+      height: 218px;
+      border-radius: 86px 86px 76px 76px;
       background: linear-gradient(165deg, #ffffff 0%, #e2e8f0 34%, #94a3b8 78%, #475569 100%);
       box-shadow:
-        -10px -4px 26px rgba(168, 85, 247, 0.52),
-        10px -4px 26px rgba(34, 238, 252, 0.55),
-        inset 0 4px 10px rgba(255, 255, 255, 0.95),
-        inset 0 -10px 18px rgba(15, 23, 42, 0.45),
-        0 16px 32px rgba(0, 0, 0, 0.65);
+        -14px -6px 36px rgba(168, 85, 247, 0.56),
+        14px -6px 36px rgba(34, 238, 252, 0.60),
+        inset 0 5px 12px rgba(255, 255, 255, 0.96),
+        inset 0 -12px 22px rgba(15, 23, 42, 0.46),
+        0 24px 48px rgba(0, 0, 0, 0.72);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -305,39 +188,40 @@
     }
     @keyframes gentleFloat {
       0%, 100% { translate: 0 0; }
-      50% { translate: 0 -5px; }
+      50% { translate: 0 -7px; }
     }
     .robot-crown {
       position: absolute;
-      top: 5px;
-      width: 112px;
-      height: 15px;
-      border-radius: 50% 50% 10px 10px;
+      top: 7px;
+      width: 146px;
+      height: 19px;
+      border-radius: 50% 50% 12px 12px;
       background: linear-gradient(180deg, #1e293b, #0f172a);
-      box-shadow: inset 0 1px 3px rgba(255,255,255,0.3);
+      box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.35);
     }
     .robot-ear {
       position: absolute;
-      top: 46px;
-      width: 18px;
-      height: 74px;
-      border-radius: 12px;
+      top: 60px;
+      width: 22px;
+      height: 94px;
+      border-radius: 14px;
       background: linear-gradient(180deg, #cbd5e1, #475569);
-      box-shadow: 0 0 16px rgba(34, 238, 252, 0.45);
+      box-shadow: 0 0 22px rgba(34, 238, 252, 0.48);
     }
-    .robot-ear.left { left: -12px; border-left: 3px solid #c084fc; }
-    .robot-ear.right { right: -12px; border-right: 3px solid var(--accent); }
+    .robot-ear.left { left: -15px; border-left: 3.5px solid #c084fc; }
+    .robot-ear.right { right: -15px; border-right: 3.5px solid var(--accent); }
+
     .robot-visor {
       position: relative;
-      width: 178px;
-      height: 128px;
-      margin-top: 6px;
-      border-radius: 46px 46px 42px 42px;
-      background: radial-gradient(circle at 50% 58%, #0c192c 0%, #04070f 78%);
-      border: 2.5px solid rgba(15, 23, 42, 0.9);
+      width: 238px;
+      height: 168px;
+      margin-top: 8px;
+      border-radius: 62px 62px 56px 56px;
+      background: radial-gradient(circle at 50% 58%, #0c1b31 0%, #03060d 80%);
+      border: 3px solid rgba(15, 23, 42, 0.92);
       box-shadow:
-        inset 0 0 24px rgba(34, 238, 252, 0.18),
-        0 2px 6px rgba(255, 255, 255, 0.35);
+        inset 0 0 32px rgba(34, 238, 252, 0.22),
+        0 2px 8px rgba(255, 255, 255, 0.35);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -346,882 +230,709 @@
     }
     .visor-gloss {
       position: absolute;
-      top: 7px;
-      left: 18px;
-      right: 18px;
-      height: 30px;
-      border-radius: 30px 30px 50% 50%;
-      background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.01));
+      top: 9px;
+      left: 24px;
+      width: 110px;
+      height: 24px;
+      border-radius: 99px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0));
+      transform: rotate(-7deg);
       pointer-events: none;
     }
     .eyes {
       display: flex;
-      justify-content: center;
+      gap: 42px;
       align-items: center;
-      gap: 36px;
-      margin-top: 8px;
+      justify-content: center;
       transition: transform 0.08s ease-out;
     }
     .eye {
-      width: 36px;
-      height: 46px;
-      background: radial-gradient(circle at 45% 40%, #a5f3fc 0%, #22eefc 55%, #06b6d4 100%);
-      border-radius: 50%;
-      box-shadow: 0 0 22px rgba(34, 238, 252, 0.95), 0 0 42px rgba(34, 238, 252, 0.45);
-      transition: transform 0.09s ease-out, height 0.12s ease, background 0.22s ease;
+      width: 46px;
+      height: 58px;
+      border-radius: 24px;
+      background: radial-gradient(circle at 38% 32%, #ffffff 0%, #7ef9ff 28%, #00e1ff 72%, #0284c7 100%);
+      box-shadow: 0 0 26px rgba(34, 238, 252, 0.92), 0 0 50px rgba(34, 238, 252, 0.36);
+      transition: height 0.09s ease, border-radius 0.12s ease;
     }
-    .eye.blink { height: 5px !important; margin-top: 20.5px; margin-bottom: 20.5px; }
+    .eye.blink { height: 6px !important; border-radius: 99px; }
     .robot-mouth {
-      margin-top: 12px;
-      width: 32px;
-      height: 13px;
-      border-bottom: 4.5px solid #22eefc;
-      border-radius: 0 0 24px 24px;
-      filter: drop-shadow(0 0 10px rgba(34, 238, 252, 0.9));
-      transition: all 0.08s ease-out;
+      margin-top: 20px;
+      width: 58px;
+      height: 14px;
+      border-radius: 10px 10px 28px 28px;
+      background: linear-gradient(180deg, #7ef9ff, #00d9ff);
+      box-shadow: 0 0 18px rgba(34, 238, 252, 0.85);
+      transition: height 0.06s ease, width 0.08s ease, transform 0.08s ease-out;
     }
     .robot-mouth.talking {
-      height: 18px;
-      width: 34px;
-      background: rgba(34, 238, 252, 0.25);
-      border: 3px solid #22eefc;
-      border-radius: 14px 14px 22px 22px;
+      width: 72px;
+      border-radius: 22px;
+      box-shadow: 0 0 28px rgba(34, 238, 252, 1);
     }
     .robot-neck {
-      width: 68px;
-      height: 22px;
+      width: 76px;
+      height: 20px;
+      background: linear-gradient(90deg, #475569, #cbd5e1, #475569);
+      border-radius: 0 0 14px 14px;
       margin-top: -3px;
-      background: repeating-linear-gradient(180deg, #334155 0px, #1e293b 5px, #0f172a 7px);
-      border-radius: 0 0 12px 12px;
       z-index: 2;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.6);
     }
     .robot-shoulders {
-      width: 158px;
-      height: 28px;
-      margin-top: -2px;
-      border-radius: 42px 42px 10px 10px;
-      background: linear-gradient(180deg, #cbd5e1 0%, #475569 55%, #0f172a 100%);
-      box-shadow: 0 -2px 14px rgba(34, 238, 252, 0.22);
+      width: 210px;
+      height: 36px;
+      border-radius: 65px 65px 18px 18px;
+      background: linear-gradient(175deg, #f8fafc 0%, #94a3b8 70%, #334155 100%);
+      box-shadow:
+        0 -3px 18px rgba(34, 238, 252, 0.28),
+        0 14px 28px rgba(0, 0, 0, 0.62);
+      margin-top: -4px;
       z-index: 1;
     }
 
-    .face-box.warn .eye { background: var(--amber); box-shadow: 0 0 28px rgba(245, 158, 11, 0.88); }
-    .face-box.warn .robot-mouth { border-color: var(--amber); }
-    .face-box.stop .eye { background: var(--red); box-shadow: 0 0 28px rgba(239, 68, 68, 0.88); }
-    .face-box.stop .robot-mouth { border-color: var(--red); border-radius: 20px 20px 0 0; border-bottom: none; border-top: 4px solid var(--red); }
-    .face-box.happy .eye {
-      background: #4ade80;
-      height: 26px;
-      border-radius: 36px 36px 10px 10px;
-      box-shadow: 0 0 28px rgba(74, 222, 128, 0.9);
+    /* LIVE CAPTION & HANDS-FREE VOICE WAVE BAR */
+    .caption-stage {
+      max-width: 820px;
+      width: 100%;
+      text-align: center;
+      z-index: 10;
+      margin-top: 8px;
     }
-
-    /* 5 GLOWING STATE PILLS (IDLE | LISTENING | THINKING | SPEAKING | MOVING) */
-    .mode-pills {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin: 8px 0 10px;
-    }
-    .m-pill {
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 0.69rem;
+    .speech-line {
+      font-size: clamp(1.12rem, 2.3vw, 1.52rem);
       font-weight: 800;
-      letter-spacing: 0.04em;
-      color: #94a3b8;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.18);
-      transition: all 0.18s ease;
+      line-height: 1.5;
+      color: #f8fafc;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75);
+      min-height: 2.8em;
+      padding: 0 10px;
     }
-    .m-pill.active {
-      color: #ffffff;
-      background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(34, 238, 252, 0.25));
-      border-color: var(--accent);
-      box-shadow: 0 0 18px rgba(34, 238, 252, 0.7), inset 0 0 8px rgba(34, 238, 252, 0.45);
+    .speech-sub {
+      margin-top: 6px;
+      font-size: 0.9rem;
+      color: #7ef4ff;
+      font-weight: 600;
+      min-height: 1.3em;
     }
+    .w-spoken { color: #ffffff; }
+    .w-active {
+      color: #03131d;
+      background: linear-gradient(135deg, #22eefc, #38ef7d);
+      padding: 1px 8px;
+      border-radius: 9px;
+      font-weight: 900;
+      box-shadow: 0 0 14px rgba(34, 238, 252, 0.65);
+      display: inline-block;
+    }
+    .w-upcoming { color: #94a3b8; opacity: 0.8; }
 
-    .speech-line { font-size: 1.08rem; font-weight: 800; margin: 4px 0 3px; min-height: 1.6em; color: #f8fafc; line-height: 1.45; }
-    .speech-sub { color: var(--muted); font-size: 0.79rem; min-height: 1.2em; }
-
-    /* Live Voice Meter Bar */
-    .voice-hud-bar {
-      margin-top: 9px;
-      background: rgba(12, 19, 38, 0.88);
-      border: 1px solid rgba(34, 238, 252, 0.2);
-      border-radius: 13px;
-      padding: 7px 11px;
-      text-align: left;
-    }
-    .voice-hud-top {
+    .voice-wave-pill {
+      margin: 14px auto 0;
+      max-width: 460px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      font-size: 0.76rem;
-      font-weight: 700;
-      margin-bottom: 5px;
+      gap: 12px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      background: rgba(11, 19, 38, 0.82);
+      border: 1px solid rgba(34, 238, 252, 0.3);
+      backdrop-filter: blur(12px);
     }
     .vad-track {
-      width: 100%;
+      flex: 1;
       height: 7px;
-      background: #050914;
+      background: rgba(15, 23, 42, 0.95);
       border-radius: 99px;
       overflow: hidden;
     }
     .vad-fill {
+      width: 6%;
       height: 100%;
-      width: 4%;
-      background: var(--accent);
+      background: linear-gradient(90deg, #22eefc, #22c55e);
       border-radius: 99px;
-      transition: width 0.06s linear, background 0.12s ease;
+      transition: width 0.06s linear;
     }
-
-    /* BOTTOM MOTION & EMERGENCY CONTROL DOCK (MATCHING REFERENCE PHOTO) */
-    .motion-dock {
-      margin-top: 10px;
-      padding: 10px;
-      border-radius: 18px;
-      background: rgba(13, 20, 38, 0.9);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .dock-btn {
-      min-width: 58px;
-      padding: 8px 10px;
-      border-radius: 13px;
-      border: 1px solid rgba(34, 238, 252, 0.28);
-      background: rgba(15, 23, 42, 0.9);
-      color: #e2e8f0;
-      font-size: 0.73rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      user-select: none;
-    }
-    .dock-btn strong { font-size: 0.95rem; color: var(--accent); }
-    .dock-btn:active { background: rgba(34, 238, 252, 0.22); }
-    .dock-stop {
-      padding: 11px 14px;
-      border-radius: 14px;
-      border: 1.5px solid rgba(239, 68, 68, 0.75);
-      background: rgba(127, 29, 29, 0.32);
-      color: #fca5a5;
+    .pickup-banner-btn {
+      margin-top: 12px;
+      padding: 14px 26px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #22c55e, #4ade80);
+      color: #03180b;
       font-weight: 900;
-      font-size: 0.72rem;
-      letter-spacing: 0.03em;
+      font-size: 1.05rem;
       cursor: pointer;
-      box-shadow: 0 0 18px rgba(239, 68, 68, 0.28);
+      box-shadow: 0 0 28px rgba(34, 197, 94, 0.55);
     }
 
-    /* RIGHT COLUMN: LIVE CONVERSATION CHAT PANEL */
-    .chat-panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 12px;
+    /* FLOATING CUSTOMER-VISIBLE LIVE ORDER CARD (ON FACE SCREEN WHENEVER ITEMS ARE IN ORDER) */
+    .live-order-dock {
+      position: fixed;
+      right: 18px;
+      top: 58px;
+      bottom: 22px;
+      width: 356px;
+      max-width: calc(100vw - 36px);
+      z-index: 32;
+      background: var(--panel-strong);
+      backdrop-filter: blur(18px);
+      border: 1.5px solid rgba(34, 238, 252, 0.45);
+      border-radius: 24px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: 430px;
-      max-height: 590px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 28px rgba(34, 238, 252, 0.16);
     }
-    .chat-feed {
+    @media (max-width: 820px) {
+      .live-order-dock {
+        top: auto;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        width: auto;
+        max-height: 44vh;
+      }
+    }
+    .order-dock-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .table-badge {
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(34, 238, 252, 0.18);
+      color: var(--accent);
+      border: 1px solid rgba(34, 238, 252, 0.45);
+      font-weight: 800;
+      font-size: 0.82rem;
+    }
+    .order-items-scroll {
       flex: 1;
       overflow-y: auto;
+      margin: 10px 0;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding: 4px 2px 10px;
-    }
-    .c-row { display: flex; align-items: flex-end; gap: 7px; font-size: 0.81rem; }
-    .c-row.user { justify-content: flex-end; }
-    .c-bubble {
-      max-width: 82%;
-      padding: 9px 12px;
-      border-radius: 15px;
-      line-height: 1.4;
-      background: rgba(30, 41, 69, 0.9);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      color: #f1f5f9;
-    }
-    .c-row.user .c-bubble {
-      background: linear-gradient(135deg, rgba(34, 238, 252, 0.18), rgba(168, 85, 247, 0.24));
-      border-color: rgba(34, 238, 252, 0.35);
-    }
-    .c-time { display: block; font-size: 0.65rem; color: var(--muted); margin-top: 3px; }
-    .chat-input-bar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 8px;
-      border-radius: 999px;
-      background: rgba(10, 15, 29, 0.95);
-      border: 1px solid rgba(148, 163, 184, 0.24);
-    }
-    .chat-input-bar input {
-      border: none;
-      background: transparent;
-      color: #fff;
-      padding: 6px 8px;
-      font-size: 0.82rem;
-      outline: none;
-      flex: 1;
-      min-width: 0;
-    }
-    .orb-btn {
-      width: 36px; height: 36px; border-radius: 50%; border: none;
-      background: linear-gradient(135deg, #38bdf8, #a855f7);
-      color: #fff; font-weight: 900; cursor: pointer;
-      box-shadow: 0 0 14px rgba(168, 85, 247, 0.55);
-      flex: 0 0 auto;
-    }
-
-    .wake-cta {
-      padding: 12px 14px;
-      font-size: 0.92rem;
-      font-weight: 800;
-      border-radius: 14px;
-      border: 1.5px solid #86efac;
-      background: linear-gradient(135deg, #16a34a, #22c55e);
-      color: #031409;
-      cursor: pointer;
-      width: 100%;
-      margin-bottom: 10px;
-    }
-    .wake-cta.live {
-      display: none;
-    }
-
-    .pickup-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; justify-content: center; }
-    .pickup-btn {
-      flex: 1 1 200px;
-      padding: 12px;
-      font-size: 0.94rem;
-      font-weight: 800;
-      border: none;
-      border-radius: 13px;
-      background: var(--green);
-      color: #04130a;
-      cursor: pointer;
-    }
-    .menu-open-btn {
-      flex: 1 1 180px;
-      padding: 10px 12px;
-      font-size: 0.86rem;
-      font-weight: 800;
-      border: 1px solid rgba(34, 238, 252, 0.5);
-      border-radius: 13px;
-      background: rgba(34, 238, 252, 0.12);
-      color: #7ef4ff;
-      cursor: pointer;
-    }
-
-    .sensor-pills { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; margin-top: 9px; }
-    .s-pill {
-      font-size: 0.68rem;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(255,255,255,0.05);
-      color: var(--muted);
-      border: 1px solid var(--border);
-    }
-    .s-pill.on { background: rgba(34, 197, 94, 0.16); color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
-
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
-    button.btn {
-      padding: 9px 11px;
-      border-radius: 11px;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--text);
-      font-weight: 700;
-      font-size: 0.8rem;
-      cursor: pointer;
-      flex: 1 1 120px;
-    }
-    button.btn.primary { background: var(--accent); color: #04121f; border-color: var(--accent); font-weight: 800; }
-    button.btn.success { background: var(--green); color: #04130a; border-color: var(--green); font-weight: 800; }
-    button.btn.danger { background: var(--red); color: #fff; border-color: var(--red); font-weight: 800; }
-
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 13px; }
-    .video-wrap {
-      background: #050811;
-      border-radius: 12px;
-      overflow: hidden;
-      aspect-ratio: 4 / 3;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 1px solid var(--border);
-    }
-    .video-wrap img { width: 100%; height: 100%; object-fit: contain; }
-    .dpad {
-      display: grid;
-      grid-template-columns: repeat(3, 70px);
-      grid-template-rows: repeat(3, 58px);
       gap: 8px;
-      justify-content: center;
-      margin: 8px auto;
-      user-select: none;
     }
-    .dpad button {
+    .order-row-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 9px;
+      padding: 9px 11px;
       border-radius: 14px;
+      background: rgba(24, 35, 64, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .order-row-item img {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .qty-mini-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
       border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--text);
-      font-size: 1.2rem;
-      font-weight: 700;
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      font-weight: 800;
       cursor: pointer;
     }
-    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; font-size: 0.83rem; }
-    .stat-item { background: var(--panel-2); padding: 8px 10px; border-radius: 10px; }
-    .stat-item label { display: block; color: var(--muted); font-size: 0.71rem; }
-    .stat-item strong { font-size: 0.92rem; }
-    input[type="text"], select {
-      width: 100%;
-      padding: 8px 11px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #0d1326;
-      color: var(--text);
-      font-size: 0.83rem;
+    .order-dock-ftr {
+      padding-top: 10px;
+      border-top: 1px solid rgba(34, 238, 252, 0.25);
     }
-    .input-group { display: flex; gap: 8px; margin-top: 8px; }
-    .log-list { max-height: 150px; overflow-y: auto; font-size: 0.78rem; color: var(--muted); display: grid; gap: 4px; }
-    a.link { color: var(--accent); text-decoration: none; font-weight: 700; font-size: 0.76rem; }
+    .send-order-cta {
+      margin-top: 8px;
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #22c55e, #10b981);
+      color: #02180c;
+      font-weight: 900;
+      font-size: 0.95rem;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(34, 197, 94, 0.35);
+    }
 
-    /* FULL-SCREEN ALL-56-FOODS-AT-ONCE VOICE MENU OVERLAY */
+    /* FULL-SCREEN CATEGORIZED MENU + LIVE NARRATION + LIVE CUSTOMER ORDER SPLIT VIEW */
     .menu-overlay {
       position: fixed;
       inset: 0;
-      z-index: 90;
-      background: rgba(5, 9, 18, 0.98);
+      z-index: 60;
+      background: rgba(4, 8, 18, 0.96);
+      backdrop-filter: blur(18px);
       display: flex;
       flex-direction: column;
     }
-    .menu-overlay-hdr {
-      padding: 10px 14px;
-      background: #11192e;
-      border-bottom: 1px solid rgba(0,229,255,0.3);
+    .menu-top-bar {
       display: flex;
-      flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
+      gap: 14px;
+      padding: 12px 18px;
+      background: rgba(10, 17, 34, 0.95);
+      border-bottom: 1px solid rgba(34, 238, 252, 0.25);
+      flex-wrap: wrap;
+    }
+    .mini-siri-avatar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+    .mini-siri-face {
+      width: 52px;
+      height: 42px;
+      border-radius: 16px;
+      background: linear-gradient(160deg, #ffffff, #94a3b8);
+      padding: 5px;
+      box-shadow: 0 0 18px rgba(34, 238, 252, 0.55);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .mini-siri-visor {
+      width: 100%;
+      height: 100%;
+      border-radius: 11px;
+      background: #040812;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .mini-siri-eyes { display: flex; gap: 8px; }
+    .mini-siri-eyes i {
+      width: 7px;
+      height: 9px;
+      border-radius: 5px;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+    .mini-siri-mouth {
+      width: 14px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--accent);
+      transition: height 0.08s ease;
+    }
+    .mini-siri-mouth.talking { height: 9px; }
+
+    .cat-pills-strip {
+      display: flex;
+      gap: 8px;
+      padding: 10px 18px;
+      overflow-x: auto;
+      background: rgba(8, 13, 26, 0.9);
+      border-bottom: 1px solid var(--border);
+      scrollbar-width: none;
+    }
+    .cat-pill {
+      flex: 0 0 auto;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(18, 27, 49, 0.88);
+      color: #e2e8f0;
+      font-weight: 800;
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .cat-pill.active, .cat-pill.narrating {
+      border-color: var(--accent);
+      background: linear-gradient(135deg, rgba(34, 238, 252, 0.26), rgba(168, 85, 247, 0.24));
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(34, 238, 252, 0.35);
+    }
+
+    .menu-workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 350px;
+    }
+    @media (max-width: 900px) {
+      .menu-workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr auto;
+      }
+    }
+    .menu-categories-scroll {
+      overflow-y: auto;
+      padding: 16px 18px 34px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .cat-section {
+      background: rgba(13, 21, 40, 0.72);
+      border: 1.5px solid rgba(148, 163, 184, 0.16);
+      border-radius: 22px;
+      padding: 15px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .cat-section.narrating-cat {
+      border-color: var(--accent);
+      box-shadow: 0 0 28px rgba(34, 238, 252, 0.30), inset 0 0 18px rgba(34, 238, 252, 0.08);
+    }
+    .cat-sec-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .cat-sec-title {
+      font-size: 1.08rem;
+      font-weight: 900;
+      color: #7ef4ff;
+      display: flex;
       align-items: center;
       gap: 8px;
     }
-    .menu-overlay-body { flex: 1; overflow-y: auto; padding: 12px; }
-    .all-foods-grid {
+    .cat-read-btn {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(34, 238, 252, 0.35);
+      background: rgba(34, 238, 252, 0.12);
+      color: #7ef4ff;
+      font-weight: 700;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .cat-foods-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
-      gap: 9px;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 11px;
     }
     .fcard {
-      background: #131d36;
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 12px;
+      background: rgba(20, 30, 54, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 16px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      transition: transform 0.18s ease, border-color 0.18s ease;
     }
-    .fcard.in-cart { border: 2px solid var(--green); box-shadow: 0 0 14px rgba(34,197,94,0.3); }
-    .fcard img { width: 100%; height: 84px; object-fit: cover; background: #090e1c; }
-    .fcard-b { padding: 7px 8px; }
-    .fcard-si { font-weight: 800; font-size: 0.85rem; }
-    .fcard-en { font-size: 0.7rem; color: var(--muted); }
-    .fcard-ft { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px 8px; }
-    .fcard-ft button {
-      width: 27px; height: 27px; border-radius: 7px; border: none;
-      background: var(--accent); color: #03121c; font-weight: 800; cursor: pointer;
+    .fcard.in-cart {
+      border-color: var(--green);
+      box-shadow: 0 0 18px rgba(34, 197, 94, 0.32);
     }
-    .menu-overlay-ftr {
-      padding: 10px 14px;
-      background: #0e1528;
-      border-top: 1px solid rgba(0,229,255,0.3);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-    .w-spoken { color: #ffffff; opacity: 0.96; }
-    .w-active {
-      color: #03131d;
-      background: linear-gradient(135deg, #22eefc, #38ef7d);
-      padding: 1px 6px;
-      border-radius: 7px;
-      font-weight: 900;
-      box-shadow: 0 0 12px rgba(34, 238, 252, 0.55);
-      display: inline-block;
-    }
-    .w-upcoming { color: #94a3b8; opacity: 0.78; }
     .fcard.voice-focus {
-      outline: 3px solid #22eefc;
-      box-shadow: 0 0 22px rgba(34, 238, 252, 0.55);
-      transform: scale(1.02);
-      transition: all 0.22s ease;
+      outline: 3px solid var(--accent);
+      box-shadow: 0 0 24px rgba(34, 238, 252, 0.65);
+      transform: scale(1.03);
+    }
+    .fcard img {
+      width: 100%;
+      height: 104px;
+      object-fit: cover;
+      background: #091020;
+    }
+    .fcard-b { padding: 8px 10px 4px; }
+    .fcard-si { font-weight: 800; font-size: 0.9rem; color: #f8fafc; line-height: 1.3; }
+    .fcard-en { font-size: 0.73rem; color: var(--muted); margin-top: 2px; }
+    .fcard-ft {
+      padding: 6px 10px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .fcard-ft button {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: #02141a;
+      font-weight: 900;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .menu-order-sidebar {
+      background: rgba(10, 16, 32, 0.97);
+      border-left: 1px solid rgba(34, 238, 252, 0.25);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    @media (max-width: 900px) {
+      .menu-order-sidebar {
+        border-left: none;
+        border-top: 1.5px solid rgba(34, 238, 252, 0.35);
+        max-height: 36vh;
+      }
+    }
+    .close-menu-btn {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(24, 34, 60, 0.9);
+      color: #f8fafc;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* ORDER SENT CONFIRMATION MODAL (ADMIN + KITCHEN) */
+    .order-sent-toast {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(3, 8, 18, 0.84);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .order-sent-card {
+      max-width: 500px;
+      width: 100%;
+      background: linear-gradient(155deg, rgba(13, 28, 46, 0.98), rgba(8, 17, 32, 0.98));
+      border: 2px solid var(--green);
+      border-radius: 28px;
+      padding: 26px;
+      text-align: center;
+      box-shadow: 0 0 50px rgba(34, 197, 94, 0.35);
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <span class="mini-bot-icon"><span class="mini-bot-visor"><i></i><i></i></span></span>
-      <span>Robot Siri</span>
-      <span class="online-pill">● Online</span>
+  <!-- ONE-TAP FULLSCREEN HARDWARE WAKE OVERLAY (AUTO-HIDES IMMEDIATELY WHEN GRANTED) -->
+  <div id="wakeOverlay" class="wake-fullscreen hidden" onclick="activateAllPhoneHardware(false)">
+    <div class="wake-card">
+      <div style="font-size:2.4rem;">🤖</div>
+      <h2 style="margin:8px 0 6px; color:#7ef4ff;">රොබෝ සිරි — සිරිදේවි හෝටලය</h2>
+      <p style="margin:0; color:#cbd5e1; font-size:0.94rem; line-height:1.55;">
+        ස්වයංක්‍රීය කටහඬ පාලනය, සජීවී කැමරා ඇස් සහ ස්පීකරය සක්‍රීය කිරීමට එක්වරක් ස්පර්ශ කරන්න.
+      </p>
+      <button id="activateAllBtn" class="wake-btn">🟢 රොබෝ සිරි ආරම්භ කරන්න</button>
     </div>
-    <div class="conn-title" id="connSubtitle">Phone Voice/Cam → Raspberry Pi Brain → ESP32 Motors</div>
-    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-      <button id="esp32Badge" class="badge" style="cursor:pointer;" onclick="scanEsp32Wifi()" title="Click to Auto-Discover ESP32 on Wi-Fi">⚡ ESP32: Auto-Scan</button>
-      <button id="autonomyBadge" class="badge nav" style="cursor:pointer;" onclick="toggleAutonomyMode()">🤖 ස්වයං පාලනය: ON</button>
-      <span id="freeTablesBadge" class="badge wait">🪑 නිදහස් මේස: 1-8</span>
-      <span id="queueBadge" class="badge">Queue: 0</span>
-      <span id="fpsBadge" class="badge">0 FPS</span>
-      <span id="stateBadge" class="badge">IDLE</span>
-    </div>
-  </header>
-
-  <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('onboard')" id="tabOnboard">🤖 Robot Siri සජීවී මුහුණත</button>
-    <button class="tab-btn" onclick="openMenuOverlay(true)">🍽️ ආහාර 56 මෙනුව (එකවර)</button>
-    <button class="tab-btn" onclick="switchTab('console')" id="tabConsole">🎛️ ArUco HUD &amp; Settings</button>
-    <a class="tab-btn" href="/kitchen" target="_blank">👨‍🍳 කුස්සිය (Voice KDS)</a>
   </div>
 
-  <main>
-    <section id="panelOnboard">
-      <a id="httpsUpgradeBanner" class="wake-cta hidden" href="#" style="text-align:center; text-decoration:none; background:linear-gradient(135deg,#f59e0b,#facc15); border-color:#fde047; color:#1c1102; display:none;">
-        🔒 දුරකථනයේ මයික් එක සහ කැමරාව ක්‍රියාත්මක කිරීමට HTTPS (8443) විවෘත කිරීමට මෙතැන ඔබන්න
-      </a>
-      <button id="activateAllBtn" class="wake-cta" onclick="activateAllPhoneHardware(false)">
-        🟢 දුරකථනයේ ස්පීකරය, මයික් එක, කැමරාව සහ සජීවී මුහුණත අරඹන්න (මෙතැන එක්වරක් ඔබා Allow දෙන්න)
+  <!-- MINIMAL AMBIENT BAR + DISCREET ADMIN LINK -->
+  <div class="top-ambient-bar">
+    <div class="ambient-pill">
+      <i class="live-dot"></i>
+      <span id="ambientStatusText">සිරිදේවි හෝටලය • රොබෝ සිරි ඔබට සවන් දෙයි</span>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <span id="freeTablesAmbient" class="ambient-pill">🪑 නිදහස් මේස: 1–8</span>
+      <a href="/admin" class="admin-corner-link" title="Robot Admin & Controls">⚙️ Admin</a>
+    </div>
+  </div>
+
+  <!-- 100% FULL-SCREEN LIVE ROBOT SIRI APPEARANCE -->
+  <main id="siriStage" class="siri-fullscreen-stage">
+    <div class="robot-hero-wrap" id="robotStage">
+      <div class="robot-aura"></div>
+      <div class="robot-head-3d" id="robotHead3d">
+        <div class="robot-crown"></div>
+        <div class="robot-ear left"></div>
+        <div class="robot-ear right"></div>
+        <div class="robot-visor">
+          <div class="visor-gloss"></div>
+          <div class="eyes" id="eyesGroup">
+            <div class="eye" id="leftEye"></div>
+            <div class="eye" id="rightEye"></div>
+          </div>
+          <div class="robot-mouth" id="robotMouth"></div>
+        </div>
+      </div>
+      <div class="robot-neck"></div>
+      <div class="robot-shoulders"></div>
+    </div>
+
+    <div class="caption-stage">
+      <div class="speech-line" id="speechSi">
+        ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා. මම සිරි. "මෙනු එක පෙන්නන්න" කියා හෝ කැමති ඕනෑම දෙයක් ගැන මාත් එක්ක නිදහසේ කතා කරන්න.
+      </div>
+      <div class="speech-sub" id="speechEn"></div>
+
+      <button id="pickupBtn" class="pickup-banner-btn hidden" onclick="confirmPickup()">
+        ✅ ආහාර ඇණවුම ලබා ගත්තා — බොහොම ස්තූතියි!
       </button>
 
-      <div class="siri-dashboard">
-        <!-- LEFT COLUMN: LIVE CAMERA FEED + DELIVERY STATIONS -->
-        <div class="col-left">
-          <div class="cam-pip-card">
-            <div class="cam-hdr">
-              <span>Live Camera Feed</span>
-              <span id="gazeTrackLabel" style="font-size:0.72rem; color:#4ade80;">👁️ Customer Track</span>
-            </div>
-            <div class="cam-pip-video-box">
-              <span class="rec-badge"><i class="rec-dot"></i> REC</span>
-              <span class="vf-corner vf-tl"></span>
-              <span class="vf-corner vf-tr"></span>
-              <span class="vf-corner vf-bl"></span>
-              <span class="vf-corner vf-br"></span>
-              <div id="faceReticle" class="face-reticle"></div>
-              <video id="localVideo" autoplay playsinline muted class="hidden"></video>
-              <img id="serverCamImg" src="/api/video_feed" alt="Live Robot Camera"
-                   style="width:100%; height:100%; object-fit:cover; display:block;"
-                   onload="document.getElementById('camPlaceholder').classList.add('hidden')"
-                   onerror="this.dataset.poll='1'" />
-              <div id="camPlaceholder" class="cam-pip-placeholder hidden">
-                📷 සජීවී කැමරාව සම්බන්ධ වෙමින්...
-              </div>
-            </div>
-            <div class="cam-pip-bar">
-              <span id="pipArucoText">ArUco: සූදානම්</span>
-              <div style="display:flex; gap:5px;">
-                <button class="cam-flip-mini" onclick="toggleTorchManual()" id="torchBtn">🔦</button>
-                <button class="cam-flip-mini" onclick="flipCameraFacing()">🔄 Flip</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="card" style="flex:1;">
-            <h3>
-              <span>Delivery Stations</span>
-              <a class="link" href="/markers" target="_blank">ArUco 0–9</a>
-            </h3>
-            <div class="stations-grid">
-              <div class="station-pill" id="tcard-1"><span onclick="dispatchTable(1)">Table 1</span><small id="tstat-1" onclick="toggleTableBusy(1)" style="color:#86efac;">🟢 නිදහස්</small></div>
-              <div class="station-pill" id="tcard-2"><span onclick="dispatchTable(2)">Table 2</span><small id="tstat-2" onclick="toggleTableBusy(2)" style="color:#86efac;">🟢 නිදහස්</small></div>
-              <div class="station-pill" id="tcard-3"><span onclick="dispatchTable(3)">Table 3</span><small id="tstat-3" onclick="toggleTableBusy(3)" style="color:#86efac;">🟢 නිදහස්</small></div>
-              <div class="station-pill" id="tcard-4"><span onclick="dispatchTable(4)">Table 4</span><small id="tstat-4" onclick="toggleTableBusy(4)" style="color:#86efac;">🟢 නිදහස්</small></div>
-              <div class="station-pill" id="tcard-5"><span onclick="dispatchTable(5)">Table 5</span><small id="tstat-5" onclick="toggleTableBusy(5)" style="color:#86efac;">🟢 නිදහස්</small></div>
-              <div class="station-pill" id="tcard-6"><span onclick="dispatchTable(6)">Table 6</span><small id="tstat-6" onclick="toggleTableBusy(6)" style="color:#86efac;">🟢 නිදහස්</small></div>
-              <div class="station-pill" id="tcard-7"><span onclick="dispatchTable(7)">Table 7</span><small id="tstat-7" onclick="toggleTableBusy(7)" style="color:#86efac;">🟢 නිදහස්</small></div>
-              <div class="station-pill" id="tcard-8"><span onclick="dispatchTable(8)">Table 8</span><small id="tstat-8" onclick="toggleTableBusy(8)" style="color:#86efac;">🟢 නිදහස්</small></div>
-              <button class="station-pill" onclick="dispatchTable(0)"><span>Kitchen</span><small style="color:#7ef4ff;">ID 0</small></button>
-              <button class="station-pill" onclick="dispatchTable(9)"><span>Bar</span><small style="color:#c084fc;">ID 9</small></button>
-            </div>
-            <div style="margin-top:9px; display:flex; gap:6px; align-items:center;">
-              <select id="activeTableSelect" style="flex:1;">
-                <option value="1">මේස 1</option>
-                <option value="2">මේස 2</option>
-                <option value="3">මේස 3</option>
-                <option value="4">මේස 4</option>
-                <option value="5">මේස 5</option>
-                <option value="6">මේස 6</option>
-                <option value="7">මේස 7</option>
-                <option value="8">මේස 8</option>
-              </select>
-              <select id="camFacing" style="flex:1;" onchange="if(camStream)flipCameraFacing(true)">
-                <option value="user">Front Cam (මුහුණත)</option>
-                <option value="environment">Rear Cam (පසුපස)</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- CENTER HERO COLUMN: 3D GLOSSY RIM-LIT LIVE ROBOT SIRI -->
-        <div class="col-center face-box" id="faceBox">
-          <div>
-            <div class="robot-stage" id="robotStage">
-              <div class="robot-aura"></div>
-              <div class="robot-head-3d" id="robotHead3d">
-                <div class="robot-crown"></div>
-                <div class="robot-ear left"></div>
-                <div class="robot-ear right"></div>
-                <div class="robot-visor">
-                  <div class="visor-gloss"></div>
-                  <div class="eyes" id="eyesGroup">
-                    <div class="eye" id="leftEye"></div>
-                    <div class="eye" id="rightEye"></div>
-                  </div>
-                  <div class="robot-mouth" id="robotMouth"></div>
-                </div>
-              </div>
-              <div class="robot-neck"></div>
-              <div class="robot-shoulders"></div>
-            </div>
-
-            <!-- 5 GLOWING MODE PILLS -->
-            <div class="mode-pills">
-              <span class="m-pill active" id="mpIdle">IDLE</span>
-              <span class="m-pill" id="mpListening">LISTENING</span>
-              <span class="m-pill" id="mpThinking">THINKING</span>
-              <span class="m-pill" id="mpSpeaking">SPEAKING</span>
-              <span class="m-pill" id="mpMoving">MOVING</span>
-            </div>
-
-            <div class="speech-line" id="speechSi">ආයුබෝවන්! මම රොබෝ සිරි. ඕනෑම දෙයක් ගැන මා සමඟ නිදහසේ කතා කරන්න.</div>
-            <div class="speech-sub" id="speechEn">සීමාවකින් තොරව ලෝකයේ ඕනෑම මාතෘකාවක්, දැනුම, ගණිතය, විහිළු කතා හෝ ආහාර ඇණවුම් ගැන නිදහසේ කතා කරන්න</div>
-          </div>
-
-          <div>
-            <div class="voice-hud-bar">
-              <div class="voice-hud-top">
-                <span id="voiceStatusText" style="color:#86efac;">🎙️ ස්වයංක්‍රීය හඬ සූදානම්...</span>
-                <span id="micGainBtn" style="color:#7ef4ff; cursor:pointer; font-size:0.72rem;">🎚️ මයික්: 3.6×</span>
-              </div>
-              <div class="vad-track">
-                <div id="vadMeterBar" class="vad-fill"></div>
-              </div>
-            </div>
-
-            <div class="pickup-row">
-              <button id="pickupBtn" class="pickup-btn hidden" onclick="confirmPickup()">
-                ✅ ආහාර ලබා ගත්තා — බොහොම ස්තූතියි
-              </button>
-              <button class="menu-open-btn" onclick="testRobotVoiceNow()">
-                🔊 කටහඬ අසන්න (Test Voice)
-              </button>
-              <button class="menu-open-btn" onclick="openMenuOverlay(true)">
-                🍽️ ආහාර 56 මෙනුව ("මෙනු එක")
-              </button>
-            </div>
-
-            <div class="motion-dock">
-              <button class="dock-btn" onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">
-                <strong>↑</strong><span>Forward</span>
-              </button>
-              <button class="dock-btn" onpointerdown="manualMove('left')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">
-                <strong>←</strong><span>Turn Left</span>
-              </button>
-              <button class="dock-btn" onpointerdown="manualMove('backward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')" onclick="manualMove('stop')">
-                <strong>Stop</strong><span>Reverse</span>
-              </button>
-              <button class="dock-btn" onpointerdown="manualMove('right')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">
-                <strong>→</strong><span>Turn Right</span>
-              </button>
-              <button class="dock-stop" onclick="emergencyStop()">EMERGENCY<br/>STOP</button>
-            </div>
-
-            <div class="sensor-pills">
-              <span class="s-pill on" id="pillAutonomy" style="cursor:pointer;" onclick="toggleAutonomyMode()">🤖 ස්වයං පාලනය: ON</span>
-              <span class="s-pill" id="pillVoice">🎙️ Auto-Voice: ON</span>
-              <span class="s-pill" id="pillCam" style="cursor:pointer;" onclick="togglePhoneCamera()">📷 Camera: AUTO</span>
-              <span class="s-pill" id="pillTorch">🔦 Torch: AUTO</span>
-              <span class="s-pill" id="pillImu">🧭 IMU: --</span>
-              <span class="s-pill" id="pillAccel">💥 Bump: OFF</span>
-              <span class="s-pill" id="pillWake">🔆 WakeLock</span>
-              <span class="s-pill" id="pillBatt">🔋 --%</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- RIGHT COLUMN: UNRESTRICTED LIVE CONVERSATION CHAT FEED -->
-        <div class="col-right chat-panel">
-          <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; border-bottom:1px solid var(--border);">
-            <strong style="font-size:0.86rem;">💬 නිදහස් සංවාදය (ඕනෑම දෙයක් කතා කරන්න)</strong>
-            <button class="cam-flip-mini" onclick="resetIdle()">↺ IDLE</button>
-          </div>
-
-          <div class="chat-feed" id="chatFeed">
-            <div class="c-row">
-              <span class="mini-bot-icon"><span class="mini-bot-visor"><i></i><i></i></span></span>
-              <div class="c-bubble">
-                ආයුබෝවන්! මම රොබෝ සිරි. කිසිම සීමාවකින් තොරව ලෝකයේ ඕනෑම විෂයයක්, සාමාන්‍ය දැනුම, ගණිතය, විහිළු කතා, ඔබේ අදහස් හෝ සිරිදේවි හෝටලයේ ආහාර ගැන මා සමඟ නිදහසේ කතා කරන්න.
-                <span class="c-time">දැන් • නිදහස් සංවාද AI</span>
-              </div>
-            </div>
-          </div>
-
-          <div style="display:flex; flex-wrap:wrap; gap:5px;">
-            <button class="cam-flip-mini" onclick="quickAskSiri('ශ්‍රී ලංකාව ගැන කියන්න')">🇱🇰 ශ්‍රී ලංකාව</button>
-            <button class="cam-flip-mini" onclick="quickAskSiri('විහිළුවක් කියන්න')">😄 විහිළුවක්</button>
-            <button class="cam-flip-mini" onclick="quickAskSiri('වෙලාව කීයද?')">🕒 වෙලාව</button>
-            <button class="cam-flip-mini" onclick="quickAskSiri('25 වැඩි කිරීම 8 කීයද?')">🧮 ගණිතය</button>
-            <button class="cam-flip-mini" onclick="quickAskSiri('මෙනු එක පෙන්නන්න')">🍽️ මෙනු 56</button>
-            <button class="cam-flip-mini" onclick="quickAskSiri('ෆ්‍රී මේස මොනවද?')">🪑 ෆ්‍රී මේස</button>
-          </div>
-
-          <div class="chat-input-bar">
-            <button class="cam-flip-mini" style="border-radius:50%; width:30px; height:30px; padding:0;" onclick="openMenuOverlay(true)" title="Menu">＋</button>
-            <input type="text" id="voiceTextInput" placeholder="ඕනෑම දෙයක් රොබෝ සිරිගෙන් අහන්න..." onkeydown="if(event.key==='Enter')sendTextCommand()" />
-            <button id="talkNowBtn" class="cam-flip-mini" style="border-radius:50%; width:32px; height:32px; padding:0;" title="Talk / Barge-In">🎙️</button>
-            <button id="headVoiceBtn" class="orb-btn" title="Auto Hands-Free Voice">ılı</button>
-          </div>
-        </div>
+      <div class="voice-wave-pill">
+        <span id="voiceStatusText" style="font-size:0.8rem; font-weight:700; color:#86efac; white-space:nowrap;">🎙️ ස්වයංක්‍රීය හඬ සූදානම්</span>
+        <div class="vad-track"><div id="vadMeterBar" class="vad-fill"></div></div>
+        <button id="talkNowBtn" style="background:none;border:none;color:#7ef4ff;font-size:1.05rem;cursor:pointer;padding:0;" title="දැන් කතා කරන්න">🎙️</button>
+        <button id="headVoiceBtn" class="hidden"></button>
+        <span id="micGainBtn" class="hidden"></span>
       </div>
-
-      <canvas id="captureCanvas" width="480" height="360" class="hidden"></canvas>
-      <canvas id="faceTrackCanvas" width="120" height="90" class="hidden"></canvas>
-    </section>
-
-    <!-- CONSOLE HUD & MANUAL D-PAD -->
-    <section id="panelConsole" class="grid-2 hidden">
-      <div class="card">
-        <h3>
-          <span>👁️ OpenCV ArUco 3D Pose &amp; Face Tracking HUD</span>
-          <span id="calibBadge" class="badge">Default Lens</span>
-        </h3>
-        <div class="video-wrap">
-          <img id="hudStream" src="/api/camera_latest.jpg" alt="OpenCV ArUco Feed" />
-        </div>
-        <div style="margin-top:8px; font-size:0.82rem; color:var(--muted);" id="detectedList">
-          Detected markers: none
-        </div>
-        <div class="input-group" style="margin-top:8px;">
-          <input type="text" id="esp32IpInput" placeholder="ESP32 Wi-Fi IP (උදා: 10.101.40.155 — හිස්ව තැබුවහොත් Auto-Scan)" />
-          <button class="btn primary" style="flex:0 0 auto;" onclick="saveEsp32IpUi()">Save ESP32</button>
-          <button class="btn" style="flex:0 0 auto;" onclick="scanEsp32Wifi()">🔍 Scan Wi-Fi</button>
-        </div>
-        <div class="input-group" style="margin-top:8px;">
-          <input type="text" id="ipWebcamUrl" placeholder="IP Webcam URL (http://10.101.40.55:8080/video හෝ phone_browser)" />
-          <button class="btn" style="flex:0 0 auto;" onclick="saveCameraSource()">Save</button>
-        </div>
-        <div class="input-group" style="margin-top:8px;">
-          <input type="password" id="geminiKeyInput" placeholder="Gemini API Key (AIza... — විකල්ප, සියලු විෂයන් සඳහා)" />
-          <button class="btn" style="flex:0 0 auto;" onclick="saveGeminiKeyUi()">Save AI Key</button>
-        </div>
-        <div class="btn-row" style="margin-top:8px;">
-          <button class="btn primary" onclick="testEsp32MotorsUi()">⚡ Test ESP32 Motors</button>
-          <button class="btn" onclick="captureChessboard()">📸 Chessboard</button>
-          <button class="btn" onclick="runCalibration()">🎯 Calibrate</button>
-          <button class="btn success" onclick="triggerSelfUpdateUi()">🔄 GitHub Update (Pi)</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>🕹️ Manual D-Pad &amp; ESP32 Live Telemetry</h3>
-        <div class="dpad">
-          <div></div>
-          <button onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▲</button>
-          <div></div>
-          <button onpointerdown="manualMove('left')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">◀</button>
-          <button onclick="manualMove('stop')">■</button>
-          <button onpointerdown="manualMove('right')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▶</button>
-          <div></div>
-          <button onpointerdown="manualMove('backward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▼</button>
-          <div></div>
-        </div>
-        <div class="stat-grid" style="margin-top:10px;">
-          <div class="stat-item"><label>Motors (L / R)</label><strong id="motorStat">0.00 / 0.00</strong></div>
-          <div class="stat-item"><label>ESP32 Wi-Fi Link</label><strong id="esp32Stat">Auto-Searching...</strong></div>
-          <div class="stat-item"><label>Ultrasonic දුර (3-Zone)</label><strong id="ultraStat">-- cm</strong></div>
-          <div class="stat-item"><label>Phone IMU / Navigation</label><strong id="navActionStat">IDLE</strong></div>
-        </div>
-        <div id="imuStat" class="hidden"></div>
-        <h3 style="margin-top:12px;">📜 Events</h3>
-        <div id="eventLog" class="log-list"></div>
-      </div>
-    </section>
+    </div>
   </main>
 
-  <!-- FULL-SCREEN ALL-56-ITEMS-AT-ONCE VOICE MENU DRAWER -->
+  <!-- CUSTOMER-VISIBLE LIVE ORDER RECEIPT ON MAIN FACE SCREEN -->
+  <aside id="faceOrderDock" class="live-order-dock hidden">
+    <div class="order-dock-hdr">
+      <div>
+        <strong style="color:#7ef4ff; font-size:1rem;">🧾 ඔබගේ ඇණවුම</strong>
+        <div style="font-size:0.74rem; color:var(--muted);">කටහඬින් ආහාර එක් කරන්න හෝ වෙනස් කරන්න</div>
+      </div>
+      <span class="table-badge" id="faceOrderTableBadge">මේස 1</span>
+    </div>
+    <div id="faceOrderList" class="order-items-scroll"></div>
+    <div class="order-dock-ftr">
+      <div id="faceOrderNote" class="hidden" style="font-size:0.78rem; color:#fde047; margin-bottom:6px;"></div>
+      <div style="display:flex; justify-content:space-between; align-items:baseline;">
+        <span style="font-size:0.85rem; color:var(--muted);">මුළු එකතුව</span>
+        <strong id="faceOrderTotal" style="font-size:1.35rem; color:var(--accent);">රු. 0</strong>
+      </div>
+      <div style="font-size:0.75rem; color:#86efac; margin-top:4px;">
+        🎙️ තහවුරු කිරීමට <b>"ඕඩර් එක යවන්න"</b> කියා පවසන්න
+      </div>
+      <button class="send-order-cta" onclick="submitCustomerOrderNow()">
+        ✅ ඇණවුම Admin සහ Kitchen වෙත යවන්න
+      </button>
+    </div>
+  </aside>
+
+  <!-- CATEGORIZED 56-ITEM MENU OVERLAY WITH SIMULTANEOUS FULL SPOKEN NARRATION + LIVE ORDER -->
   <section id="menuOverlay" class="menu-overlay hidden">
-    <div class="menu-overlay-hdr">
-      <div>
-        <strong style="color:var(--accent); font-size:1rem;">🍽️ සිරිදේවි හෝටලය — ආහාර වර්ග 56ම එකවර (100% Voice Order)</strong>
-        <div id="overlayVoiceHint" style="font-size:0.8rem; color:#86efac; margin-top:2px;">🎙️ ස්වයංක්‍රීයව අසාගෙන සිටී — කෑම නම සහ ගණන කෙලින්ම කියන්න ("චිකන් කොත්තු දෙකයි කිරි තේ එකයි" → "ඕඩර් එක දාන්න")</div>
+    <div class="menu-top-bar">
+      <div class="mini-siri-avatar">
+        <div class="mini-siri-face">
+          <div class="mini-siri-visor">
+            <div class="mini-siri-eyes"><i></i><i></i></div>
+            <div id="miniSiriMouth" class="mini-siri-mouth"></div>
+          </div>
+        </div>
+        <div style="min-width:0;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="color:var(--accent); font-size:1.04rem;">🍽️ සිරිදේවි හෝටලය — කාණ්ඩ කළ සම්පූර්ණ ආහාර මෙනුව</strong>
+            <span id="narrationBadge" class="table-badge">🔊 මෙනුව හඬින් කියවමින්...</span>
+          </div>
+          <div id="overlayVoiceHint" style="font-size:0.83rem; color:#e2e8f0; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            🎙️ ඕනෑම වෙලාවක කෑම නම සහ ගණන කෙලින්ම කියන්න (උදා: "මේස 2ට චිකන් කොත්තු දෙකයි කිරි තේ එකයි" → "ඕඩර් එක යවන්න")
+          </div>
+        </div>
       </div>
-      <div style="display:flex; gap:7px; align-items:center; flex-wrap:wrap;">
-        <input type="text" id="overlaySearch" placeholder="සොයන්න..." style="width:130px; padding:6px 10px;" oninput="renderOverlayFoods()" />
-        <button class="btn" style="flex:0 0 auto; padding:7px 12px;" onclick="openMenuOverlay(false)">🤖 ආපසු මුහුණට</button>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button id="replayNarrationBtn" class="cat-read-btn" onclick="startCategorizedMenuNarration(categorizedMenu)">🔊 මුළු මෙනුවම නැවත කියවන්න</button>
+        <button class="close-menu-btn" onclick="closeMenuView()">🤖 රොබෝ මුහුණතට</button>
       </div>
     </div>
-    <div id="overlayBodyScroll" class="menu-overlay-body">
-      <div id="overlayFoodsGrid" class="all-foods-grid"></div>
-    </div>
-    <div class="menu-overlay-ftr">
-      <div>
-        <div id="overlayCartSummary" style="font-size:0.76rem; color:var(--muted);">කිසිවක් තෝරා නැත</div>
-        <strong id="overlayTotal" style="font-size:1.12rem; color:var(--accent);">රු. 0</strong>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <button class="btn" style="flex:0 0 auto;" onclick="headCart={}; renderOverlayFoods();">මකන්න</button>
-        <button class="btn success" style="flex:0 0 auto;" onclick="submitHeadOrder()">✅ ඇණවුම යවන්න ("ඕඩර් එක දාන්න")</button>
-      </div>
+
+    <div id="categoryPillsStrip" class="cat-pills-strip"></div>
+
+    <div class="menu-workspace">
+      <div id="overlayBodyScroll" class="menu-categories-scroll"></div>
+
+      <aside class="menu-order-sidebar">
+        <div>
+          <div class="order-dock-hdr">
+            <strong style="color:#7ef4ff; font-size:1rem;">🧾 ඔබගේ සජීවී ඇණවුම</strong>
+            <select id="activeTableSelect" onchange="syncOrderDisplays()" style="background:#13203d;color:#7ef4ff;border:1px solid rgba(34,238,252,0.4);border-radius:99px;padding:4px 10px;font-weight:800;">
+              <option value="1">මේස 1</option>
+              <option value="2">මේස 2</option>
+              <option value="3">මේස 3</option>
+              <option value="4">මේස 4</option>
+              <option value="5">මේස 5</option>
+              <option value="6">මේස 6</option>
+              <option value="7">මේස 7</option>
+              <option value="8">මේස 8</option>
+            </select>
+          </div>
+          <div id="menuOrderList" class="order-items-scroll" style="max-height:46vh;"></div>
+        </div>
+
+        <div class="order-dock-ftr">
+          <div id="menuOrderNote" class="hidden" style="font-size:0.78rem; color:#fde047; margin-bottom:6px;"></div>
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span style="font-size:0.86rem; color:var(--muted);">මුළු මුදල</span>
+            <strong id="menuOrderTotal" style="font-size:1.38rem; color:var(--accent);">රු. 0</strong>
+          </div>
+          <div style="font-size:0.76rem; color:#86efac; margin-top:4px;">
+            🎙️ <b>"ඕඩර් එක යවන්න"</b> කියූ සැණින් Admin සහ Kitchen වෙත යැවේ
+          </div>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button class="close-menu-btn" style="padding:10px 12px;" onclick="clearCustomerOrder()">මකන්න</button>
+            <button class="send-order-cta" style="margin-top:0; flex:1;" onclick="submitCustomerOrderNow()">
+              ✅ ඇණවුම යවන්න
+            </button>
+          </div>
+        </div>
+      </aside>
     </div>
   </section>
 
+  <!-- ORDER CONFIRMED & SENT TO ADMIN + KITCHEN BANNER -->
+  <div id="orderSentModal" class="order-sent-toast hidden" onclick="hideOrderSentModal()">
+    <div class="order-sent-card" onclick="event.stopPropagation()">
+      <div style="font-size:2.8rem;">✅</div>
+      <h2 id="sentTitle" style="margin:6px 0; color:#4ade80;">ඔබගේ ඇණවුම යොමු කළා!</h2>
+      <p id="sentSub" style="margin:4px 0 12px; color:#cbd5e1; font-size:0.95rem;">
+        පරිපාලක (Admin) පිටුවට සහ මුළුතැන්ගෙය (Kitchen) වෙත සාර්ථකව යවන ලදී.
+      </p>
+      <div id="sentItemsBox" style="text-align:left; background:rgba(15,23,42,0.85); border-radius:16px; padding:12px 15px; margin-bottom:12px; font-size:0.9rem; line-height:1.6;"></div>
+      <strong id="sentTotalBox" style="display:block; font-size:1.3rem; color:var(--accent); margin-bottom:14px;"></strong>
+      <button class="send-order-cta" onclick="hideOrderSentModal()">හරි, බොහොම ස්තූතියි</button>
+    </div>
+  </div>
+
+  <!-- INVISIBLE BACKGROUND ROBOT EYES (PHONE CAMERA + SENSORS -> RASPBERRY PI BRAIN -> ESP32) -->
+  <video id="localVideo" autoplay playsinline muted style="position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;bottom:0;right:0;"></video>
+  <canvas id="captureCanvas" width="480" height="360" class="hidden"></canvas>
+  <canvas id="faceTrackCanvas" width="120" height="90" class="hidden"></canvas>
+  <input type="hidden" id="camFacing" value="user" />
   <audio id="ttsAudio" preload="auto"></audio>
-  <script src="/static/voice_control.js?v=20270101_v6"></script>
+
+  <script src="/static/voice_control.js?v=20270102_v8"></script>
   <script>
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-      const httpsUrl = `https://${location.hostname}:8443${location.pathname}${location.search}`;
-      const hb = document.getElementById('httpsUpgradeBanner');
-      if (hb) {
-        hb.href = httpsUrl;
-        hb.classList.remove('hidden');
-        hb.style.display = 'block';
-      }
-      location.replace(httpsUrl);
+      location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
     }
 
     let camStream = null, camWs = null, camTimer = null, camHttpBusy = false;
     let sensorWs = null, sensorTimer = null;
+    let hardwareActivationInFlight = null;
     let torchActive = false, manualTorchOverride = null;
     let lastSpeechSeq = 0;
+    let prevRobotState = 'IDLE';
+
     let allMenuItems = [];
+    let menuById = {};
+    let categorizedMenu = [];
+    let activeCategoryFilter = '';
     let headCart = {};
-    let currentTab = 'onboard';
+    window.headOrderNote = '';
+
+    // Smooth 3D customer gaze & lip-sync state
+    let gazeTargetX = 0, gazeTargetY = 0, smoothGazeX = 0, smoothGazeY = 0;
+    let lastClientFaceTs = 0, lastPointerGazeTs = 0, mouthPhase = 0;
+
+    // Progressive Categorized Menu Narration controller
+    let narrationRunId = 0;
+    let activeNarratingSlug = '';
+    let sentModalTimer = null;
 
     const phoneTelemetry = {
       heading_deg: null, pitch_deg: 0, roll_deg: 0, accel_g: 0, impact: false,
       battery_pct: null, charging: false, mic_level: 0, torch_on: false, wake_lock: false,
+      guest_present: false, guest_x: 0, guest_y: 0,
     };
 
-    setInterval(() => {
-      document.getElementById('leftEye').classList.add('blink');
-      document.getElementById('rightEye').classList.add('blink');
-      setTimeout(() => {
-        document.getElementById('leftEye').classList.remove('blink');
-        document.getElementById('rightEye').classList.remove('blink');
-      }, 145);
-    }, 4100);
-
-    function switchTab(mode) {
-      currentTab = mode;
-      document.getElementById('tabOnboard').classList.toggle('active', mode === 'onboard');
-      document.getElementById('tabConsole').classList.toggle('active', mode === 'console');
-      document.getElementById('panelOnboard').classList.toggle('hidden', mode !== 'onboard');
-      document.getElementById('panelConsole').classList.toggle('hidden', mode !== 'console');
-    }
-
-    // Refresh ArUco annotated HUD image smoothly via HTTP snapshot when Console tab is open
-    setInterval(() => {
-      if (currentTab === 'console') {
-        const img = document.getElementById('hudStream');
-        if (img && !img.dataset.loading) {
-          img.dataset.loading = '1';
-          const next = new Image();
-          next.onload = () => { img.src = next.src; delete img.dataset.loading; };
-          next.onerror = () => { delete img.dataset.loading; };
-          next.src = '/api/camera_latest.jpg?t=' + Date.now();
-        }
-      }
-    }, 180);
-
-    async function loadHeadMenu() {
-      const res = await fetch('/api/menu');
-      const data = await res.json();
-      allMenuItems = data.menu || [];
-      renderOverlayFoods();
-    }
-
-    function openMenuOverlay(show) {
-      document.getElementById('menuOverlay').classList.toggle('hidden', !show);
-      if (show) renderOverlayFoods();
-    }
-
-    function changeHeadQty(id, delta) {
-      headCart[id] = Math.max(0, (headCart[id] || 0) + delta);
-      renderOverlayFoods();
-    }
-
-    function getHeadCartArray() {
-      return Object.entries(headCart).filter(([_, q]) => q > 0).map(([id, qty]) => ({ id, qty }));
-    }
-
-    function renderOverlayFoods() {
-      const q = (document.getElementById('overlaySearch').value || '').trim().toLowerCase();
-      let total = 0;
-      const parts = [];
-      allMenuItems.forEach((m) => {
-        const qty = headCart[m.id] || 0;
-        if (qty > 0) {
-          total += qty * m.price_lkr;
-          parts.push(`${m.name_si} ×${qty}`);
-        }
-      });
-
-      const list = allMenuItems.filter((m) => !q ||
-        m.name_si.toLowerCase().includes(q) ||
-        m.name_en.toLowerCase().includes(q) ||
-        m.category.toLowerCase().includes(q)
-      );
-
-      document.getElementById('overlayFoodsGrid').innerHTML = list.map((m) => {
-        const qty = headCart[m.id] || 0;
-        return `
-          <div id="ov-food-${m.id}" class="fcard ${qty > 0 ? 'in-cart' : ''}">
-            <div>
-              <img src="${m.photo || '/static/foods/chicken_kottu.jpg'}" alt="${m.name_si}" loading="lazy" />
-              <div class="fcard-b">
-                <div class="fcard-si">${m.name_si}</div>
-                <div class="fcard-en">${m.name_en}</div>
-              </div>
-            </div>
-            <div class="fcard-ft">
-              <strong style="color:#7ef4ff; font-size:0.84rem;">රු.${m.price_lkr}</strong>
-              <div style="display:flex; align-items:center; gap:4px;">
-                ${qty > 0 ? `<button style="background:#334155;color:#fff;" onclick="changeHeadQty('${m.id}', -1)">−</button><b>${qty}</b>` : ''}
-                <button onclick="changeHeadQty('${m.id}', 1)">+</button>
-              </div>
-            </div>
-          </div>`;
-      }).join('');
-
-      document.getElementById('overlayTotal').textContent = `රු. ${total}`;
-      document.getElementById('overlayCartSummary').textContent = parts.length ? parts.join(', ') : 'කිසිවක් තෝරා නැත';
-    }
-
-    async function submitHeadOrder() {
-      const items = getHeadCartArray();
-      if (!items.length) return alert('කරුණාකර ආහාරයක් තෝරන්න හෝ කටහඬින් කියන්න!');
-      const table_id = parseInt(document.getElementById('activeTableSelect').value, 10) || 1;
-      const res = await apiPost('/api/orders', { table_id, items, note: window.headOrderNote || '' });
-      if (res.ok) {
-        headCart = {};
-        window.headOrderNote = '';
-        renderOverlayFoods();
-        openMenuOverlay(false);
-        document.getElementById('speechSi').textContent = `ඇණවුම් අංක ${res.order.order_id} (මේස ${table_id}) මුළුතැන්ගෙයට යැව්වා!`;
-      }
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, (c) => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+      ));
     }
 
     async function apiPost(path, body = {}) {
@@ -1233,49 +944,329 @@
       return res.json();
     }
 
-    async function dispatchTable(id) { await apiPost(`/api/dispatch/${id}`); }
-    async function confirmPickup() { await apiPost('/api/confirm_pickup'); }
-    async function emergencyStop() {
-      if (navigator.vibrate) navigator.vibrate([180, 80, 180]);
-      await apiPost('/api/stop');
-    }
-    async function resetIdle() { await apiPost('/api/reset'); }
-    async function manualMove(direction) { await apiPost('/api/manual', { direction, speed: 0.45 }); }
-
-    async function sendTextCommand() {
-      const inp = document.getElementById('voiceTextInput');
-      const txt = inp.value.trim();
-      if (!txt) return;
-      inp.value = '';
-      await WaiterVoiceController.sendTextTurn(txt);
+    async function loadCategorizedMenu() {
+      const res = await fetch('/api/menu');
+      const data = await res.json();
+      allMenuItems = data.menu || [];
+      menuById = {};
+      allMenuItems.forEach((m) => { menuById[m.id] = m; });
+      categorizedMenu = data.categories || [];
+      renderCategorizedMenu();
+      syncOrderDisplays();
     }
 
-    async function quickAskSiri(txt) {
-      if (!txt) return;
-      await WaiterVoiceController.sendTextTurn(txt);
+    function getHeadCartArray() {
+      return Object.entries(headCart)
+        .filter(([id, q]) => q > 0 && menuById[id])
+        .map(([id, qty]) => ({ id, qty }));
     }
 
-    async function saveGeminiKeyUi() {
-      const inp = document.getElementById('geminiKeyInput');
-      const val = (inp && inp.value || '').trim();
-      if (!val) return alert('කරුණාකර Gemini API Key එක ඇතුළත් කරන්න.');
-      const res = await apiPost('/api/gemini_key', { api_key: val });
-      if (res && res.ok) {
-        inp.value = '';
-        alert('✅ Gemini API Key සාර්ථකව සුරැකුවා! දැන් රොබෝ සිරි ඕනෑම විෂයයක් ගැන තවත් ගැඹුරින් කතා කරයි.');
-      } else {
-        alert('API Key එක නිවැරදි නැත (AIza... ලෙස ආරම්භ විය යුතුය).');
+    function changeHeadQty(id, delta) {
+      stopCategorizedMenuNarration();
+      headCart[id] = Math.max(0, (headCart[id] || 0) + delta);
+      if (headCart[id] <= 0) delete headCart[id];
+      renderCategorizedMenu();
+      syncOrderDisplays();
+    }
+
+    function clearCustomerOrder() {
+      stopCategorizedMenuNarration();
+      headCart = {};
+      window.headOrderNote = '';
+      renderCategorizedMenu();
+      syncOrderDisplays();
+    }
+
+    function filterByCategorySlug(slug) {
+      activeCategoryFilter = slug || '';
+      renderCategorizedMenu();
+      if (slug) {
+        const el = document.getElementById(`cat-sec-${slug}`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }
 
-    async function triggerSelfUpdateUi() {
-      const res = await apiPost('/api/system/self_update');
-      if (res && res.ok) {
-        alert('✅ GitHub යාවත්කාලීන කිරීම සාර්ථකයි!\n' + (res.output || ''));
-        setTimeout(() => location.reload(), 1800);
-      } else {
-        alert('යාවත්කාලීන පණිවිඩය: ' + ((res && res.output) || 'Failed'));
+    function renderCategorizedMenu() {
+      const pillsEl = document.getElementById('categoryPillsStrip');
+      const bodyEl = document.getElementById('overlayBodyScroll');
+      if (!pillsEl || !bodyEl) return;
+
+      pillsEl.innerHTML = [
+        `<button class="cat-pill ${!activeCategoryFilter ? 'active' : ''}" onclick="filterByCategorySlug('')">🍽️ සියලුම කාණ්ඩ (${allMenuItems.length})</button>`,
+        ...categorizedMenu.map((g) => {
+          const isAct = activeCategoryFilter === g.slug;
+          const isNar = activeNarratingSlug === g.slug;
+          return `<button id="cat-pill-${g.slug}" class="cat-pill ${isAct ? 'active' : ''} ${isNar ? 'narrating' : ''}" onclick="filterByCategorySlug('${g.slug}')">${g.icon} ${escapeHtml(g.title_si)} (${g.count})</button>`;
+        }),
+      ].join('');
+
+      const visibleGroups = activeCategoryFilter
+        ? categorizedMenu.filter((g) => g.slug === activeCategoryFilter || g.category.toLowerCase().includes(activeCategoryFilter.toLowerCase()))
+        : categorizedMenu;
+
+      bodyEl.innerHTML = (visibleGroups.length ? visibleGroups : categorizedMenu).map((g) => {
+        const isNar = activeNarratingSlug === g.slug;
+        const cardsHtml = (g.items || []).map((m) => {
+          const qty = headCart[m.id] || 0;
+          return `
+            <div id="ov-food-${m.id}" class="fcard ${qty > 0 ? 'in-cart' : ''}">
+              <div>
+                <img src="${m.photo || '/static/foods/chicken_kottu.jpg'}" alt="${escapeHtml(m.name_si)}" loading="lazy" />
+                <div class="fcard-b">
+                  <div class="fcard-si">${escapeHtml(m.name_si)}</div>
+                  <div class="fcard-en">${escapeHtml(m.name_en)}</div>
+                </div>
+              </div>
+              <div class="fcard-ft">
+                <strong style="color:#7ef4ff; font-size:0.86rem;">රු. ${m.price_lkr}</strong>
+                <div style="display:flex; align-items:center; gap:5px;">
+                  ${qty > 0 ? `<button style="background:#334155;color:#fff;" onclick="changeHeadQty('${m.id}', -1)">−</button><b>${qty}</b>` : ''}
+                  <button onclick="changeHeadQty('${m.id}', 1)">+</button>
+                </div>
+              </div>
+            </div>`;
+        }).join('');
+
+        return `
+          <section id="cat-sec-${g.slug}" class="cat-section ${isNar ? 'narrating-cat' : ''}">
+            <div class="cat-sec-hdr">
+              <div class="cat-sec-title">
+                <span>${g.icon}</span>
+                <span>${escapeHtml(g.title_si)}</span>
+                <small style="color:var(--muted); font-size:0.8rem;">(${g.count})</small>
+              </div>
+              <button class="cat-read-btn" onclick="readSingleCategoryOutLoud('${g.slug}')">🔊 මෙම කාණ්ඩය කියවන්න</button>
+            </div>
+            <div class="cat-foods-grid">${cardsHtml}</div>
+          </section>`;
+      }).join('');
+    }
+
+    function syncOrderDisplays() {
+      const tableId = parseInt(document.getElementById('activeTableSelect')?.value || '1', 10) || 1;
+      document.getElementById('faceOrderTableBadge').textContent = `මේස අංක ${tableId}`;
+
+      const entries = getHeadCartArray();
+      let total = 0;
+      const rowsHtml = entries.map(({ id, qty }) => {
+        const m = menuById[id];
+        const sub = m.price_lkr * qty;
+        total += sub;
+        return `
+          <div class="order-row-item">
+            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+              <img src="${m.photo || '/static/foods/chicken_kottu.jpg'}" alt="${escapeHtml(m.name_si)}" />
+              <div style="min-width:0;">
+                <div style="font-weight:800; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(m.name_si)}</div>
+                <div style="font-size:0.75rem; color:#7ef4ff;">රු.${m.price_lkr} × ${qty} = <b>රු.${sub}</b></div>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+              <button class="qty-mini-btn" onclick="changeHeadQty('${id}', -1)">−</button>
+              <b style="min-width:16px; text-align:center;">${qty}</b>
+              <button class="qty-mini-btn" style="background:var(--accent);color:#02141a;" onclick="changeHeadQty('${id}', 1)">+</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      const emptyHtml = `<div style="text-align:center; color:var(--muted); padding:22px 8px; font-size:0.84rem; line-height:1.5;">
+        තවම ආහාර තෝරා නැත.<br/>කැමති ආහාරයේ නම සහ ගණන කටහඬින් පවසන්න.
+      </div>`;
+
+      document.getElementById('menuOrderList').innerHTML = entries.length ? rowsHtml : emptyHtml;
+      document.getElementById('faceOrderList').innerHTML = entries.length ? rowsHtml : emptyHtml;
+      document.getElementById('menuOrderTotal').textContent = `රු. ${total}`;
+      document.getElementById('faceOrderTotal').textContent = `රු. ${total}`;
+
+      const noteTxt = window.headOrderNote ? `📝 විශේෂ සටහන: ${window.headOrderNote}` : '';
+      ['menuOrderNote', 'faceOrderNote'].forEach((nid) => {
+        const el = document.getElementById(nid);
+        if (el) {
+          el.textContent = noteTxt;
+          el.classList.toggle('hidden', !noteTxt);
+        }
+      });
+
+      const hasItems = entries.length > 0;
+      const menuOpen = !document.getElementById('menuOverlay').classList.contains('hidden');
+      document.getElementById('faceOrderDock').classList.toggle('hidden', !hasItems || menuOpen);
+      document.getElementById('siriStage').classList.toggle('has-order', hasItems && !menuOpen);
+    }
+
+    function openMenuView(filterCategory = '') {
+      if (filterCategory !== undefined && filterCategory !== null) {
+        if (!filterCategory) {
+          activeCategoryFilter = '';
+        } else {
+          const low = filterCategory.toLowerCase();
+          const found = categorizedMenu.find((g) =>
+            g.category.toLowerCase() === low ||
+            g.slug === low ||
+            g.title_si.toLowerCase().includes(low)
+          );
+          activeCategoryFilter = found ? found.slug : '';
+        }
       }
+      document.getElementById('menuOverlay').classList.remove('hidden');
+      renderCategorizedMenu();
+      syncOrderDisplays();
+    }
+
+    function closeMenuView() {
+      stopCategorizedMenuNarration();
+      document.getElementById('menuOverlay').classList.add('hidden');
+      syncOrderDisplays();
+    }
+
+    function stopCategorizedMenuNarration() {
+      narrationRunId += 1;
+      activeNarratingSlug = '';
+      const badge = document.getElementById('narrationBadge');
+      if (badge) badge.textContent = '🎙️ හඬ ඇණවුම් සඳහා සූදානම්';
+      document.querySelectorAll('.narrating-cat').forEach((el) => el.classList.remove('narrating-cat'));
+      document.querySelectorAll('.cat-pill.narrating').forEach((el) => el.classList.remove('narrating'));
+    }
+
+    async function waitWhileRobotSpeaking(myRunId) {
+      while (myRunId === narrationRunId) {
+        const ttsEl = document.getElementById('ttsAudio');
+        const busy = WaiterVoiceController.isSpeaking() || (ttsEl && !ttsEl.paused);
+        if (!busy) break;
+        await new Promise((r) => setTimeout(r, 110));
+      }
+    }
+
+    async function fetchCategoryAudioSegment(text) {
+      const res = await fetch('/api/tts_segment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      return res.json();
+    }
+
+    async function readSingleCategoryOutLoud(slug) {
+      const grp = categorizedMenu.find((g) => g.slug === slug);
+      if (!grp) return;
+      WaiterVoiceController.bargeInInterrupt(false);
+      await startCategorizedMenuNarration([grp], true);
+    }
+
+    async function startCategorizedMenuNarration(groupsToRead, immediate = false) {
+      const list = (groupsToRead && groupsToRead.length) ? groupsToRead : categorizedMenu;
+      if (!list.length) return;
+      const myRunId = ++narrationRunId;
+      const badge = document.getElementById('narrationBadge');
+
+      // Start prefetching first category immediately while introductory greeting finishes speaking!
+      let nextPromise = fetchCategoryAudioSegment(list[0].narration_si).catch(() => null);
+
+      if (!immediate) {
+        await new Promise((r) => setTimeout(r, 220));
+        await waitWhileRobotSpeaking(myRunId);
+      }
+
+      for (let i = 0; i < list.length; i++) {
+        if (myRunId !== narrationRunId || document.getElementById('menuOverlay').classList.contains('hidden')) {
+          return;
+        }
+        const grp = list[i];
+        const segPromise = nextPromise || fetchCategoryAudioSegment(grp.narration_si).catch(() => null);
+        // Prefetch category i+1 in parallel so there is zero pause between categories!
+        nextPromise = (i + 1 < list.length)
+          ? fetchCategoryAudioSegment(list[i + 1].narration_si).catch(() => null)
+          : null;
+
+        activeNarratingSlug = grp.slug;
+        if (badge) badge.textContent = `🔊 කියවමින්: ${grp.icon} ${grp.title_si} (${i + 1}/${list.length})`;
+        document.querySelectorAll('.narrating-cat').forEach((el) => el.classList.remove('narrating-cat'));
+        document.querySelectorAll('.cat-pill.narrating').forEach((el) => el.classList.remove('narrating'));
+        const secEl = document.getElementById(`cat-sec-${grp.slug}`);
+        const pillEl = document.getElementById(`cat-pill-${grp.slug}`);
+        if (secEl) {
+          secEl.classList.add('narrating-cat');
+          secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        if (pillEl) {
+          pillEl.classList.add('narrating');
+          pillEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+
+        const seg = await segPromise;
+        if (myRunId !== narrationRunId || document.getElementById('menuOverlay').classList.contains('hidden')) {
+          return;
+        }
+        if (seg && seg.ok && seg.audio_b64) {
+          document.getElementById('overlayVoiceHint').textContent = `🔊 ${grp.narration_si}`;
+          await WaiterVoiceController.playSpeechSegments(
+            [{
+              text: grp.narration_si,
+              words: seg.words || grp.narration_si.split(' '),
+              audio_b64: seg.audio_b64,
+              audio_mime: seg.audio_mime || 'audio/mpeg',
+              voice_engine: seg.voice_engine || 'Sameera-Clear-HD',
+            }],
+            seg.audio_b64,
+            grp.narration_si,
+            seg.audio_mime || 'audio/mpeg'
+          );
+          await waitWhileRobotSpeaking(myRunId);
+        }
+      }
+
+      if (myRunId === narrationRunId) {
+        activeNarratingSlug = '';
+        if (badge) badge.textContent = '✅ මෙනුව කියවා අවසන් — දැන් හඬින් ඇණවුම් කරන්න';
+        document.querySelectorAll('.narrating-cat').forEach((el) => el.classList.remove('narrating-cat'));
+      }
+    }
+
+    function showOrderSentConfirmation(order) {
+      if (!order) return;
+      stopCategorizedMenuNarration();
+      document.getElementById('menuOverlay').classList.add('hidden');
+      document.getElementById('sentTitle').textContent = `ඇණවුම් අංක #${order.order_id} (මේස ${order.table_id}) යොමු කළා!`;
+      document.getElementById('sentSub').textContent =
+        'ඔබගේ ඇණවුම පරිපාලක (Admin) පිටුවට සහ මුළුතැන්ගෙය (Kitchen) වෙත සාර්ථකව යවන ලදී.';
+      document.getElementById('sentItemsBox').innerHTML = (order.items || [])
+        .map((i) => `<div>• <b>${escapeHtml(i.name_si || i.name)}</b> × ${i.qty} — රු. ${(i.price_lkr || 0) * (i.qty || 1)}</div>`)
+        .join('') + (order.note ? `<div style="color:#fde047;margin-top:6px;">📝 ${escapeHtml(order.note)}</div>` : '');
+      document.getElementById('sentTotalBox').textContent = `මුළු මුදල: රු. ${order.total_lkr}`;
+      document.getElementById('orderSentModal').classList.remove('hidden');
+      syncOrderDisplays();
+      if (sentModalTimer) clearTimeout(sentModalTimer);
+      sentModalTimer = setTimeout(hideOrderSentModal, 9000);
+    }
+
+    function hideOrderSentModal() {
+      document.getElementById('orderSentModal').classList.add('hidden');
+    }
+
+    async function submitCustomerOrderNow() {
+      stopCategorizedMenuNarration();
+      const items = getHeadCartArray();
+      if (!items.length) return;
+      const table_id = parseInt(document.getElementById('activeTableSelect')?.value || '1', 10) || 1;
+      await WaiterVoiceController.sendTextTurn(`මේස ${table_id} ඕඩර් එක යවන්න`);
+    }
+
+    async function confirmPickup() {
+      await apiPost('/api/confirm_pickup');
+    }
+
+    // SILENT BACKGROUND ROBOT EYES (PHONE CAMERA + SENSORS -> RASPBERRY PI -> ESP32)
+    async function setCameraTorch(on) {
+      if (!camStream) return;
+      const track = camStream.getVideoTracks()[0];
+      if (!track || !track.getCapabilities) return;
+      try {
+        const caps = track.getCapabilities();
+        if (caps.torch) {
+          await track.applyConstraints({ advanced: [{ torch: !!on }] });
+          torchActive = !!on;
+          phoneTelemetry.torch_on = torchActive;
+        }
+      } catch (_) {}
     }
 
     async function bindVideoStreamToPipeline(vStream) {
@@ -1285,40 +1276,20 @@
       camStream = vStream;
 
       const video = document.getElementById('localVideo');
-      const srvImg = document.getElementById('serverCamImg');
-      video.classList.remove('hidden');
-      if (srvImg) srvImg.style.display = 'none';
       video.srcObject = camStream;
       video.muted = true;
-      video.setAttribute('playsinline', '');
       try { await video.play(); } catch (_) {}
-
-      document.getElementById('camPlaceholder').classList.add('hidden');
-      const btn = document.getElementById('camToggleBtn');
-      if (btn) {
-        btn.textContent = '🟢 Camera LIVE';
-        btn.classList.add('active-toggle');
-      }
-      const p = document.getElementById('pillCam');
-      if (p) {
-        p.textContent = '📷 Phone Cam: LIVE';
-        p.classList.add('on');
-      }
 
       apiPost('/api/camera_source', { source: 'phone_browser' }).catch(() => {});
 
-      // Try fast WebSocket first, and automatically fall back to HTTP POST /api/camera_frame if wss:// is blocked by self-signed SSL!
       try {
         const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         camWs = new WebSocket(`${wsProto}//${location.host}/ws/camera`);
         camWs.binaryType = 'arraybuffer';
-      } catch (_) {
-        camWs = null;
-      }
+      } catch (_) { camWs = null; }
 
       const canvas = document.getElementById('captureCanvas');
       const ctx = canvas.getContext('2d');
-
       camTimer = setInterval(() => {
         if (!camStream || video.readyState < 2 || !video.videoWidth) return;
         canvas.width = 480;
@@ -1331,7 +1302,7 @@
             if (blob && camWs && camWs.readyState === WebSocket.OPEN) {
               blob.arrayBuffer().then((buf) => camWs.send(buf)).catch(() => {});
             }
-          }, 'image/jpeg', 0.66);
+          }, 'image/jpeg', 0.65);
         } else if (!camHttpBusy) {
           camHttpBusy = true;
           canvas.toBlob((blob) => {
@@ -1347,450 +1318,130 @@
               .finally(() => { camHttpBusy = false; });
           }, 'image/jpeg', 0.64);
         }
-      }, 125);
+      }, 130);
       return true;
     }
 
-    let tableBusyState = {};
-    let hardwareFullyStarted = false;
-    let welcomeSpokenOnce = false;
-
-    async function testRobotVoiceNow() {
-      if (WaiterVoiceController.unlockAudioEngineSync) {
-        WaiterVoiceController.unlockAudioEngineSync(true, true);
-      }
-      welcomeSpokenOnce = true;
-      const stEl = document.getElementById('voiceStatusText');
-      if (stEl) stEl.textContent = '🔊 දුරකථන ස්පීකරයෙන් රොබෝ සිරිගේ කටහඬ වාදනය වෙමින්...';
-      try {
-        const wRes = await fetch('/api/voice_welcome', { method: 'POST' });
-        const wData = await wRes.json();
-        if (wData && wData.reply) {
-          document.getElementById('speechSi').textContent = wData.reply;
-          appendChatBubble('bot', wData.reply);
-          await WaiterVoiceController.playSpeechSegments(
-            wData.speech_segments,
-            wData.audio_b64,
-            wData.reply,
-            wData.audio_mime
-          );
-        }
-      } catch (err) {
-        if (stEl) stEl.textContent = '⚠️ හඬ ලබාගැනීමේ දෝෂයක් — දුරකථන ශබ්දය (Media Volume) වැඩි කර නැවත ඔබන්න';
-      }
-    }
-
-    async function toggleTableBusy(tblId) {
-      const nextOccupied = !tableBusyState[tblId];
-      await apiPost(`/api/tables/${tblId}/occupancy`, { occupied: nextOccupied });
-      pollTelemetry();
-    }
-
-    function applyTableAvailabilityUi(avail) {
-      if (!avail || !Array.isArray(avail.tables)) return;
-      const freeIds = avail.free_tables || [];
-      const fb = document.getElementById('freeTablesBadge');
-      if (fb) {
-        fb.textContent = freeIds.length
-          ? `🪑 නිදහස් මේස: ${freeIds.join(', ')}`
-          : '🪑 සියලුම මේස පිරී ඇත';
-        fb.className = 'badge ' + (freeIds.length ? 'wait' : 'stop');
-      }
-      avail.tables.forEach((t) => {
-        tableBusyState[t.table_id] = !t.free;
-        const stEl = document.getElementById(`tstat-${t.table_id}`);
-        const cardEl = document.getElementById(`tcard-${t.table_id}`);
-        if (stEl) {
-          stEl.textContent = t.free ? '🟢 නිදහස්' : '🔴 කාර්යබහුලයි';
-          stEl.style.color = t.free ? '#86efac' : '#fca5a5';
-        }
-        if (cardEl) {
-          cardEl.style.borderColor = t.free ? 'rgba(34,197,94,0.4)' : 'rgba(239,68,68,0.45)';
-        }
-      });
-    }
-
-    // Automatic + Zero-Click Hardware Activator: dedicates 100% Phone Speaker, Phone Mic, Phone Camera & Display!
-    async function activateAllPhoneHardware(silent = false) {
-      if (!silent && WaiterVoiceController.unlockAudioEngineSync) {
-        WaiterVoiceController.unlockAudioEngineSync(true, true);
-      }
-      if (hardwareFullyStarted && camStream && WaiterVoiceController.isHandsFree()) return true;
-      WaiterVoiceController.holdEchoMute(2200);
-      const facing = document.getElementById('camFacing').value || 'user';
-      const farFieldAudio = {
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: true,
-        channelCount: 1,
-      };
-      const videoConstraint = {
-        facingMode: { ideal: facing },
-        width: { ideal: 480 },
-        height: { ideal: 360 },
-      };
-
-      let gotAudio = null;
-      let gotVideo = null;
-      let mediaErrorName = '';
-      const canUseMediaDevices = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-
-      if (!camStream && canUseMediaDevices) {
+    async function startPhoneCameraStream(facing) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+      const wantFacing = facing || document.getElementById('camFacing').value || 'user';
+      const attempts = [
+        { video: { facingMode: { ideal: wantFacing }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
+        { video: true, audio: false },
+      ];
+      for (const c of attempts) {
         try {
-          const combined = await navigator.mediaDevices.getUserMedia({
-            audio: farFieldAudio,
-            video: videoConstraint,
-          });
-          gotAudio = new MediaStream(combined.getAudioTracks());
-          gotVideo = new MediaStream(combined.getVideoTracks());
-        } catch (errCombined) {
-          mediaErrorName = (errCombined && errCombined.name) || '';
-          try { gotAudio = await navigator.mediaDevices.getUserMedia({ audio: farFieldAudio }); } catch (_) {
-            try { gotAudio = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (eA) {
-              mediaErrorName = (eA && eA.name) || mediaErrorName;
-            }
-          }
-          try { gotVideo = await navigator.mediaDevices.getUserMedia({ video: videoConstraint }); } catch (_) {
-            try { gotVideo = await navigator.mediaDevices.getUserMedia({ video: true }); } catch (eV) {
-              mediaErrorName = (eV && eV.name) || mediaErrorName;
-            }
-          }
-        }
-      }
-
-      if (gotVideo) {
-        await bindVideoStreamToPipeline(gotVideo);
-      }
-      let voiceOk = false;
-      if (gotAudio) {
-        voiceOk = await WaiterVoiceController.attachExistingAudioStream(gotAudio);
-      } else {
-        voiceOk = await WaiterVoiceController.enableHandsFree(silent);
-      }
-
-      hardwareFullyStarted = !!(voiceOk && camStream);
-
-      if (voiceOk) {
-        const pv = document.getElementById('pillVoice');
-        if (pv) {
-          pv.textContent = '🎙️ Phone Mic: LIVE';
-          pv.classList.add('on');
-        }
-      } else if (!silent) {
-        const stEl = document.getElementById('voiceStatusText');
-        const subEl = document.getElementById('speechEn');
-        if (mediaErrorName === 'NotReadableError' || mediaErrorName === 'TrackStartError' || mediaErrorName === 'AbortError') {
-          const warnMsg = '⚠️ දුරකථනයේ වෙනත් Voice Call එකක් (උදා: Gemini Live 🎙️) මයික් එක අල්ලාගෙන ඇත! එය වසා (✕) නැවත කොළ බොත්තම ඔබන්න.';
-          if (stEl) stEl.textContent = warnMsg;
-          if (subEl) subEl.textContent = warnMsg;
-        } else if (mediaErrorName === 'NotAllowedError' || mediaErrorName === 'PermissionDeniedError') {
-          const permMsg = '⚠️ Chrome හි ඉහළ 🔒 අයිකනය ඔබා Microphone සහ Camera දෙකටම Allow ලබා දී නැවත ඔබන්න.';
-          if (stEl) stEl.textContent = permMsg;
-          if (subEl) subEl.textContent = permMsg;
-        }
-      }
-
-      try {
-        if ('wakeLock' in navigator) {
-          await navigator.wakeLock.request('screen');
-          phoneTelemetry.wake_lock = true;
-          const p = document.getElementById('pillWake');
-          p.textContent = '🔆 WakeLock: ON';
-          p.classList.add('on');
-        }
-      } catch (_) {}
-
-      try {
-        if ('getBattery' in navigator) {
-          const bat = await navigator.getBattery();
-          const updateBat = () => {
-            phoneTelemetry.battery_pct = Math.round(bat.level * 100);
-            phoneTelemetry.charging = bat.charging;
-            const p = document.getElementById('pillBatt');
-            p.textContent = `🔋 ${phoneTelemetry.battery_pct}%${bat.charging ? ' ⚡' : ''}`;
-            p.classList.add('on');
-          };
-          updateBat();
-          bat.addEventListener('levelchange', updateBat);
-          bat.addEventListener('chargingchange', updateBat);
-        }
-      } catch (_) {}
-
-      startImuAndAccelerometer();
-      startSensorTransport();
-
-      const btn = document.getElementById('activateAllBtn');
-      if (btn) {
-        if (hardwareFullyStarted) {
-          btn.textContent = '✅ දුරකථන ස්පීකරය, මයික් එක සහ කැමරාව 100% සක්‍රීයයි!';
-          btn.classList.add('live');
-        } else if (!silent) {
-          btn.textContent = voiceOk
-            ? '🟡 ස්පීකරය සහ මයික් සක්‍රීයයි — දුරකථන කැමරාව සඳහා නැවත මෙතැන ඔබා Camera Allow දෙන්න'
-            : '🟡 ස්පීකරය සක්‍රීයයි — දුරකථන මයික්/කැමරාවට Gemini Live වසා මෙතැන ඔබා Allow දෙන්න';
-        }
-      }
-
-      // ALWAYS speak welcome out of the Phone's Speaker when user taps to start!
-      const userJustAskedQuestion = (Date.now() - (WaiterVoiceController.getLastTurnTs() || 0)) < 3500;
-      if (!welcomeSpokenOnce && !silent && !userJustAskedQuestion) {
-        welcomeSpokenOnce = true;
-        try {
-          const wRes = await fetch('/api/voice_welcome', { method: 'POST' });
-          const wData = await wRes.json();
-          if (wData && wData.reply && (Date.now() - (WaiterVoiceController.getLastTurnTs() || 0)) >= 3500) {
-            document.getElementById('speechSi').textContent = wData.reply;
-            await WaiterVoiceController.playSpeechSegments(
-              wData.speech_segments,
-              wData.audio_b64,
-              wData.reply,
-              wData.audio_mime
-            );
-          }
+          const s = await navigator.mediaDevices.getUserMedia(c);
+          if (s && s.getVideoTracks().length) return await bindVideoStreamToPipeline(s);
         } catch (_) {}
       }
-      return hardwareFullyStarted;
+      return false;
     }
 
-    async function flipCameraFacing(fromSelect = false) {
+    async function flipCameraFacing(keepSelect) {
       const sel = document.getElementById('camFacing');
-      if (!fromSelect) {
-        sel.value = sel.value === 'environment' ? 'user' : 'environment';
-      }
+      if (!keepSelect) sel.value = sel.value === 'user' ? 'environment' : 'user';
       if (camStream) {
         camStream.getTracks().forEach((t) => t.stop());
         camStream = null;
       }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-      try {
-        const vStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: sel.value }, width: { ideal: 480 }, height: { ideal: 360 } },
-          audio: false,
-        });
-        await bindVideoStreamToPipeline(vStream);
-      } catch (_) {}
+      await startPhoneCameraStream(sel.value);
     }
 
-    async function togglePhoneCamera() {
-      const video = document.getElementById('localVideo');
-      const srvImg = document.getElementById('serverCamImg');
-      if (camStream) {
-        if (camTimer) clearInterval(camTimer);
-        if (camWs) { try { camWs.close(); } catch (_) {} }
-        camStream.getTracks().forEach((t) => t.stop());
-        camStream = null;
-        video.classList.add('hidden');
-        if (srvImg) {
-          srvImg.style.display = 'block';
-          srvImg.src = '/api/video_feed?t=' + Date.now();
-        }
-        const p = document.getElementById('pillCam');
-        if (p) {
-          p.textContent = '📷 Pi/Server Cam';
-          p.classList.add('on');
-        }
-        return;
-      }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        if (srvImg) {
-          srvImg.style.display = 'block';
-          srvImg.src = '/api/video_feed?t=' + Date.now();
-        }
-        return;
-      }
-      try {
-        const facing = document.getElementById('camFacing').value;
-        let vStream = null;
-        try {
-          vStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: facing }, width: { ideal: 480 }, height: { ideal: 360 } },
-            audio: false,
-          });
-        } catch (_) {
-          vStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        }
-        await bindVideoStreamToPipeline(vStream);
-        startSensorTransport();
-      } catch (_) {
-        if (srvImg) {
-          srvImg.style.display = 'block';
-          srvImg.src = '/api/video_feed?t=' + Date.now();
-        }
-      }
-    }
-
-    async function startImuAndAccelerometer() {
-      try {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          await DeviceOrientationEvent.requestPermission();
-        }
-        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-          await DeviceMotionEvent.requestPermission();
-        }
-      } catch (_) {}
-
+    function startPhoneSensorsPipeline() {
+      if (sensorTimer) return;
       window.addEventListener('deviceorientation', (e) => {
-        if (e.alpha !== null) {
-          phoneTelemetry.heading_deg = e.webkitCompassHeading ?? (360 - e.alpha);
-          phoneTelemetry.pitch_deg = e.beta || 0;
-          phoneTelemetry.roll_deg = e.gamma || 0;
-          const p = document.getElementById('pillImu');
-          if (p) {
-            p.textContent = `🧭 IMU: ${Math.round(phoneTelemetry.heading_deg)}°`;
-            p.classList.add('on');
-          }
-        }
-      });
+        if (e.alpha != null) phoneTelemetry.heading_deg = Math.round(e.alpha);
+        if (e.beta != null) phoneTelemetry.pitch_deg = Math.round(e.beta);
+        if (e.gamma != null) phoneTelemetry.roll_deg = Math.round(e.gamma);
+      }, { passive: true });
 
       window.addEventListener('devicemotion', (e) => {
-        const acc = e.acceleration || e.accelerationIncludingGravity;
-        if (!acc) return;
-        const rawMag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
-        const linG = e.acceleration ? (rawMag / 9.81) : Math.abs(rawMag - 9.81) / 9.81;
-        phoneTelemetry.accel_g = linG;
-        if (linG >= 2.45) phoneTelemetry.impact = true;
-        const p = document.getElementById('pillAccel');
-        if (p) {
-          p.textContent = `💥 Bump: ${linG.toFixed(1)}g`;
-          p.classList.add('on');
-        }
-      });
-    }
+        const a = e.accelerationIncludingGravity;
+        if (!a) return;
+        const g = Math.sqrt((a.x || 0) ** 2 + (a.y || 0) ** 2 + (a.z || 0) ** 2) / 9.81;
+        phoneTelemetry.accel_g = Number(g.toFixed(2));
+        if (g > 2.35) phoneTelemetry.impact = true;
+      }, { passive: true });
 
-    function startSensorTransport() {
-      try {
-        if (!sensorWs || sensorWs.readyState > WebSocket.OPEN) {
-          const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-          sensorWs = new WebSocket(`${wsProto}//${location.host}/ws/sensors`);
-          sensorWs.onmessage = (ev) => {
-            try {
-              const msg = JSON.parse(ev.data);
-              if (manualTorchOverride === null && msg.recommend_torch !== undefined) {
-                setCameraTorch(!!msg.recommend_torch);
-              }
-            } catch (_) {}
+      if (navigator.getBattery) {
+        navigator.getBattery().then((b) => {
+          const upd = () => {
+            phoneTelemetry.battery_pct = Math.round((b.level || 0) * 100);
+            phoneTelemetry.charging = !!b.charging;
           };
-        }
-      } catch (_) {
-        sensorWs = null;
+          upd();
+          b.addEventListener('levelchange', upd);
+          b.addEventListener('chargingchange', upd);
+        }).catch(() => {});
       }
 
-      if (sensorTimer) clearInterval(sensorTimer);
+      if ('wakeLock' in navigator) {
+        navigator.wakeLock.request('screen').then(() => { phoneTelemetry.wake_lock = true; }).catch(() => {});
+      }
+
       sensorTimer = setInterval(() => {
-        const snap = Object.assign({}, phoneTelemetry);
+        fetch('/api/sensors', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(phoneTelemetry),
+        }).catch(() => {});
         phoneTelemetry.impact = false;
-        if (sensorWs && sensorWs.readyState === WebSocket.OPEN) {
-          sensorWs.send(JSON.stringify(snap));
-        } else {
-          fetch('/api/sensors', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(snap),
-          }).catch(() => {});
-        }
-      }, 220);
+      }, 450);
     }
 
-    async function setCameraTorch(enable) {
-      if (!camStream || torchActive === enable) return;
-      const track = camStream.getVideoTracks()[0];
-      if (!track || !track.getCapabilities) return;
+    async function activateAllPhoneHardware(silentAuto) {
+      if (hardwareActivationInFlight) return hardwareActivationInFlight;
+      hardwareActivationInFlight = (async () => {
+        try {
+          if (!silentAuto && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          }
+          await WaiterVoiceController.unlockFromGesture(!silentAuto);
+          if (!camStream) await startPhoneCameraStream();
+          startPhoneSensorsPipeline();
+          if (WaiterVoiceController.isHandsFree()) {
+            document.getElementById('wakeOverlay').classList.add('hidden');
+          }
+        } finally {
+          hardwareActivationInFlight = null;
+        }
+      })();
+      return hardwareActivationInFlight;
+    }
+
+    // Auto-check permissions on boot: if already granted, start 100% hands-free with zero overlays!
+    (async function checkInitialPermissions() {
+      startPhoneSensorsPipeline();
       try {
-        if (track.getCapabilities().torch) {
-          await track.applyConstraints({ advanced: [{ torch: enable }] });
-          torchActive = enable;
-          phoneTelemetry.torch_on = enable;
-          const p = document.getElementById('pillTorch');
-          if (p) {
-            p.textContent = `🔦 Torch: ${enable ? 'ON' : 'AUTO'}`;
-            p.classList.toggle('on', enable);
+        if (navigator.permissions && navigator.permissions.query) {
+          const [micP, camP] = await Promise.all([
+            navigator.permissions.query({ name: 'microphone' }).catch(() => null),
+            navigator.permissions.query({ name: 'camera' }).catch(() => null),
+          ]);
+          if (camP && camP.state === 'granted' && !camStream) {
+            startPhoneCameraStream();
+          }
+          if (!micP || micP.state !== 'granted') {
+            document.getElementById('wakeOverlay').classList.remove('hidden');
           }
         }
       } catch (_) {}
-    }
+    })();
 
-    async function toggleTorchManual() {
-      manualTorchOverride = !torchActive;
-      await setCameraTorch(manualTorchOverride);
-    }
-
-    async function saveCameraSource() {
-      const val = document.getElementById('ipWebcamUrl').value.trim();
-      if (!val) return;
-      await apiPost('/api/camera_source', { source: val });
-      alert('Camera source saved: ' + val);
-    }
-    async function captureChessboard() {
-      const res = await apiPost('/api/calibrate/capture');
-      alert(res.message || JSON.stringify(res));
-    }
-    async function runCalibration() {
-      const res = await apiPost('/api/calibrate/solve');
-      alert(res.message || JSON.stringify(res));
-    }
-
-    let currentAutonomyOn = true;
-    let prevRobotState = 'IDLE';
-    let currentVoiceUiState = 'listening';
-
-    // Real-Time 3D Customer Gaze Tracking + Lip-Sync State
-    let gazeTargetX = 0, gazeTargetY = 0;
-    let smoothGazeX = 0, smoothGazeY = 0;
-    let lastClientFaceTs = 0;
-    let lastPointerGazeTs = 0;
-    let mouthPhase = 0;
-
-    function updateModePills(robotSt, voiceSt) {
-      const isMoving = ['NAVIGATING_TO_TABLE', 'RETURNING_HOME', 'MANUAL_OVERRIDE'].includes(robotSt);
-      const ttsEl = document.getElementById('ttsAudio');
-      const isSpeaking = WaiterVoiceController.isSpeaking() || (ttsEl && !ttsEl.paused);
-      let activeId = 'mpIdle';
-      if (isMoving) activeId = 'mpMoving';
-      else if (isSpeaking || voiceSt === 'speaking') activeId = 'mpSpeaking';
-      else if (voiceSt === 'thinking') activeId = 'mpThinking';
-      else if (voiceSt === 'recording' || WaiterVoiceController.isHandsFree()) activeId = 'mpListening';
-
-      ['mpIdle', 'mpListening', 'mpThinking', 'mpSpeaking', 'mpMoving'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.classList.toggle('active', id === activeId);
-      });
-    }
-
-    function appendChatBubble(role, text) {
-      const clean = String(text || '').trim();
-      if (!clean) return;
-      const feed = document.getElementById('chatFeed');
-      if (!feed) return;
-      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const row = document.createElement('div');
-      row.className = 'c-row' + (role === 'user' ? ' user' : '');
-      if (role === 'user') {
-        row.innerHTML = `<div class="c-bubble">${escapeHtml(clean)}<span class="c-time">${nowStr}</span></div>`;
-      } else {
-        row.innerHTML = `<span class="mini-bot-icon"><span class="mini-bot-visor"><i></i><i></i></span></span><div class="c-bubble">${escapeHtml(clean)}<span class="c-time">${nowStr} • රොබෝ සිරි</span></div>`;
-      }
-      feed.appendChild(row);
-      while (feed.children.length > 26) feed.removeChild(feed.firstChild);
-      feed.scrollTop = feed.scrollHeight;
-    }
-
-    // 15 FPS Client-Side Camera Face / Person Centroid Tracker (Native Android FaceDetector + Skin/Motion Fallback)
-    (function startCustomerGazeEngine() {
+    // 15 FPS Customer Gaze Tracking & 30 FPS 3D Head + Lip-Sync Animation
+    (function startAvatarAndCustomerEyes() {
       let nativeDetector = null;
       if ('FaceDetector' in window) {
         try { nativeDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }); } catch (_) {}
       }
-      let prevGray = null;
-      let detectBusy = false;
+      let prevGray = null, detectBusy = false;
 
       setInterval(async () => {
         const video = document.getElementById('localVideo');
         if (!camStream || !video || video.readyState < 2 || !video.videoWidth || detectBusy) return;
         detectBusy = true;
-        const isFront = (document.getElementById('camFacing')?.value || 'user') === 'user';
-        const reticle = document.getElementById('faceReticle');
-        const lbl = document.getElementById('gazeTrackLabel');
-
+        const isFront = (document.getElementById('camFacing').value || 'user') === 'user';
         try {
           if (nativeDetector) {
             const faces = await nativeDetector.detect(video);
@@ -1798,27 +1449,16 @@
               const best = faces.reduce((a, b) => (a.boundingBox.width * a.boundingBox.height >= b.boundingBox.width * b.boundingBox.height ? a : b));
               const cx = (best.boundingBox.x + best.boundingBox.width * 0.5) / video.videoWidth;
               const cy = (best.boundingBox.y + best.boundingBox.height * 0.5) / video.videoHeight;
-              // Front camera image is mirrored wrt robot's viewer screen: invert X so eyes look directly toward the guest!
-              const lookX = isFront ? (0.5 - cx) * 2.0 : (cx - 0.5) * 2.0;
-              const lookY = (cy - 0.5) * 2.0;
-              gazeTargetX = Math.max(-1, Math.min(1, lookX));
-              gazeTargetY = Math.max(-1, Math.min(1, lookY));
+              gazeTargetX = Math.max(-1, Math.min(1, isFront ? (0.5 - cx) * 2.0 : (cx - 0.5) * 2.0));
+              gazeTargetY = Math.max(-1, Math.min(1, (cy - 0.5) * 2.0));
               lastClientFaceTs = Date.now();
               phoneTelemetry.guest_present = true;
               phoneTelemetry.guest_x = gazeTargetX;
               phoneTelemetry.guest_y = gazeTargetY;
-              if (reticle) {
-                reticle.style.left = `${cx * 100}%`;
-                reticle.style.top = `${cy * 100}%`;
-                reticle.style.opacity = '1';
-              }
-              if (lbl) lbl.textContent = `👁️ Locked (${gazeTargetX < -0.22 ? 'වමට' : gazeTargetX > 0.22 ? 'දකුණට' : 'මැද'})`;
               detectBusy = false;
               return;
             }
           }
-
-          // Fast 96x72 Skin-Warmth + Motion Centroid Fallback when Shape Detection API is absent
           const fc = document.getElementById('faceTrackCanvas');
           const fctx = fc.getContext('2d', { willReadFrequently: true });
           const W = 96, H = 72;
@@ -1826,7 +1466,6 @@
           fctx.drawImage(video, 0, 0, W, H);
           const img = fctx.getImageData(0, 0, W, H).data;
           if (!prevGray || prevGray.length !== W * H) prevGray = new Uint8Array(W * H);
-
           let sumW = 0, sumX = 0, sumY = 0;
           for (let y = 6; y < H - 6; y += 2) {
             for (let x = 6; x < W - 6; x += 2) {
@@ -1838,40 +1477,24 @@
               prevGray[pIdx] = lum;
               const isSkin = (r > 75 && g > 40 && b > 25 && r > g && r > b && (r - Math.min(g, b)) > 18);
               const w = (diff > 16 ? diff * 1.4 : 0) + (isSkin ? 14 : 0);
-              if (w > 16) {
-                sumW += w;
-                sumX += x * w;
-                sumY += y * w;
-              }
+              if (w > 16) { sumW += w; sumX += x * w; sumY += y * w; }
             }
           }
           if (sumW > 1100) {
-            const cx = (sumX / sumW) / W;
-            const cy = (sumY / sumW) / H;
-            const lookX = isFront ? (0.5 - cx) * 2.0 : (cx - 0.5) * 2.0;
-            const lookY = (cy - 0.5) * 2.0;
-            gazeTargetX = Math.max(-1, Math.min(1, lookX));
-            gazeTargetY = Math.max(-1, Math.min(1, lookY));
+            const cx = (sumX / sumW) / W, cy = (sumY / sumW) / H;
+            gazeTargetX = Math.max(-1, Math.min(1, isFront ? (0.5 - cx) * 2.0 : (cx - 0.5) * 2.0));
+            gazeTargetY = Math.max(-1, Math.min(1, (cy - 0.5) * 2.0));
             lastClientFaceTs = Date.now();
             phoneTelemetry.guest_present = true;
             phoneTelemetry.guest_x = gazeTargetX;
             phoneTelemetry.guest_y = gazeTargetY;
-            if (reticle) {
-              reticle.style.left = `${cx * 100}%`;
-              reticle.style.top = `${cy * 100}%`;
-              reticle.style.opacity = '0.85';
-            }
-            if (lbl) lbl.textContent = `👁️ Tracking (${gazeTargetX < -0.22 ? 'වමට' : gazeTargetX > 0.22 ? 'දකුණට' : 'මැද'})`;
           } else if (Date.now() - lastClientFaceTs > 1500) {
             phoneTelemetry.guest_present = false;
-            if (reticle) reticle.style.opacity = '0';
-            if (lbl) lbl.textContent = '👁️ Customer Track';
           }
         } catch (_) {}
         detectBusy = false;
-      }, 95);
+      }, 100);
 
-      // Pointer/Touch gaze fallback so dragging finger/mouse also turns Robot Siri's 3D head smoothly!
       window.addEventListener('pointermove', (e) => {
         if (Date.now() - lastClientFaceTs < 1400) return;
         gazeTargetX = Math.max(-1, Math.min(1, ((e.clientX / Math.max(1, window.innerWidth)) - 0.5) * 2.0));
@@ -1879,22 +1502,17 @@
         lastPointerGazeTs = Date.now();
       }, { passive: true });
 
-      // Natural blinking every 3.2 - 5.4s
       setInterval(() => {
-        const l = document.getElementById('leftEye');
-        const r = document.getElementById('rightEye');
+        const l = document.getElementById('leftEye'), r = document.getElementById('rightEye');
         if (!l || !r) return;
-        l.classList.add('blink');
-        r.classList.add('blink');
+        l.classList.add('blink'); r.classList.add('blink');
         setTimeout(() => { l.classList.remove('blink'); r.classList.remove('blink'); }, 135);
       }, 3900);
 
-      // 30 FPS Smooth 3D Head, Eyes & Lip-Sync Mouth Loop
-      function animate3dAvatar() {
+      function animateAvatar() {
         const now = Date.now();
         if (now - lastClientFaceTs > 2200 && now - lastPointerGazeTs > 2600) {
-          gazeTargetX *= 0.94;
-          gazeTargetY *= 0.94;
+          gazeTargetX *= 0.94; gazeTargetY *= 0.94;
         }
         smoothGazeX += (gazeTargetX - smoothGazeX) * 0.16;
         smoothGazeY += (gazeTargetY - smoothGazeY) * 0.16;
@@ -1902,55 +1520,29 @@
         const head = document.getElementById('robotHead3d');
         const eyes = document.getElementById('eyesGroup');
         const mouth = document.getElementById('robotMouth');
+        const miniMouth = document.getElementById('miniSiriMouth');
         if (head) {
-          const rotY = (smoothGazeX * 25).toFixed(2);
-          const rotX = (-smoothGazeY * 14).toFixed(2);
-          const shiftX = (smoothGazeX * 10).toFixed(1);
-          head.style.transform = `rotateY(${rotY}deg) rotateX(${rotX}deg) translateX(${shiftX}px)`;
+          head.style.transform = `rotateY(${(smoothGazeX * 25).toFixed(2)}deg) rotateX(${(-smoothGazeY * 14).toFixed(2)}deg) translateX(${(smoothGazeX * 12).toFixed(1)}px)`;
         }
         if (eyes) {
-          eyes.style.transform = `translate(${(smoothGazeX * 17).toFixed(1)}px, ${(smoothGazeY * 9).toFixed(1)}px)`;
+          eyes.style.transform = `translate(${(smoothGazeX * 20).toFixed(1)}px, ${(smoothGazeY * 10).toFixed(1)}px)`;
         }
         const ttsEl = document.getElementById('ttsAudio');
         const speakingNow = WaiterVoiceController.isSpeaking() || (ttsEl && !ttsEl.paused);
+        mouthPhase += 0.34;
         if (mouth) {
-          mouthPhase += 0.34;
           mouth.classList.toggle('talking', speakingNow);
-          const mouthOpen = speakingNow ? (13 + Math.abs(Math.sin(mouthPhase)) * 11) : 13;
-          mouth.style.height = `${mouthOpen.toFixed(1)}px`;
-          mouth.style.transform = `translate(${(smoothGazeX * 12).toFixed(1)}px, ${(smoothGazeY * 6).toFixed(1)}px)`;
+          const openPx = speakingNow ? (14 + Math.abs(Math.sin(mouthPhase)) * 14) : 14;
+          mouth.style.height = `${openPx.toFixed(1)}px`;
+          mouth.style.transform = `translate(${(smoothGazeX * 14).toFixed(1)}px, ${(smoothGazeY * 6).toFixed(1)}px)`;
         }
-        requestAnimationFrame(animate3dAvatar);
+        if (miniMouth) miniMouth.classList.toggle('talking', speakingNow);
+        requestAnimationFrame(animateAvatar);
       }
-      requestAnimationFrame(animate3dAvatar);
+      requestAnimationFrame(animateAvatar);
     })();
 
-    function applyAutonomyUi(isOn) {
-      currentAutonomyOn = !!isOn;
-      const b = document.getElementById('autonomyBadge');
-      if (b) {
-        b.textContent = currentAutonomyOn ? '🤖 ස්වයං පාලනය: ON' : '✋ ස්වයං පාලනය: OFF';
-        b.className = 'badge ' + (currentAutonomyOn ? 'nav' : 'stop');
-      }
-      const p = document.getElementById('pillAutonomy');
-      if (p) {
-        p.textContent = currentAutonomyOn ? '🤖 ස්වයං පාලනය: ON' : '✋ ස්වයං පාලනය: OFF';
-        p.classList.toggle('on', currentAutonomyOn);
-      }
-    }
-
-    async function toggleAutonomyMode() {
-      const res = await apiPost('/api/autonomy', { autonomous_mode: !currentAutonomyOn });
-      if (res && res.ok) applyAutonomyUi(res.autonomous_mode);
-    }
-
-    function escapeHtml(s) {
-      return String(s || '').replace(/[&<>"']/g, (c) => (
-        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-      ));
-    }
-
-    // 100% Automatic Hands-Free Voice + Word-Synced Queue + Barge-In + Full Autonomy Controller!
+    // 100% AUTOMATIC HANDS-FREE VOICE CONTROLLER
     WaiterVoiceController.init({
       autoStart: true,
       buttonId: 'headVoiceBtn',
@@ -1960,7 +1552,7 @@
       statusId: 'voiceStatusText',
       surface: 'robot_head',
       onFirstUnlock: (silent) => activateAllPhoneHardware(!!silent),
-      getTableId: () => parseInt(document.getElementById('activeTableSelect').value, 10) || 1,
+      getTableId: () => parseInt(document.getElementById('activeTableSelect')?.value || '1', 10) || 1,
       getCart: () => getHeadCartArray(),
       onMicLevel: (lvl) => { phoneTelemetry.mic_level = lvl; },
       onWordSync: ({ words, activeWordIdx, done, text }) => {
@@ -1974,74 +1566,38 @@
           const cls = idx < activeWordIdx ? 'w-spoken' : (idx === activeWordIdx ? 'w-active' : 'w-upcoming');
           return `<span class="${cls}">${escapeHtml(w)}</span>`;
         }).join(' ');
-        const ovHint = document.getElementById('overlayVoiceHint');
-        if (ovHint) ovHint.textContent = `🤖 ${text}`;
       },
       onStateChange: (st) => {
-        currentVoiceUiState = st || '';
-        const pv = document.getElementById('pillVoice');
-        const on = WaiterVoiceController.isHandsFree();
-        if (pv) {
-          pv.textContent = on ? (st === 'recording' ? '🔴 අසමින්...' : '🎙️ Auto-Voice: ON') : '🎙️ Voice: OFF';
-          pv.classList.toggle('on', on);
+        if (st === 'recording') {
+          // Customer started talking -> stop any background menu category narration immediately!
+          stopCategorizedMenuNarration();
+          document.getElementById('wakeOverlay').classList.add('hidden');
         }
-        updateModePills(prevRobotState, currentVoiceUiState);
+        if (WaiterVoiceController.isHandsFree()) {
+          document.getElementById('wakeOverlay').classList.add('hidden');
+        }
       },
       onResponse: (data) => {
-        if (data.transcript) appendChatBubble('user', data.transcript);
-        if (data.reply) appendChatBubble('bot', data.reply);
+        stopCategorizedMenuNarration();
 
-        if (typeof data.autonomous_mode === 'boolean') {
-          applyAutonomyUi(data.autonomous_mode);
-        }
         if (data.set_table >= 1 && data.set_table <= 8) {
           document.getElementById('activeTableSelect').value = String(data.set_table);
-        }
-        if (data.table_availability) {
-          applyTableAvailabilityUi(data.table_availability);
         }
         if (data.order_note) {
           window.headOrderNote = data.order_note;
         }
-        if (data.speech || data.reply) {
-          document.getElementById('speechSi').textContent = data.reply || '';
-          document.getElementById('speechEn').textContent = data.transcript ? `ඔබ පැවසුවේ: "${data.transcript}"` : '';
-          document.getElementById('overlayVoiceHint').textContent = `🤖 ${data.reply || ''}`;
+        if (data.reply) {
+          document.getElementById('speechSi').textContent = data.reply;
+          document.getElementById('speechEn').textContent = data.transcript ? `ඔබ: "${data.transcript}"` : '';
+          document.getElementById('overlayVoiceHint').textContent = `🤖 ${data.reply}`;
         }
-        if (data.ui_action === 'OPEN_MENU') {
-          if (data.filter_query !== undefined && data.filter_query !== null) {
-            document.getElementById('overlaySearch').value = data.filter_query;
-          }
-          openMenuOverlay(true);
-        }
-        if (data.ui_action === 'FILTER_MENU') {
-          document.getElementById('overlaySearch').value = data.filter_query || '';
-          openMenuOverlay(true);
-          renderOverlayFoods();
-        }
-        if (data.ui_action === 'CLOSE_MENU') openMenuOverlay(false);
-        if (data.ui_action === 'SCROLL_DOWN') {
-          openMenuOverlay(true);
-          document.getElementById('overlayBodyScroll').scrollBy({ top: 340, behavior: 'smooth' });
-        }
-        if (data.ui_action === 'SCROLL_UP') {
-          openMenuOverlay(true);
-          document.getElementById('overlayBodyScroll').scrollBy({ top: -340, behavior: 'smooth' });
-        }
-        if (data.ui_action === 'TORCH_ON') { manualTorchOverride = true; setCameraTorch(true); }
-        if (data.ui_action === 'TORCH_OFF') { manualTorchOverride = false; setCameraTorch(false); }
-        if (data.ui_action === 'FLIP_CAMERA') flipCameraFacing();
-        if (data.ui_action === 'VOL_UP') WaiterVoiceController.adjustVolume(0.25);
-        if (data.ui_action === 'VOL_DOWN') WaiterVoiceController.adjustVolume(-0.25);
-        if (data.ui_action === 'SHOW_CONSOLE') { openMenuOverlay(false); switchTab('console'); }
-        if (data.ui_action === 'SHOW_FACE') { openMenuOverlay(false); switchTab('onboard'); }
 
         if (Array.isArray(data.cart_add) && data.cart_add.length) {
           data.cart_add.forEach((it) => {
             headCart[it.id] = (headCart[it.id] || 0) + (it.qty || 1);
           });
-          openMenuOverlay(true);
-          renderOverlayFoods();
+          renderCategorizedMenu();
+          syncOrderDisplays();
           const firstId = data.cart_add[0].id;
           setTimeout(() => {
             const cardEl = document.getElementById(`ov-food-${firstId}`);
@@ -2054,33 +1610,73 @@
         }
         if (Array.isArray(data.cart_remove) && data.cart_remove.length) {
           data.cart_remove.forEach((id) => { delete headCart[id]; });
-          renderOverlayFoods();
+          renderCategorizedMenu();
+          syncOrderDisplays();
         }
         if (data.clear_cart) {
           headCart = {};
           window.headOrderNote = '';
-          renderOverlayFoods();
-          if (data.order) openMenuOverlay(false);
+          renderCategorizedMenu();
+          syncOrderDisplays();
+        }
+
+        if (data.ui_action === 'OPEN_MENU_AND_NARRATE' || data.ui_action === 'OPEN_MENU') {
+          openMenuView('');
+          const narList = (data.menu_narration && data.menu_narration.length) ? data.menu_narration : categorizedMenu;
+          startCategorizedMenuNarration(narList, false);
+        } else if (data.ui_action === 'FILTER_MENU_AND_NARRATE' || data.ui_action === 'FILTER_MENU') {
+          openMenuView(data.filter_query || '');
+          const narList = (data.menu_narration && data.menu_narration.length) ? data.menu_narration : categorizedMenu;
+          startCategorizedMenuNarration(narList, false);
+        } else if (data.ui_action === 'SHOW_CUSTOMER_ORDER') {
+          syncOrderDisplays();
+        } else if (data.ui_action === 'ORDER_SENT_TO_ADMIN_AND_KITCHEN' && data.order) {
+          showOrderSentConfirmation(data.order);
+        } else if (data.ui_action === 'CLOSE_MENU' || data.ui_action === 'SHOW_FACE') {
+          closeMenuView();
+        } else if (data.ui_action === 'SCROLL_DOWN') {
+          openMenuView(activeCategoryFilter);
+          document.getElementById('overlayBodyScroll').scrollBy({ top: 380, behavior: 'smooth' });
+        } else if (data.ui_action === 'SCROLL_UP') {
+          openMenuView(activeCategoryFilter);
+          document.getElementById('overlayBodyScroll').scrollBy({ top: -380, behavior: 'smooth' });
+        } else if (data.ui_action === 'TORCH_ON') {
+          manualTorchOverride = true; setCameraTorch(true);
+        } else if (data.ui_action === 'TORCH_OFF') {
+          manualTorchOverride = false; setCameraTorch(false);
+        } else if (data.ui_action === 'FRONT_CAMERA') {
+          document.getElementById('camFacing').value = 'user'; flipCameraFacing(true);
+        } else if (data.ui_action === 'REAR_CAMERA') {
+          document.getElementById('camFacing').value = 'environment'; flipCameraFacing(true);
+        } else if (data.ui_action === 'FLIP_CAMERA') {
+          flipCameraFacing(false);
+        } else if (data.ui_action === 'VOL_UP') {
+          WaiterVoiceController.adjustVolume(0.25);
+        } else if (data.ui_action === 'VOL_DOWN') {
+          WaiterVoiceController.adjustVolume(-0.25);
+        } else if (data.ui_action === 'SHOW_ADMIN' || data.ui_action === 'SHOW_CONSOLE') {
+          window.location.href = '/admin';
+        } else if (data.ui_action === 'SHOW_KITCHEN') {
+          window.location.href = '/kitchen';
+        } else if (data.ui_action === 'SHOW_MARKERS') {
+          window.location.href = '/markers';
         }
       },
     });
 
-    async function pollTelemetry() {
+    async function pollRobotFaceTelemetry() {
       try {
         const res = await fetch('/api/status');
         const t = await res.json();
         const st = t.state || 'IDLE';
-        if (typeof t.autonomous_mode === 'boolean') {
-          applyAutonomyUi(t.autonomous_mode);
-        }
+
         if (t.target_id >= 1 && t.target_id <= 8) {
           document.getElementById('activeTableSelect').value = String(t.target_id);
         }
-        if (t.table_availability) {
-          applyTableAvailabilityUi(t.table_availability);
-        }
+        const freeList = t.table_availability?.free_tables || [];
+        document.getElementById('freeTablesAmbient').textContent =
+          freeList.length ? `🪑 නිදහස් මේස: ${freeList.join(', ')}` : '🪑 සියලුම මේස කාර්යබහුලයි';
 
-        // Sync server OpenCV guest face gaze or ArUco navigation steering when client tracker isn't overriding
         if (st.includes('NAVIGATING') || st === 'RETURNING_HOME') {
           gazeTargetX = Math.max(-1, Math.min(1, t.navigation?.x_error || 0));
           gazeTargetY = 0;
@@ -2089,61 +1685,48 @@
           gazeTargetY = Math.max(-1, Math.min(1, t.guest_y || 0));
         }
 
-        // Autonomous Screen Self-Control: automatically return to Robot Face view when moving, arriving, or alerting!
+        // Automatically return to full-screen Robot Siri face when robot begins moving or arrives at a table
         if (
           st !== prevRobotState &&
           ['NAVIGATING_TO_TABLE', 'RETURNING_HOME', 'WAITING_AT_TABLE', 'OBSTACLE_PAUSED', 'EMERGENCY_STOP'].includes(st)
         ) {
-          openMenuOverlay(false);
-          if (currentTab !== 'onboard') switchTab('onboard');
+          closeMenuView();
         }
         prevRobotState = st;
-        updateModePills(st, currentVoiceUiState);
 
-        const sb = document.getElementById('stateBadge');
-        sb.textContent = st;
-        sb.className = 'badge ' + (
-          st.includes('NAVIGATING') || st === 'RETURNING_HOME' ? 'nav' :
-          st === 'WAITING_AT_TABLE' ? 'wait' :
-          st === 'EMERGENCY_STOP' || st === 'OBSTACLE_PAUSED' ? 'stop' : ''
-        );
+        const stage = document.getElementById('siriStage');
+        stage.classList.toggle('happy', st === 'WAITING_AT_TABLE');
+        stage.classList.toggle('warn', st === 'OBSTACLE_PAUSED' || st === 'EMERGENCY_STOP');
+        document.getElementById('pickupBtn').classList.toggle('hidden', st !== 'WAITING_AT_TABLE');
 
-        document.getElementById('queueBadge').textContent = `Queue: ${t.orders_queue?.ready_count || 0}`;
-        document.getElementById('fpsBadge').textContent = `${t.fps || 0} FPS`;
-
-        const srvImg = document.getElementById('serverCamImg');
-        if (!camStream && srvImg) {
-          srvImg.style.display = 'block';
-          if (srvImg.dataset.poll === '1') {
-            srvImg.src = `/api/camera_latest.jpg?t=${Date.now()}`;
-          }
-          const pCam = document.getElementById('pillCam');
-          if (pCam && t.active_camera_backend) {
-            pCam.textContent = `📷 Cam: ${t.active_camera_backend}`;
-            pCam.classList.toggle('on', (t.fps || 0) > 0);
-          }
+        const amb = document.getElementById('ambientStatusText');
+        if (st === 'NAVIGATING_TO_TABLE') {
+          amb.textContent = `🚀 මේස අංක ${t.target_id || ''} වෙත ආහාර රැගෙන යමින්...`;
+        } else if (st === 'WAITING_AT_TABLE') {
+          amb.textContent = `🍽️ මේස අංක ${t.target_id || ''} — කරුණාකර ආහාරය පිළිගන්න`;
+        } else if (st === 'OBSTACLE_PAUSED' || t.scene?.visual_obstacle_ahead) {
+          amb.textContent = '⚠️ ඉදිරියෙන් බාධකයක් — කරුණාකර මඳක් ඉඩ ලබා දෙන්න';
+        } else {
+          amb.textContent = 'සිරිදේවි හෝටලය • රොබෝ සිරි ඔබට සවන් දෙයි';
         }
 
         if (t.speech && t.speech.seq > lastSpeechSeq) {
           if (lastSpeechSeq > 0 && t.speech.text_si) {
             const announceText = t.speech.text_si;
+            stopCategorizedMenuNarration();
             document.getElementById('speechSi').textContent = announceText;
-            appendChatBubble('bot', announceText);
             WaiterVoiceController.bargeInInterrupt(false);
             WaiterVoiceController.holdEchoMute(4500);
             fetch(`/api/tts?seq=${t.speech.seq}&text=${encodeURIComponent(announceText)}`)
               .then((r) => (r.status === 200 ? r.arrayBuffer() : null))
               .then((buf) => {
-                if (!buf || !buf.byteLength) {
-                  WaiterVoiceController.playSpeechSegments([{ text: announceText }], '', announceText, 'audio/mpeg');
-                  return;
-                }
+                if (!buf || !buf.byteLength) return;
                 const bytes = new Uint8Array(buf);
                 let bin = '';
                 for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
                 const b64 = btoa(bin);
                 WaiterVoiceController.playSpeechSegments(
-                  [{ text: announceText, audio_b64: b64, audio_mime: 'audio/mpeg', voice_engine: 'Sameera-HD' }],
+                  [{ text: announceText, audio_b64: b64, audio_mime: 'audio/mpeg', voice_engine: 'Sameera-Clear-HD' }],
                   b64,
                   announceText,
                   'audio/mpeg'
@@ -2153,109 +1736,12 @@
           }
           lastSpeechSeq = t.speech.seq;
         }
-
-        const face = document.getElementById('faceBox');
-        face.className = 'col-center face-box ' + (
-          st === 'WAITING_AT_TABLE' ? 'happy' :
-          st === 'OBSTACLE_PAUSED' ? 'warn' :
-          st === 'EMERGENCY_STOP' ? 'stop' : ''
-        );
-        document.getElementById('pickupBtn').classList.toggle('hidden', st !== 'WAITING_AT_TABLE');
-
-        document.getElementById('motorStat').textContent =
-          `${(t.motors?.left_speed || 0).toFixed(2)} / ${(t.motors?.right_speed || 0).toFixed(2)}`;
-        const esp = t.esp32 || t.motors?.esp32 || {};
-        const espBadge = document.getElementById('esp32Badge');
-        const espStat = document.getElementById('esp32Stat');
-        const espInp = document.getElementById('esp32IpInput');
-        if (espInp && document.activeElement !== espInp && esp.esp32_ip && !espInp.value) {
-          espInp.value = esp.esp32_ip;
-        }
-        if (esp.connected) {
-          const cmdTag = esp.last_cmd && esp.last_cmd !== 'stop' ? ` • ${esp.last_cmd.toUpperCase()}:${esp.last_speed}` : '';
-          if (espBadge) {
-            espBadge.textContent = `🟢 ESP32: ${esp.esp32_ip}${cmdTag}`;
-            espBadge.className = 'badge wait';
-          }
-          if (espStat) {
-            espStat.textContent = `${esp.esp32_ip} (${esp.last_cmd || 'stop'}:${esp.last_speed || 0}${esp.latency_ms != null ? ' • ' + esp.latency_ms + 'ms' : ''})`;
-          }
-        } else if (esp.esp32_ip) {
-          if (espBadge) {
-            espBadge.textContent = `🟡 ESP32: ${esp.esp32_ip} (Connecting...)`;
-            espBadge.className = 'badge';
-          }
-          if (espStat) espStat.textContent = `${esp.esp32_ip} (UDP:${esp.udp_port || 4210} Ready)`;
-        } else {
-          if (espBadge) {
-            espBadge.textContent = '⚡ ESP32: Wi-Fi Scan';
-            espBadge.className = 'badge';
-          }
-          if (espStat) espStat.textContent = 'Wi-Fi Auto-Discovering...';
-        }
-
-        const uL = t.ultrasonic?.left_cm != null ? `L:${t.ultrasonic.left_cm} ` : '';
-        const uR = t.ultrasonic?.right_cm != null ? ` R:${t.ultrasonic.right_cm}` : '';
-        document.getElementById('ultraStat').textContent =
-          `${uL}C:${t.ultrasonic?.distance_cm ?? '--'}cm${uR} (${t.ultrasonic?.zone || ''})`;
-        const ps = t.phone_sensors || {};
-        document.getElementById('imuStat').textContent =
-          ps.heading_deg != null ? `${ps.heading_deg}° / Roll ${ps.roll_deg}°` : 'Not active';
-        document.getElementById('navActionStat').textContent =
-          t.navigation?.bypass_phase ? `BYPASS (${t.navigation.bypass_dir})` : (t.navigation?.action || st);
-        document.getElementById('calibBadge').textContent =
-          t.calibrated ? 'Calibrated ✓' : `Default (${t.calibration_samples} samples)`;
-
-        const dets = t.detections || [];
-        document.getElementById('pipArucoText').textContent = dets.length
-          ? dets.map((d) => `ID ${d.id} (${d.distance_cm}cm)`).join(', ')
-          : `ArUco: ${t.fps ? 'සජීවී (' + (t.active_camera_backend || 'LIVE') + ')' : 'සූදානම්'}`;
-        document.getElementById('detectedList').textContent = dets.length
-          ? 'Detected ArUco: ' + dets.map((d) => `ID ${d.id} (${d.distance_cm}cm)`).join(' | ')
-          : 'Detected markers: none';
-
-        document.getElementById('eventLog').innerHTML = (t.events || [])
-          .map((e) => `<div><b>${e.time}</b> [${e.state}] ${e.message}</div>`)
-          .join('');
       } catch (_) {}
     }
 
-    async function saveEsp32IpUi() {
-      const val = (document.getElementById('esp32IpInput')?.value || '').trim();
-      const res = await apiPost('/api/esp32', { esp32_ip: val });
-      if (res && res.esp32_ip) {
-        alert(`✅ ESP32 Wi-Fi IP සුරැකුවා: ${res.esp32_ip}`);
-      } else {
-        alert('🔍 ESP32 සඳහා එකම Wi-Fi ජාලයේ ස්වයංක්‍රීය සෙවුම ක්‍රියාත්මකයි.');
-      }
-      pollTelemetry();
-    }
-
-    async function scanEsp32Wifi() {
-      const espBadge = document.getElementById('esp32Badge');
-      if (espBadge) espBadge.textContent = '🔍 ESP32 Wi-Fi සොයමින්...';
-      try {
-        const res = await fetch('/api/esp32/status?discover=true');
-        const d = await res.json();
-        if (d && d.esp32_ip) {
-          const inp = document.getElementById('esp32IpInput');
-          if (inp) inp.value = d.esp32_ip;
-          if (espBadge) espBadge.textContent = `🟢 ESP32: ${d.esp32_ip}`;
-        } else {
-          switchTab('console');
-        }
-      } catch (_) {}
-      pollTelemetry();
-    }
-
-    async function testEsp32MotorsUi() {
-      await apiPost('/api/esp32/command', { cmd: 'pulse_test' });
-      pollTelemetry();
-    }
-
-    loadHeadMenu();
-    setInterval(pollTelemetry, 400);
-    pollTelemetry();
+    loadCategorizedMenu();
+    setInterval(pollRobotFaceTelemetry, 450);
+    pollRobotFaceTelemetry();
   </script>
 </body>
 </html>

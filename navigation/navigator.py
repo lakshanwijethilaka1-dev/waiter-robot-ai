@@ -36,6 +36,7 @@ class MarkerNavigator:
         self._bypass_start_heading: Optional[float] = None
         self._bypass_dir: str = "right"
         self.visual_free_bias: float = 0.0
+        self.visual_clearance_cm: Optional[float] = None
         self.imu_heading_deg: Optional[float] = None
         self.tray_tilt_slowdown: float = 1.0
 
@@ -144,7 +145,10 @@ class MarkerNavigator:
         if self._nav_start_time is None:
             self._nav_start_time = t
 
-        safety = self.ultrasonic.evaluate_safety(visual_free_bias=self.visual_free_bias)
+        safety = self.ultrasonic.evaluate_safety(
+            visual_free_bias=self.visual_free_bias,
+            visual_clearance_cm=self.visual_clearance_cm,
+        )
 
         # Continue an active obstacle bypass maneuver if in progress
         if self._bypass_phase is not None:

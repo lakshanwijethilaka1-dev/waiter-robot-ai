@@ -91,7 +91,7 @@ async def lifespan(_app: FastAPI):
     if "pytest" not in sys.modules:
         _th.Thread(
             target=lambda: speech_queue.synthesize_sentences(
-                "ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව ඉතා ගෞරවයෙන් පිළිගන්නවා. මම රොබෝ සිරි. ආහාරපාන හෝ ලෝකයේ ඕනෑම දෙයක් ගැන ඔබට මා සමඟ නිදහසේ කතා කරන්න පුළුවන්.",
+                "ආයුබෝවන්, සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා. මම සිරි. කෑම ඇණවුම් කරන්න වගේම, ඔබ කැමති ඕනෑම දෙයක් ගැන මාත් එක්ක නිදහසේ කතා කරන්න පුළුවන්.",
                 "si",
             ),
             daemon=True,
@@ -107,7 +107,7 @@ app = FastAPI(title="Robot Siri — Siridevi Hotel Full AI Waiter Suite", lifesp
 async def disable_browser_stale_js_cache(request: Request, call_next):
     response = await call_next(request)
     p = request.url.path
-    if p in ("/", "/menu", "/kitchen", "/markers") or p.startswith("/static/") or p.startswith("/table/"):
+    if p in ("/", "/admin", "/menu", "/kitchen", "/markers") or p.startswith("/static/") or p.startswith("/table/"):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -162,6 +162,11 @@ class AutoDispatchToggleRequest(BaseModel):
 @app.get("/", response_class=HTMLResponse)
 async def index_page():
     return FileResponse(WEB_DIR / "index.html")
+
+
+@app.get("/admin", response_class=HTMLResponse)
+async def admin_page():
+    return FileResponse(WEB_DIR / "admin.html")
 
 
 @app.get("/menu", response_class=HTMLResponse)
@@ -274,7 +279,7 @@ async def api_voice_welcome():
     """Return clear, respectful Sri Lankan gentleman welcome greeting as queued word-synced sentence segments."""
     import base64
 
-    welcome = "ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව ඉතා ගෞරවයෙන් පිළිගන්නවා. මම රොබෝ සිරි. ආහාරපාන හෝ ලෝකයේ ඕනෑම දෙයක් ගැන ඔබට මා සමඟ නිදහසේ කතා කරන්න පුළුවන්."
+    welcome = "ආයුබෝවන්, සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා. මම සිරි. කෑම ඇණවුම් කරන්න වගේම, ඔබ කැමති ඕනෑම දෙයක් ගැන මාත් එක්ක නිදහසේ කතා කරන්න පුළුවන්."
     segments, audio_bytes, mime, engine = await asyncio.to_thread(
         speech_queue.synthesize_sentences, welcome, "si"
     )
@@ -413,16 +418,41 @@ async def api_calibrate_solve():
 
 
 @app.get("/api/tts")
-async def api_tts(text: str = Query(..., max_length=350)):
+async def api_tts(text: str = Query(..., max_length=1500)):
     audio_bytes, mime, _ = await asyncio.to_thread(synthesize_male_robot_voice, text, "si")
     if not audio_bytes:
         return Response(status_code=204)
     return Response(content=audio_bytes, media_type=mime)
 
 
+@app.post("/api/tts_segment")
+async def api_tts_segment(request: Request):
+    """Synthesize a single spoken category/sentence without cancelling active Barge-In queue (prefetch-safe)."""
+    import base64
+
+    body = await request.json()
+    text = str(body.get("text") or "").strip()[:1500]
+    if not text:
+        return {"ok": False, "audio_b64": "", "audio_mime": "audio/mpeg"}
+    audio_bytes, mime, eng = await asyncio.to_thread(synthesize_male_robot_voice, text, "si")
+    return {
+        "ok": bool(audio_bytes),
+        "text": text,
+        "words": [w for w in text.split() if w],
+        "audio_b64": base64.b64encode(audio_bytes).decode("ascii") if audio_bytes else "",
+        "audio_mime": mime,
+        "voice_engine": eng,
+    }
+
+
 @app.get("/api/menu")
 async def api_menu():
-    return {"ok": True, "count": len(robot.orders.menu), "menu": robot.orders.menu}
+    return {
+        "ok": True,
+        "count": len(robot.orders.menu),
+        "menu": robot.orders.menu,
+        "categories": robot.orders.get_categorized_menu(),
+    }
 
 
 @app.get("/api/tables")

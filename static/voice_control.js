@@ -270,12 +270,19 @@ window.WaiterVoiceController = (function () {
     }
   }
 
+  let micRequestInFlight = null;
+  let unlockInFlight = false;
+
   function buildBoostedMicGraph(rawStream) {
     stopFallbackWebSpeech();
     rawMicStream = rawStream;
+    boostedStream = rawStream;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!micCtx && AC) micCtx = new AC();
     try {
+      if (micCtx && micCtx.state === 'suspended') {
+        micCtx.resume().catch(() => {});
+      }
       const src = micCtx.createMediaStreamSource(rawStream);
       const hp = micCtx.createBiquadFilter();
       hp.type = 'highpass';
@@ -294,17 +301,13 @@ window.WaiterVoiceController = (function () {
       analyser = micCtx.createAnalyser();
       analyser.fftSize = 256;
 
-      const dest = micCtx.createMediaStreamDestination();
+      // Connect ONLY to analyser for VAD — NEVER route MediaRecorder through createMediaStreamDestination()
+      // (Android Chrome / MIUI WebAudio destination streams produce silent MediaRecorder chunks!)
       src.connect(hp);
       hp.connect(preAmpNode);
       preAmpNode.connect(comp);
       comp.connect(analyser);
-      comp.connect(dest);
-
-      boostedStream = dest.stream && dest.stream.getAudioTracks().length ? dest.stream : rawStream;
-    } catch (_) {
-      boostedStream = rawStream;
-    }
+    } catch (_) {}
     startVadLoop();
   }
 
@@ -318,8 +321,8 @@ window.WaiterVoiceController = (function () {
     }
     buildBoostedMicGraph(rawStream);
     handsFree = true;
-    postSpeakMuteUntil = Date.now() + 600;
-    setStatus('🎙️ දුරකථන මයික් එක සක්‍රීයයි — ඕනෑම දෙයක් කෙලින්ම කතා කරන්න!', 'listening');
+    postSpeakMuteUntil = Date.now() + 500;
+    setStatus('🎙️ දුරකථන මයික් එක සජීවීව සක්‍රීයයි — ඕනෑම විධානයක් කෙලින්ම කතා කරන්න!', 'listening');
     return true;
   }
 
@@ -330,8 +333,11 @@ window.WaiterVoiceController = (function () {
       if (micCtx && micCtx.state === 'suspended') {
         try { await micCtx.resume(); } catch (_) {}
       }
-      if (!boostedStream) buildBoostedMicGraph(rawMicStream);
+      if (!analyser) buildBoostedMicGraph(rawMicStream);
       return true;
+    }
+    if (micRequestInFlight) {
+      return micRequestInFlight;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       startFallbackWebSpeechOnly();
@@ -343,33 +349,46 @@ window.WaiterVoiceController = (function () {
       }
       return false;
     }
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!micCtx && AC) micCtx = new AC();
-      if (micCtx && micCtx.state === 'suspended') {
-        try { await micCtx.resume(); } catch (_) {}
-      }
 
-      let rawStream = null;
+    micRequestInFlight = (async () => {
       try {
-        rawStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: true,
-            channelCount: 1,
-          },
-        });
-      } catch (_) {
-        rawStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        let rawStream = null;
+        try {
+          rawStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: true,
+              channelCount: 1,
+            },
+          });
+        } catch (_) {
+          rawStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!micCtx && AC) micCtx = new AC();
+        if (micCtx && micCtx.state === 'suspended') {
+          try { await micCtx.resume(); } catch (_) {}
+        }
+        buildBoostedMicGraph(rawStream);
+        return true;
+      } catch (err) {
+        if (!silent) {
+          startFallbackWebSpeechOnly();
+          const errName = (err && err.name) || '';
+          if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+            setStatus('⚠️ Gemini Live හෝ වෙනත් Voice Call එකක් මයික් එක අල්ලාගෙන ඇත — එය වසා නැවත ඔබන්න', 'listening');
+          } else {
+            setStatus('👆 Chrome හි ඉහළ 🔒 අයිකනය ඔබා Microphone සහ Camera වලට Allow දෙන්න', 'listening');
+          }
+        }
+        return false;
+      } finally {
+        micRequestInFlight = null;
       }
-      buildBoostedMicGraph(rawStream);
-      return true;
-    } catch (err) {
-      startFallbackWebSpeechOnly();
-      setStatus('👆 ඉහළ කොළ බොත්තම හෝ 🎙️ ඔබා දුරකථනයේ Microphone සහ Camera වලට Allow දෙන්න', 'listening');
-      return false;
-    }
+    })();
+
+    return micRequestInFlight;
   }
 
   /**
@@ -574,9 +593,8 @@ window.WaiterVoiceController = (function () {
   }
 
   function startRecordingPhrase(isManualTap = false) {
-    const activeStream = (micCtx && micCtx.state === 'running' && boostedStream)
-      ? boostedStream
-      : (rawMicStream || boostedStream);
+    const hasLiveRaw = rawMicStream && rawMicStream.getAudioTracks().some((t) => t.readyState === 'live');
+    const activeStream = hasLiveRaw ? rawMicStream : boostedStream;
     if (!activeStream || recording) return;
     if (isPlayingSpeech) {
       bargeInInterrupt(true);
@@ -711,15 +729,15 @@ window.WaiterVoiceController = (function () {
       if (!handsFree && !recording) return;
 
       if (!recording && rms < ambientNoiseFloor * 1.9) {
-        ambientNoiseFloor = Math.max(0.004, ambientNoiseFloor * 0.96 + rms * 0.04);
+        ambientNoiseFloor = Math.max(0.0035, ambientNoiseFloor * 0.96 + rms * 0.04);
       }
-      const dynamicThreshold = Math.max(0.013, Math.min(0.062, ambientNoiseFloor * 1.8 + 0.006));
+      const dynamicThreshold = Math.max(0.010, Math.min(0.052, ambientNoiseFloor * 1.7 + 0.0045));
 
       if (rms > dynamicThreshold) {
         lastLoudTs = now;
         if (!recording && handsFree) startRecordingPhrase(false);
       } else if (recording) {
-        const silenceWait = (manualTapActive && (now - recStartTs < 2400)) ? 1700 : 800;
+        const silenceWait = (manualTapActive && (now - recStartTs < 2400)) ? 1700 : 780;
         if (now - lastLoudTs > silenceWait || now - recStartTs > 9500) {
           stopRecordingPhrase();
         }
@@ -823,25 +841,37 @@ window.WaiterVoiceController = (function () {
     if (autoUnlockBound) return;
     autoUnlockBound = true;
 
-    const unlockHandler = async () => {
-      // MUST run synchronously in gesture turn before any await!
+    // 1. Synchronous speaker unlock ONLY on touch/pointerdown (NEVER launch getUserMedia here!)
+    ['pointerdown', 'touchstart'].forEach((evt) => {
+      window.addEventListener(evt, () => unlockAudioEngineSync(true, false), { once: false, passive: true });
+    });
+
+    // 2. Single-flight hardware unlock on full click/keydown so Android permission sheet never gets cancelled mid-tap!
+    const clickUnlockHandler = async () => {
       unlockAudioEngineSync(true, false);
-      if (typeof cfg.onFirstUnlock === 'function') {
-        const fn = cfg.onFirstUnlock;
-        cfg.onFirstUnlock = null;
-        try { await fn(false); } catch (_) {}
-      } else if (handsFree && (!rawMicStream || !rawMicStream.getAudioTracks().some((t) => t.readyState === 'live'))) {
-        await enableHandsFree(true);
+      if (unlockInFlight) return;
+      unlockInFlight = true;
+      try {
+        if (typeof cfg.onFirstUnlock === 'function') {
+          const ok = await cfg.onFirstUnlock(false);
+          if (ok) cfg.onFirstUnlock = null;
+        } else if (handsFree && (!rawMicStream || !rawMicStream.getAudioTracks().some((t) => t.readyState === 'live'))) {
+          await enableHandsFree(false);
+        }
+      } catch (_) {
+      } finally {
+        unlockInFlight = false;
       }
     };
 
-    ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
-      window.addEventListener(evt, unlockHandler, { once: false, passive: true });
+    ['click', 'keydown'].forEach((evt) => {
+      window.addEventListener(evt, clickUnlockHandler, { once: false, passive: true });
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && handsFree) {
-        enableHandsFree(true);
+      if (!document.hidden && handsFree && rawMicStream) {
+        if (micCtx && micCtx.state === 'suspended') micCtx.resume().catch(() => {});
+        if (speakerCtx && speakerCtx.state === 'suspended' && audioUnlocked) speakerCtx.resume().catch(() => {});
       }
     });
 
@@ -857,6 +887,16 @@ window.WaiterVoiceController = (function () {
     }, 3500);
   }
 
+  async function isMicAlreadyGranted() {
+    if (!navigator.permissions || !navigator.permissions.query) return false;
+    try {
+      const p = await navigator.permissions.query({ name: 'microphone' });
+      return p && p.state === 'granted';
+    } catch (_) {
+      return false;
+    }
+  }
+
   function init(options) {
     cfg = Object.assign(cfg, options || {});
     const btn = document.getElementById(cfg.buttonId);
@@ -868,8 +908,15 @@ window.WaiterVoiceController = (function () {
 
     bindZeroClickAutoUnlock();
 
+    // Auto-start Camera + Hands-Free Voice immediately at page load ONLY when browser permissions are already granted!
+    // Otherwise wait cleanly for the user's first tap so Android Chrome shows ONE clean Camera+Mic Allow prompt.
     if (cfg.autoStart !== false) {
       setTimeout(async () => {
+        const granted = await isMicAlreadyGranted();
+        if (!granted) {
+          setStatus('👆 ඉහළ කොළ බොත්තම (හෝ තිරයේ ඕනෑම තැනක්) එක්වරක් ස්පර්ශ කර Camera සහ Mic Allow දෙන්න', 'listening');
+          return;
+        }
         if (typeof cfg.onFirstUnlock === 'function') {
           try {
             const ok = await cfg.onFirstUnlock(true);
@@ -878,7 +925,7 @@ window.WaiterVoiceController = (function () {
         } else {
           await enableHandsFree(true);
         }
-      }, 120);
+      }, 150);
     }
   }
 

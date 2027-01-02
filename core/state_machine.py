@@ -284,7 +284,9 @@ class WaiterRobotController:
         return True
 
     def process_bgr_frame(self, bgr: np.ndarray, is_simulated: bool = False) -> None:
-        """Run ArUco 3D pose + OpenCV floor/brightness + Live Customer Gaze & Humble Proactive Greeting."""
+        """Camera = Robot's Eyes: ArUco 3D pose + 3-Zone Visual Obstacle Radar + Live Customer Tracking -> Pi Brain -> ESP32."""
+        from vision.floor_analyzer import annotate_vision_corridor
+
         now = time.monotonic()
         with self._lock:
             target = self.target_id
@@ -293,14 +295,16 @@ class WaiterRobotController:
             cam_backend = self.active_camera_backend
 
         detections, annotated = self.detector.detect(bgr, target_id=target, annotate=True)
-        scene = analyze_scene_and_floor(bgr)
+        scene = analyze_scene_and_floor(bgr, detections=detections)
+        if not is_simulated:
+            annotate_vision_corridor(annotated, scene)
 
         h, w = annotated.shape[:2]
+        close_person_ahead = False
 
-        # Real-Time Customer Face Position Tracking (~5 Hz) so Robot Siri turns toward the customer!
+        # Real-Time Customer & Forward Person Eye Detection (~5 Hz in ALL states — turns toward guests AND avoids people ahead!)
         if (
             not is_simulated
-            and cur_state in (RobotState.IDLE, RobotState.LISTENING, RobotState.WAITING_AT_TABLE)
             and self._face_cascade is not None
             and (now - self._last_face_check_ts) >= 0.2
         ):
@@ -313,32 +317,37 @@ class WaiterRobotController:
                     gray_sm, scaleFactor=1.18, minNeighbors=4, minSize=(20, 20)
                 )
                 if len(faces) > 0:
-                    # Track the closest/largest customer face
                     fx, fy, fw, fh = max(faces, key=lambda b: b[2] * b[3])
                     gx = ((fx + fw * 0.5) / float(small_w) - 0.5) * 2.0
                     gy = ((fy + fh * 0.5) / float(small_h) - 0.5) * 2.0
+                    face_width_ratio = fw / float(small_w)
+                    close_person_ahead = bool(face_width_ratio >= 0.29 and abs(gx) <= 0.55)
                     sx = w / float(small_w)
                     sy = h / float(small_h)
                     cv2.rectangle(
                         annotated,
                         (int(fx * sx), int(fy * sy)),
                         (int((fx + fw) * sx), int((fy + fh) * sy)),
-                        (255, 229, 0),
+                        (0, 140, 255) if close_person_ahead else (255, 229, 0),
                         2,
                     )
                     with self._lock:
                         self.guest_detected = True
-                        self.guest_x_norm = round(0.4 * self.guest_x_norm + 0.6 * gx, 3)
-                        self.guest_y_norm = round(0.4 * self.guest_y_norm + 0.6 * gy, 3)
+                        self.guest_x_norm = round(0.35 * self.guest_x_norm + 0.65 * gx, 3)
+                        self.guest_y_norm = round(0.35 * self.guest_y_norm + 0.65 * gy, 3)
                         self._last_guest_seen_ts = now
-                    if auto_on and cur_state == RobotState.IDLE and (now - self._last_guest_greet_ts) >= 45.0:
+                    if (
+                        auto_on
+                        and cur_state == RobotState.IDLE
+                        and (now - self._last_guest_greet_ts) >= 45.0
+                    ):
                         self._last_guest_greet_ts = now
                         avail = self.orders.get_table_availability()
                         rec = avail.get("recommended_table")
-                        free_part = f" මේස අංක {rec} නිදහස්ව තිබෙනවා." if rec else ""
+                        free_part = f" මේස අංක {rec} නිදහස්ව තියෙනවා." if rec else ""
                         self.announce(
-                            f"ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව ඉතා ගෞරවයෙන් පිළිගන්නවා.{free_part} කරුණාකර ඔබට අවශ්‍ය ආහාර හඬින් පවසන්න.",
-                            "Ayubowan! Warmest welcome to Siridevi Hotel.",
+                            f"ආයුබෝවන්, සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා.{free_part} ඔබට අවශ්‍ය ආහාර හෝ ඕනෑම දෙයක් ගැන මාත් එක්ක කතා කරන්න.",
+                            "Ayubowan! Welcome to Siridevi Hotel.",
                             tone="info",
                         )
                 else:
@@ -350,22 +359,29 @@ class WaiterRobotController:
             except Exception:
                 pass
 
+        if close_person_ahead:
+            scene["visual_obstacle_ahead"] = True
+            scene["visual_clearance_cm"] = 25.0
+            scene["person_ahead"] = True
+
         cv2.rectangle(annotated, (0, 0), (w, 34), (20, 24, 34), -1)
-        banner = f"STATE: {self.state.value} | CAM: {cam_backend}"
+        banner = f"STATE: {self.state.value} | EYES: {cam_backend}"
         if auto_on:
             banner += " | AUTO"
         if target is not None:
             dest_name = self.cfg.destinations.get(target, {}).get("name_en", f"ID {target}")
             banner += f" | TARGET: {dest_name}"
-        if scene["low_light"] and not is_simulated:
+        if scene.get("visual_obstacle_ahead") and not is_simulated:
+            banner += " | OBSTACLE AHEAD!"
+        elif scene["low_light"] and not is_simulated:
             banner += " | LOW-LIGHT (TORCH)"
         cv2.putText(
             annotated,
             banner,
             (10, 23),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.48,
-            (255, 255, 255),
+            0.46,
+            (80, 180, 255) if not scene.get("visual_obstacle_ahead") else (80, 80, 255),
             1,
             cv2.LINE_AA,
         )
@@ -384,6 +400,9 @@ class WaiterRobotController:
             self.latest_detections = detections
             self.latest_scene_info = scene
             self.navigator.visual_free_bias = float(scene["visual_free_bias"])
+            self.navigator.visual_clearance_cm = (
+                None if is_simulated else float(scene.get("visual_clearance_cm", 180.0))
+            )
             if not is_simulated:
                 self.phone_sensors["recommend_torch"] = bool(scene["low_light"])
             if ok:
@@ -729,16 +748,41 @@ class WaiterRobotController:
                 self.cfg.tb6612.max_speed = round(max(0.35, self.cfg.tb6612.max_speed - 0.15), 2)
                 self.cfg.navigation.base_speed = round(max(0.28, self.cfg.navigation.base_speed - 0.10), 2)
                 self.cfg.save()
-                reply = f"හරි, ESP32 මෝටර් වේගය සියයට {int(self.cfg.tb6612.max_speed * 100)} දක්වා මඳක් අඩු කළා."
+                reply = f"හරි, ESP32 මෝටර් වේගය සියයට {int(self.cfg.tb6612.max_speed * 0.999 * 100)} දක්වා මඳක් අඩු කළා."
+            elif dev_act == "ESP32_TEST":
+                def _pulse():
+                    self.manual_drive("left", 0.48)
+                    time.sleep(0.45)
+                    self.manual_drive("right", 0.48)
+                    time.sleep(0.45)
+                    self.manual_drive("stop", 0.0)
+
+                threading.Thread(target=_pulse, daemon=True).start()
+                esp_ip = self.motors.esp32.esp32_ip
+                reply = (
+                    f"හරි, ESP32 මෝටර් වම් සහ දකුණු පසට ක්‍රියාත්මක කර පරීක්ෂා කරනවා. "
+                    + (f"දැනට ESP32 උපාංගය {esp_ip} ලිපිනයට සම්බන්ධයි." if esp_ip else "Wi-Fi හරහා ESP32 උපාංගය ස්වයංක්‍රීයව සොයමින් සිටිනවා.")
+                )
+            elif dev_act == "ESP32_SCAN":
+                threading.Thread(target=self.motors.esp32.discover_on_wifi_now, args=(True,), daemon=True).start()
+                reply = "හරි, එකම Wi-Fi ජාලයේ ඇති ESP32 උපාංගය ස්වයංක්‍රීයව සොයා සම්බන්ධ කරගනිමින් සිටිනවා."
             else:
                 dev_replies = {
                     "TORCH_ON": "හරි, ඉදිරිපස ආලෝක විදුලි පන්දම දැල්වුවා.",
                     "TORCH_OFF": "හරි, විදුලි පන්දම නිවා දැමුවා.",
+                    "CAMERA_ON": "බොහොම හොඳයි, සජීවී කැමරාව දැන් ක්‍රියාත්මක කරනවා.",
+                    "CAMERA_OFF": "හරි, දුරකථන කැමරාව තාවකාලිකව නතර කළා.",
+                    "FRONT_CAMERA": "හරි, ඉදිරිපස මුහුණත කැමරාවට මාරු කළා.",
+                    "REAR_CAMERA": "හරි, පසුපස කැමරාවට මාරු කළා.",
                     "FLIP_CAMERA": "හරි, කැමරා දිශාව මාරු කළා.",
                     "VOL_UP": "බොහොම හොඳයි, මගේ කටහඬේ ශබ්දය වැඩි කළා.",
                     "VOL_DOWN": "හරි, මගේ කටහඬේ ශබ්දය මඳක් අඩු කළා.",
-                    "SHOW_CONSOLE": "හරි, පාලක පුවරුව තිරයේ පෙන්වනවා.",
-                    "SHOW_FACE": "හරි, නැවත ප්‍රධාන මුහුණත පෙන්වනවා.",
+                    "SHOW_KITCHEN": "හරි, මුළුතැන්ගෙයි ඇණවුම් තිරය විවෘත කරනවා.",
+                    "SHOW_MARKERS": "හරි, මේස අරුකෝ මාකර් පිටුව විවෘත කරනවා.",
+                    "SHOW_ADMIN": "හරි, රොබෝ පාලක ඇඩ්මින් පිටුව විවෘත කරනවා.",
+                    "SHOW_CONSOLE": "හරි, රොබෝ පාලක ඇඩ්මින් පිටුව විවෘත කරනවා.",
+                    "SHOW_FACE": "හරි, නැවත ප්‍රධාන රොබෝ මුහුණත පෙන්වනවා.",
+                    "SELF_UPDATE": "හරි, නවතම පද්ධති යාවත්කාලීනය ලබාගන්නවා.",
                 }
                 reply = dev_replies.get(dev_act, reply or "හරි, එම විධානය ක්‍රියාත්මක කළා.")
 
@@ -804,17 +848,25 @@ class WaiterRobotController:
             reply = f"බොහොම හොඳයි, ඔබගේ මේසය ලෙස මේස අංක {eff_table} තෝරා ගත්තා. දැන් ඔබ කැමති ආහාර හඬින් පවසන්න."
 
         elif intent == "OPEN_MENU":
-            ui_action = "OPEN_MENU"
+            ui_action = "OPEN_MENU_AND_NARRATE"
             filter_query = ""
-            reply = reply or "ආයුබෝවන්! සිරිදේවි හෝටලයේ ආහාර සහ බීම වර්ග පනස් හයම දැන් තිරයේ පෙන්වනවා. ඔබ කැමති ආහාරයක් සහ ගණන හඬින් පවසන්න."
+            reply = (
+                "ආයුබෝවන්! සිරිදේවි හෝටලයේ සම්පූර්ණ ආහාර මෙනුව කාණ්ඩ වශයෙන් වෙන් කර දැන් තිරයේ පෙන්වනවා. "
+                "මම එකින් එක කාණ්ඩය ඔබට කියවන්නම්. ඕනෑම වෙලාවක ඔබ කැමති ආහාරයේ නම සහ ගණන කෙලින්ම පවසන්න."
+            )
 
         elif intent == "FILTER_MENU":
-            ui_action = "FILTER_MENU"
+            ui_action = "FILTER_MENU_AND_NARRATE"
             filter_query = str(ai.get("filter_query") or "")
             if filter_query:
-                reply = f"හරි, ඔබ ඉල්ලූ ආහාර කාණ්ඩය දැන් තිරයේ පෙන්වනවා. කැමති ආහාරයක් හඬින් පවසන්න."
+                matched_groups = self.orders.get_categorized_menu(filter_query)
+                if matched_groups:
+                    reply = f"හරි, {matched_groups[0]['title_si']} කාණ්ඩය දැන් තිරයේ පෙන්වන ගමන් ඔබට කියවන්නම්."
+                else:
+                    reply = "හරි, ඔබ ඉල්ලූ ආහාර කාණ්ඩය දැන් තිරයේ පෙන්වනවා. කැමති ආහාරයක් හඬින් පවසන්න."
             else:
-                reply = "සියලුම ආහාර වර්ග පනස් හයම නැවත තිරයේ පෙන්වනවා."
+                ui_action = "OPEN_MENU_AND_NARRATE"
+                reply = "සිරිදේවි හෝටලයේ සියලුම ආහාර කාණ්ඩ දැන් තිරයේ පෙන්වන ගමන් එකින් එක කියවන්නම්."
 
         elif intent == "CLOSE_MENU":
             ui_action = "CLOSE_MENU"
@@ -822,11 +874,11 @@ class WaiterRobotController:
 
         elif intent == "SCROLL_DOWN":
             ui_action = "SCROLL_DOWN"
-            reply = "මෙනුවේ පහළ තිබෙන ආහාර වර්ග පෙන්වනවා."
+            reply = "මෙනුවේ පහළ තිබෙන ආහාර කාණ්ඩ පෙන්වනවා."
 
         elif intent == "SCROLL_UP":
             ui_action = "SCROLL_UP"
-            reply = "මෙනුවේ ඉහළ තිබෙන ආහාර වර්ග පෙන්වනවා."
+            reply = "මෙනුවේ ඉහළ තිබෙන ආහාර කාණ්ඩ පෙන්වනවා."
 
         elif intent == "ASK_PRICE" and resolved_items:
             price_parts = [f"{i['name_si']} එකක මිල රුපියල් {i['price_lkr']} යි" for i in resolved_items]
@@ -843,7 +895,7 @@ class WaiterRobotController:
             else:
                 latest = tbl_orders[0]
                 st_si = {
-                    "PENDING": "මුළුතැන්ගෙයට ලැබී තිබෙනවා, සකස් කිරීම ආරම්භ කරනවා",
+                    "PENDING": "පරිපාලක අංශයට සහ මුළුතැන්ගෙයට ලැබී තිබෙනවා, සකස් කිරීම ආරම්භ කරනවා",
                     "PREPARING": "මේ මොහොතේ මුළුතැන්ගෙයි පිසිමින් පවතිනවා",
                     "READY_FOR_ROBOT": "සකස් කර අවසන්, සුළු මොහොතකින් ඔබ වෙත රැගෙන එනවා",
                     "DELIVERING": "මම දැන් ඔබගේ මේසය වෙත රැගෙන පැමිණෙමින් සිටිනවා",
@@ -852,27 +904,31 @@ class WaiterRobotController:
                 reply = f"මේස අංක {eff_table} හි ඇණවුම් අංක {latest['order_id']} {st_si}."
 
         elif intent == "ADD_TO_CART" and resolved_items:
-            ui_action = "OPEN_MENU"
+            ui_action = "SHOW_CUSTOMER_ORDER"
             cart_add = resolved_items
             names_si = ", ".join(f"{i['name_si']} {i['qty']}ක්" for i in resolved_items)
-            reply = f"බොහොම හොඳයි, {names_si} ඔබගේ ඇණවුමට එක් කළා. තවත් ආහාර අවශ්‍ය නම් පවසන්න, නැතිනම් ඇණවුම තහවුරු කිරීමට ඕඩර් එක දාන්න කියා පවසන්න."
+            reply = (
+                f"බොහොම හොඳයි, {names_si} ඔබගේ ඇණවුමට එක් කළා. "
+                f"තිරයේ ඔබගේ ඇණවුම බලාගන්න පුළුවන්. තවත් ආහාර අවශ්‍ය නම් පවසන්න, නැතිනම් ඇණවුම යැවීමට ඕඩර් එක යවන්න කියා පවසන්න."
+            )
 
         elif intent == "REMOVE_FROM_CART" and resolved_items:
-            ui_action = "OPEN_MENU"
+            ui_action = "SHOW_CUSTOMER_ORDER"
             cart_remove = [str(i["id"]) for i in resolved_items]
             names_si = ", ".join(str(i["name_si"]) for i in resolved_items)
             reply = f"හරි, {names_si} ඔබගේ ඇණවුමෙන් ඉවත් කළා."
 
         elif intent == "CLEAR_CART":
             clear_cart = True
-            reply = "ඔබ තෝරාගත් ආහාර ලැයිස්තුව මුල සිට සකස් කිරීම සඳහා ඉවත් කළා. දැන් අලුතින් ආහාර පවසන්න පුළුවන්."
+            reply = "ඔබ තෝරාගත් ආහාර ලැයිස්තුව ඉවත් කළා. දැන් අලුතින් ආහාර හඬින් පවසන්න පුළුවන්."
 
         elif intent == "READ_CART":
             cur_cart = cart or []
             if not cur_cart:
-                ui_action = "OPEN_MENU"
-                reply = "දැනට ඔබගේ ඇණවුමට කිසිදු ආහාරයක් එක් කර නැහැ. ඔබ කැමති ආහාරයක් හඬින් පවසන්න."
+                ui_action = "OPEN_MENU_AND_NARRATE"
+                reply = "දැනට ඔබගේ ඇණවුමට කිසිදු ආහාරයක් එක් කර නැහැ. මම දැන් ආහාර මෙනුව කාණ්ඩ වශයෙන් පෙන්වා කියවන්නම්."
             else:
+                ui_action = "SHOW_CUSTOMER_ORDER"
                 total = 0
                 parts = []
                 for c in cur_cart:
@@ -881,7 +937,7 @@ class WaiterRobotController:
                     if meta:
                         total += int(meta["price_lkr"]) * qty
                         parts.append(f"{meta['name_si']} {qty}ක්")
-                reply = f"ඔබගේ ඇණවුමේ {', '.join(parts)} තිබෙනවා. මුළු මුදල රුපියල් {total} යි. ඇණවුම යැවීමට ඕඩර් එක දාන්න කියා පවසන්න."
+                reply = f"ඔබගේ ඇණවුමේ {', '.join(parts)} තිබෙනවා. මුළු මුදල රුපියල් {total} යි. ඇණවුම යැවීමට ඕඩර් එක යවන්න කියා පවසන්න."
 
         elif intent in ("PLACE_ORDER", "PLACE_ORDER_DIRECT"):
             merged_map: Dict[str, Dict[str, object]] = {}
@@ -902,17 +958,21 @@ class WaiterRobotController:
                     table_id=eff_table,
                     items=order_items,
                     note=order_note or "",
-                    source="voice_ai",
+                    source="customer_voice",
                     mark_ready=False,
                 )
                 clear_cart = True
+                ui_action = "ORDER_SENT_TO_ADMIN_AND_KITCHEN"
+                self._log_event(
+                    f"🧾 පාරිභෝගික හඬ ඇණවුම #{created_order['order_id']} (මේස {eff_table}, රු.{created_order['total_lkr']}) -> Admin + Kitchen වෙත යැව්වා!"
+                )
                 reply = (
-                    f"බොහොම ස්තූතියි! මේස අංක {eff_table} සඳහා ඔබගේ ඇණවුම ගෞරවයෙන් භාරගෙන මුළුතැන්ගෙයට යොමු කළා. "
-                    f"මුළු මුදල රුපියල් {created_order['total_lkr']} යි."
+                    f"බොහොම ස්තූතියි! මේස අංක {eff_table} සඳහා ඔබගේ ඇණවුම් අංක {created_order['order_id']} "
+                    f"පරිපාලක අංශයට සහ මුළුතැන්ගෙයට සාර්ථකව යොමු කළා. මුළු මුදල රුපියල් {created_order['total_lkr']} යි."
                 )
             else:
-                ui_action = "OPEN_MENU"
-                reply = "කරුණාකර පළමුව ඔබට අවශ්‍ය ආහාර වර්ග සහ ප්‍රමාණය හඬින් පවසන්න. ආහාර මෙනුව දැන් තිරයේ විවෘත කර තිබෙනවා."
+                ui_action = "OPEN_MENU_AND_NARRATE"
+                reply = "කරුණාකර පළමුව ඔබට අවශ්‍ය ආහාර වර්ග සහ ප්‍රමාණය හඬින් පවසන්න. ආහාර මෙනුව කාණ්ඩ වශයෙන් දැන් තිරයේ පෙන්වනවා."
 
         elif intent == "KITCHEN_DISPATCH":
             marked = self.orders.mark_table_latest_ready(eff_table)
@@ -961,6 +1021,21 @@ class WaiterRobotController:
         if reply:
             self.chat_history.append({"role": "assistant", "text": reply})
 
+        menu_narration: List[Dict[str, object]] = []
+        if ui_action in ("OPEN_MENU_AND_NARRATE", "FILTER_MENU_AND_NARRATE"):
+            groups = self.orders.get_categorized_menu(filter_query or "")
+            menu_narration = [
+                {
+                    "category": g["category"],
+                    "slug": g["slug"],
+                    "title_si": g["title_si"],
+                    "icon": g["icon"],
+                    "count": g["count"],
+                    "narration_si": g["narration_si"],
+                }
+                for g in groups
+            ]
+
         speech_segments, audio_out, out_mime, tts_engine = speech_queue.synthesize_sentences(reply, lang=lang)
         audio_b64 = base64.b64encode(audio_out).decode("ascii") if audio_out else ""
         if audio_out:
@@ -982,6 +1057,7 @@ class WaiterRobotController:
             "set_table": set_table,
             "ui_action": ui_action,
             "filter_query": filter_query,
+            "menu_narration": menu_narration,
             "order_note": order_note,
             "cart_add": cart_add,
             "cart_remove": cart_remove,
@@ -1070,6 +1146,8 @@ class WaiterRobotController:
 
                 frame_fresh = (t - self.last_frame_ts) <= 2.0 if self.last_frame_ts > 0 else False
                 detections = self.latest_detections if frame_fresh else []
+                if not frame_fresh:
+                    self.navigator.visual_clearance_cm = None
 
                 nav = self.navigator.step(self.target_id, detections, now=t)
                 self.latest_nav_info = nav
@@ -1142,8 +1220,15 @@ class WaiterRobotController:
 
             elif self.state == RobotState.MANUAL_OVERRIDE:
                 if self.motors.left_speed > 0.05 and self.motors.right_speed > 0.05:
+                    frame_fresh = (t - self.last_frame_ts) <= 2.0 if self.last_frame_ts > 0 else False
+                    vis_cm = (
+                        float(self.latest_scene_info.get("visual_clearance_cm", 180.0))
+                        if frame_fresh and self.active_camera_backend != "virtual_preview"
+                        else None
+                    )
                     safety = self.ultrasonic.evaluate_safety(
-                        visual_free_bias=float(self.latest_scene_info.get("visual_free_bias", 0.0))
+                        visual_free_bias=float(self.latest_scene_info.get("visual_free_bias", 0.0)),
+                        visual_clearance_cm=vis_cm,
                     )
                     if safety.get("zone") == "STOP":
                         self._cancel_step_timer()
@@ -1435,8 +1520,16 @@ class WaiterRobotController:
 
     def get_telemetry(self) -> Dict[str, object]:
         with self._lock:
+            now_m = time.monotonic()
+            frame_fresh = (now_m - self.last_frame_ts) <= 2.0 if self.last_frame_ts > 0 else False
+            vis_cm = (
+                float(self.latest_scene_info.get("visual_clearance_cm", 180.0))
+                if frame_fresh and self.active_camera_backend != "virtual_preview"
+                else None
+            )
             safety = self.ultrasonic.evaluate_safety(
-                visual_free_bias=float(self.latest_scene_info.get("visual_free_bias", 0.0))
+                visual_free_bias=float(self.latest_scene_info.get("visual_free_bias", 0.0)),
+                visual_clearance_cm=vis_cm,
             )
             target_meta = (
                 self.cfg.destinations.get(self.target_id) if self.target_id is not None else None

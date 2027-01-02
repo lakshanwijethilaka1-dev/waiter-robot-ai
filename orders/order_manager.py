@@ -42,6 +42,31 @@ def load_full_restaurant_menu(menu_path: Path = DEFAULT_MENU_FILE) -> List[Dict[
     return []
 
 
+CATEGORY_META_SI: Dict[str, Dict[str, str]] = {
+    "Rice & Curry": {"title_si": "බත් සහ ව්‍යංජන", "icon": "🍛"},
+    "Kottu": {"title_si": "කොත්තු වර්ග", "icon": "🥘"},
+    "Fried Rice": {"title_si": "ෆ්‍රයිඩ් රයිස් වර්ග", "icon": "🍚"},
+    "Noodles": {"title_si": "නූඩ්ල්ස් වර්ග", "icon": "🍜"},
+    "Roti & Hoppers": {"title_si": "රොටි, ආප්ප සහ තෝසේ", "icon": "🥞"},
+    "Curries": {"title_si": "ව්‍යංජන සහ කරි වර්ග", "icon": "🍲"},
+    "Short Eats": {"title_si": "කෙටි කෑම වර්ග", "icon": "🥟"},
+    "Buns & Subs": {"title_si": "බන් සහ සබ්මැරීන්", "icon": "🍔"},
+    "Drinks": {"title_si": "බීම වර්ග", "icon": "🥤"},
+}
+
+CATEGORY_DISPLAY_ORDER: List[str] = [
+    "Rice & Curry",
+    "Kottu",
+    "Fried Rice",
+    "Noodles",
+    "Roti & Hoppers",
+    "Curries",
+    "Short Eats",
+    "Buns & Subs",
+    "Drinks",
+]
+
+
 class OrderManager:
     """Manages 8-table orders, external POS webhooks, WhatsApp summaries, and FIFO robot delivery queue."""
 
@@ -53,6 +78,51 @@ class OrderManager:
         self.orders: List[Dict[str, object]] = []
         self.occupied_tables: set[int] = set()
         self._load()
+
+    def get_categorized_menu(self, filter_query: str = "") -> List[Dict[str, object]]:
+        """Return all 56 menu items grouped cleanly into Sinhala categories with spoken narration strings."""
+        q = (filter_query or "").strip().lower()
+        seen_cats = list(CATEGORY_DISPLAY_ORDER)
+        for m in self.menu:
+            c = str(m.get("category") or "Other")
+            if c not in seen_cats:
+                seen_cats.append(c)
+
+        groups: List[Dict[str, object]] = []
+        for cat in seen_cats:
+            meta = CATEGORY_META_SI.get(cat, {"title_si": cat, "icon": "🍽️"})
+            title_si = meta["title_si"]
+            cat_items = [
+                m
+                for m in self.menu
+                if str(m.get("category") or "Other") == cat
+                and (
+                    not q
+                    or q in str(m.get("name_si", "")).lower()
+                    or q in str(m.get("name_en", "")).lower()
+                    or q in cat.lower()
+                    or q in title_si.lower()
+                )
+            ]
+            if not cat_items:
+                continue
+            spoken_items = [f"{it['name_si']} රුපියල් {it['price_lkr']} යි" for it in cat_items]
+            if len(spoken_items) > 1:
+                narration_si = f"{title_si} කාණ්ඩයේ, " + ", ".join(spoken_items[:-1]) + f", සහ {spoken_items[-1]}."
+            else:
+                narration_si = f"{title_si} කාණ්ඩයේ, {spoken_items[0]}."
+            groups.append(
+                {
+                    "category": cat,
+                    "slug": cat.lower().replace("&", "and").replace(" ", "_"),
+                    "title_si": title_si,
+                    "icon": meta["icon"],
+                    "count": len(cat_items),
+                    "items": cat_items,
+                    "narration_si": narration_si,
+                }
+            )
+        return groups
 
     def _load(self) -> None:
         if not self.db_path.exists():
@@ -143,6 +213,9 @@ class OrderManager:
                 "total_lkr": total_lkr,
                 "note": note.strip(),
                 "source": source,
+                "sent_to": ["ADMIN", "KITCHEN"],
+                "admin_received": True,
+                "kitchen_received": True,
                 "status": "READY_FOR_ROBOT" if mark_ready else "PENDING",
                 "created_at": time.strftime("%H:%M:%S"),
                 "updated_at": time.strftime("%H:%M:%S"),

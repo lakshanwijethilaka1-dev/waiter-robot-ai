@@ -136,7 +136,8 @@
       <a href="/menu?table=6" target="_blank">මේස 6</a>
       <a href="/menu?table=7" target="_blank">මේස 7</a>
       <a href="/menu?table=8" target="_blank">මේස 8</a>
-      <a href="/" target="_blank">🤖 රොබෝ මුහුණත</a>
+      <a href="/" target="_blank">🤖 Full-Screen රොබෝ මුහුණත</a>
+      <a href="/admin" target="_blank">⚙️ රොබෝ පාලක පුවරුව (Admin)</a>
       <a href="/markers" target="_blank">🖨️ ArUco මාකර් 0–9</a>
     </div>
 
@@ -144,13 +145,35 @@
   </main>
 
   <audio id="ttsAudio" preload="auto"></audio>
-  <script src="/static/voice_control.js?v=20270101_v6"></script>
+  <script src="/static/voice_control.js?v=20270102_v8"></script>
   <script>
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
     }
 
     let autoDispatch = true;
+    let knownKitchenOrderIds = new Set();
+    let firstKitchenLoad = true;
+
+    function playKitchenOrderBell() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        [659.25, 987.77].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          g.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.13);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.13 + 0.3);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.13);
+          osc.stop(ctx.currentTime + idx * 0.13 + 0.32);
+        });
+      } catch (_) {}
+    }
 
     async function setOrderStatus(orderId, status) {
       await fetch(`/api/orders/${orderId}/status`, {
@@ -171,7 +194,7 @@
     }
 
     function sendWhatsApp(order) {
-      const lines = (order.items || []).map((i) => `• ${i.name} x${i.qty}`).join('%0A');
+      const lines = (order.items || []).map((i) => `• ${i.name_si || i.name} x${i.qty}`).join('%0A');
       const msg = `*සිරිදේවි හෝටලය - ඇණවුම් #${order.order_id} (මේස ${order.table_id})*%0A${lines}%0A*එකතුව: රු.${order.total_lkr}*`;
       window.open(`https://wa.me/94768886814?text=${msg}`, '_blank');
     }
@@ -209,15 +232,25 @@
         ).join('');
 
         const orders = ordData.orders || [];
+        let ringBell = false;
+        orders.forEach((o) => {
+          if (!knownKitchenOrderIds.has(o.order_id)) {
+            knownKitchenOrderIds.add(o.order_id);
+            if (!firstKitchenLoad) ringBell = true;
+          }
+        });
+        firstKitchenLoad = false;
+        if (ringBell) playKitchenOrderBell();
+
         if (!orders.length) {
           document.getElementById('ordersGrid').innerHTML =
-            '<div class="links-card">දැනට සක්‍රිය ඇණවුම් කිසිවක් නැත. පාරිභෝගිකයින් හඬින් හෝ QR මෙනුවෙන් ඇණවුම් කළ සැණින් මෙහි දිස්වේ.</div>';
+            '<div class="links-card">දැනට සක්‍රිය ඇණවුම් කිසිවක් නැත. පාරිභෝගිකයින් රොබෝ සිරිට හඬින් "ඕඩර් එක යවන්න" කියූ සැණින් මෙහි සහ Admin පිටුවේ එකවර දිස්වේ.</div>';
           return;
         }
 
         document.getElementById('ordersGrid').innerHTML = orders.map((o) => {
           const itemsHtml = (o.items || [])
-            .map((i) => `<div>• ${i.name} × <b>${i.qty}</b></div>`)
+            .map((i) => `<div>• ${i.name_si || i.name} × <b>${i.qty}</b></div>`)
             .join('');
           const cls = o.status === 'READY_FOR_ROBOT' ? 'ready' : o.status === 'DELIVERING' ? 'delivering' : '';
           return `
@@ -226,14 +259,15 @@
                 <strong style="font-size:1.08rem;">🍽️ මේස අංක ${o.table_id} (#${o.order_id})</strong>
                 <span class="pill">${o.status}</span>
               </div>
+              <div style="font-size:0.75rem; color:#86efac;">🎙️ ${o.source} • Admin + Kitchen ✓</div>
               <div style="font-size:0.92rem; line-height:1.5;">${itemsHtml}</div>
               ${o.note ? `<div style="color:#fde68a; font-size:0.83rem;">📝 ${o.note}</div>` : ''}
-              <div style="font-size:0.78rem; color:var(--muted);">රු. ${o.total_lkr} • ${o.created_at} (${o.source})</div>
+              <div style="font-size:0.82rem; color:#7ef4ff; font-weight:800;">මුළු මුදල: රු. ${o.total_lkr} • ${o.created_at}</div>
               <div class="btn-row">
                 ${o.status === 'PENDING' ? `<button class="act btn-prep" onclick="setOrderStatus(${o.order_id}, 'PREPARING')">👨‍🍳 පිසිමින්</button>` : ''}
                 ${(o.status === 'PENDING' || o.status === 'PREPARING') ? `<button class="act btn-ready" onclick='setOrderStatus(${o.order_id}, "READY_FOR_ROBOT")'>🤖 රොබෝවා යවන්න</button>` : ''}
                 ${o.status === 'DELIVERING' ? `<button class="act btn-sec" onclick="setOrderStatus(${o.order_id}, 'DELIVERED')">✅ ලබා දුන්නා</button>` : ''}
-                <button class="act btn-sec" style="flex:0 0 auto;" onclick='sendWhatsApp(${JSON.stringify(o)})'>📲 WhatsApp</button>
+                <button class="act btn-sec" style="flex:0 0 auto;" onclick='sendWhatsApp(${JSON.stringify(o).replace(/'/g, "&apos;")})'>📲 WhatsApp</button>
               </div>
             </div>`;
         }).join('');
@@ -258,7 +292,7 @@
       },
     });
 
-    setInterval(refreshKitchen, 1500);
+    setInterval(refreshKitchen, 1100);
     refreshKitchen();
   </script>
 </body>

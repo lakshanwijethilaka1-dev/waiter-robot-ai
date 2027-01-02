@@ -101,6 +101,7 @@ MENU_CATEGORY_FILTERS = [
     ("Roti & Hoppers", [r"රොටි\s*වර්ග", r"ආප්ප\s*වර්ග", r"තෝසේ\s*වර්ග"]),
     ("Noodles", [r"නූඩ්ල්ස්\s*වර්ග", r"නූඩ්ල්ස්\s*පෙන්නන්න"]),
     ("Curries", [r"කරි\s*වර්ග", r"හොදි\s*වර්ග"]),
+    ("Buns & Subs", [r"බන්\s*වර්ග", r"සබ්මැරීන්\s*වර්ග", r"\bbuns\b"]),
     ("Drinks", [r"බීම\s*වර්ග", r"බීම\s*පෙන්නන්න", r"\bshow\s*drinks\b"]),
     ("", [r"ඔක්කොම\s*කෑම\s*පෙන්නන්න", r"සියලුම\s*ආහාර", r"\bshow\s*all\b"]),
 ]
@@ -112,8 +113,10 @@ START_ORDER_KEYWORDS = [
 
 PLACE_ORDER_KEYWORDS = [
     r"ඕඩර්\s*එක\s*දාන්න", r"ඕඩර්\s*එක\s*යවන්න", r"ඇණවුම\s*දාන්න", r"ඇණවුම\s*යවන්න",
-    r"ඇණවුම\s*තහවුරු", r"හරි\s*දාන්න", r"එච්චරයි\s*දාන්න", r"කුස්සියට\s*යවන්න",
-    r"\bplace\s*order\b", r"\bconfirm\s*order\b", r"\bsend\s*order\b", r"\border\s*eka\s*danna\b",
+    r"ඕඩර්\s*එක\s*තහවුරු", r"ඇණවුම\s*තහවුරු", r"හරි\s*දාන්න", r"හරි\s*යවන්න", r"එච්චරයි\s*දාන්න",
+    r"කුස්සියට\s*යවන්න", r"ඇඩ්මින්.*යවන්න",
+    r"\bplace\s*order\b", r"\bconfirm\s*order\b", r"\bsend\s*order\b",
+    r"\border\s*eka\s*(danna|yawanna)\b", r"\bodar\s*eka\s*(danna|yawanna)\b",
     r"ஆர்டர்\s*போடு",
 ]
 
@@ -210,13 +213,22 @@ STEP_MOVE_PATTERNS = [
 DEVICE_CONTROL_PATTERNS = [
     ("TORCH_ON", [r"ටෝච්\s*එක\s*(දාන්න|ඔන්)", r"ලයිට්\s*එක\s*දාන්න", r"\btorch\s*on\b", r"\bflashlight\s*on\b"]),
     ("TORCH_OFF", [r"ටෝච්\s*එක\s*(නිවන්න|ඕෆ්)", r"ලයිට්\s*එක\s*නිවන්න", r"\btorch\s*off\b"]),
-    ("FLIP_CAMERA", [r"කැමරාව\s*(හරවන්න|මාරු)", r"ඉදිරිපස\s*කැමරාව", r"පසුපස\s*කැමරාව", r"\bflip\s*camera\b", r"\bswitch\s*camera\b"]),
+    ("FRONT_CAMERA", [r"ඉදිරිපස\s*කැමරාව", r"මුහුණත\s*කැමරාව", r"\bfront\s*camera\b"]),
+    ("REAR_CAMERA", [r"(පසුපස|පිටුපස|පිටිපස්සේ)\s*කැමරාව", r"\b(rear|back)\s*camera\b"]),
+    ("FLIP_CAMERA", [r"කැමරාව\s*(හරවන්න|මාරු)", r"\bflip\s*camera\b", r"\bswitch\s*camera\b"]),
+    ("CAMERA_ON", [r"කැමරාව\s*(ඔන්|දාන්න|පටන්|සක්‍රීය)", r"\b(camera\s*on|start\s*camera|open\s*camera)\b"]),
+    ("CAMERA_OFF", [r"කැමරාව\s*(ඕෆ්|වහන්න|නවත්වන්න)", r"\b(camera\s*off|stop\s*camera)\b"]),
+    ("ESP32_TEST", [r"(මෝටර්|රෝද|esp\s*32|ඊ\s*එස්\s*පී).*පරීක්ෂා", r"\b(test\s*(motors?|esp32|wheels?))\b"]),
+    ("ESP32_SCAN", [r"(esp\s*32|ඊ\s*එස්\s*පී).*(සම්බන්ධ|සොයන්න|ස්කෑන්)", r"\b(connect|scan|find)\s*esp32\b"]),
     ("VOL_UP", [r"හඬ\s*වැඩි\s*කරන්න", r"සද්දෙ\s*වැඩි", r"\bvolume\s*up\b", r"\blouder\b"]),
     ("VOL_DOWN", [r"හඬ\s*අඩු\s*කරන්න", r"සද්දෙ\s*අඩු", r"\bvolume\s*down\b", r"\bquieter\b"]),
     ("SPEED_UP", [r"(වේගය|ස්පීඩ්\s*එක)\s*වැඩි\s*කරන්න", r"හයියෙන්\s*යන්න", r"\b(speed\s*up|faster)\b"]),
     ("SPEED_DOWN", [r"(වේගය|ස්පීඩ්\s*එක)\s*අඩු\s*කරන්න", r"හෙමින්\s*යන්න", r"\b(speed\s*down|slow\s*down|slower)\b"]),
-    ("SHOW_CONSOLE", [r"පාලක\s*පුවරුව", r"\bshow\s*console\b", r"\bshow\s*hud\b"]),
+    ("SHOW_KITCHEN", [r"කුස්සියේ\s*(තිරය|පුවරුව)", r"කුස්සිය\s*පෙන්නන්න", r"\b(show|open)\s*kitchen\b"]),
+    ("SHOW_MARKERS", [r"(මාකර්|aruco)\s*පෙන්නන්න", r"\b(show|open)\s*markers\b"]),
+    ("SHOW_ADMIN", [r"ඇඩ්මින්\s*(පිටුව|තිරය|පුවරුව)?", r"පාලක\s*පුවරුව", r"සෙටින්ග්ස්\s*පෙන්නන්න", r"\b(show|open)\s*(admin|console|settings)\b"]),
     ("SHOW_FACE", [r"රොබෝ\s*මූණ", r"මුහුණ\s*පෙන්නන්න", r"\bshow\s*face\b"]),
+    ("SELF_UPDATE", [r"පද්ධතිය\s*(යාවත්කාලීන|අප්ඩේට්)", r"ගිට්හබ්\s*අප්ඩේට්", r"\b(system\s*update|github\s*update)\b"]),
 ]
 
 AUTONOMY_CONTROL_PATTERNS = [
@@ -698,7 +710,7 @@ def parse_voice_command(
     if _has_any(START_ORDER_KEYWORDS):
         return {"intent": "OPEN_MENU", "target_id": detected_table, "items": [], "raw": cleaned}
 
-    if surface == "kitchen" and detected_table is not None and _has_any(KITCHEN_READY_KEYWORDS):
+    if surface in ("kitchen", "robot_head") and detected_table is not None and _has_any(KITCHEN_READY_KEYWORDS):
         return {"intent": "KITCHEN_DISPATCH", "target_id": detected_table, "items": [], "raw": cleaned}
 
     if _has_any(OPEN_MENU_KEYWORDS):
@@ -1259,9 +1271,10 @@ def understand_voice_turn(
                 "general knowledge, world history, science, space, technology, math, Sri Lanka, culture, Buddhism/philosophy, "
                 "sports, weather, jokes, stories, poems, riddles, personal feelings, life advice, casual friendly chat, OR hotel food & tables. "
                 "NEVER limit the conversation to hotel/menu topics and NEVER refuse a general question by saying you are only a waiter robot! "
-                "For any general or casual conversation topic, set intent='CHAT' and give an accurate, thoughtful, genuinely helpful, "
-                "humble, and natural spoken reply in 1-3 clear sentences without forcing menu prompts at the end. "
-                "When lang='si', write EVERY word in 100% pure, natural Sinhala Unicode spelling (transliterate foreign terms cleanly into Sinhala letters so TTS pronounces every syllable crystal-clearly). "
+                "NATURAL HUMAN VOICE STYLE (LIKE GEMINI LIVE): Speak EXACTLY like a warm, polite, everyday Sri Lankan human conversing face-to-face — "
+                "use clear, natural spoken Sinhala ('ආයුබෝවන්, කොහොමද ඔබට?', 'හරි, මම දැන් ගෙනත් දෙන්නම්', 'බොහොම ස්තූතියි, තව මොනවහරි ඕනෙද?') "
+                "instead of stiff textbook/robotic wording. Keep sentences short, clear, and effortless to pronounce. "
+                "When lang='si', write EVERY word in 100% pure Sinhala Unicode letters (transliterate any English/technical word into Sinhala letters and write numbers clearly so TTS pronounces every word distinctly). "
                 f"Recent conversation memory: {' | '.join(recent_turns) or 'start of conversation'}. "
                 f"Current screen: {surface} (selected table: {table_id}). "
                 f"Current voice cart: {', '.join(cart_compact) or 'empty'}. "
@@ -1354,35 +1367,59 @@ def format_sinhala_number_list(nums: List[int]) -> str:
     return ", ".join(strs[:-1]) + f" සහ {strs[-1]}"
 
 
+_GEMINI_TTS_COOLDOWN_UNTIL: float = 0.0
+
+
 def format_clear_polite_speech(text: str, lang: str = "si") -> str:
-    """Normalize text into pure, accurately spelled spoken words so every letter & syllable is crystal-clear."""
-    s = re.sub(r"[*_`~]+", "", (text or "").strip())
+    """Normalize text into pure, crystal-clear everyday spoken Sinhala/English words so zero syllables slur."""
+    s = re.sub(r"[*_`~•|—–]+", " ", (text or "").strip())
+    # Strip decorative emojis so TTS engines never stutter or read emoji names mid-sentence
+    s = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]+", " ", s)
     s = re.sub(r"#\s*(\d+)", r"අංක \1", s)
     s = re.sub(r"\b(?:Rs\.?|LKR)\s*", "රුපියල් ", s, flags=re.IGNORECASE)
     s = re.sub(r"රු\.\s*", "රුපියල් ", s)
     s = re.sub(r"[×x](\d+)", r" \1ක්", s)
+    s = re.sub(r"(\d+)\s*%", r"සියයට \1", s)
     if lang == "si":
+        s = re.sub(r"\bESP\s*32\b", "ඊ එස් පී තිස් දෙක", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bWi-?Fi\b", "වයි ෆයි", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bArUco\b", "අරුකෝ", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bQR\b", "කියු ආර්", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bAI\b", "ඒ අයි", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bID\s*(\d+)\b", r"අංක \1", s, flags=re.IGNORECASE)
         s = re.sub(r"\bTable\s*(\d+)\b", r"මේස අංක \1", s, flags=re.IGNORECASE)
         s = re.sub(r"\bOrder\b", "ඇණවුම", s, flags=re.IGNORECASE)
         s = re.sub(r"\bMenu\b", "ආහාර මෙනුව", s, flags=re.IGNORECASE)
         s = re.sub(r"\bFree\b", "නිදහස්", s, flags=re.IGNORECASE)
         s = re.sub(r"\bKitchen\b", "මුළුතැන්ගෙය", s, flags=re.IGNORECASE)
         s = re.sub(r"(\d+)\s*-\s*(\d+)", r"\1 සිට \2 දක්වා", s)
+        # Ensure natural human breathing micro-pause after opening greetings
+        s = re.sub(r"^(ආයුබෝවන්|හරි|බොහොම\s*ස්තූතියි|බොහොම\s*හොඳයි|සමාවෙන්න)\s*[!.]?\s*", r"\1, ", s)
+    s = re.sub(r"\(\s*\)", "", s)
     s = re.sub(r",\s*", ", ", s)
     s = re.sub(r"\s{2,}", " ", s)
     return s.strip()
 
 
 async def _edge_male_tts_ipv4_async(text: str, voice: str, out_path: Path) -> bytes:
-    """Fetch pure, un-smeared native 24kHz neural voice over forced IPv4 TCPConnector with fast 4.8s cap."""
+    """Fetch calm, unhurried, crystal-clear 24kHz neural human male voice (-10% natural pace, -2Hz warm timbre)."""
     import socket as _sock
     import aiohttp
     import edge_tts
 
+    # -10% pace prevents SameeraNeural from rushing multi-syllable Sinhala words; every akshara is distinct!
+    pace = "-10%" if voice.startswith("si-") else "-6%"
     connector = aiohttp.TCPConnector(family=_sock.AF_INET)
     try:
-        comm = edge_tts.Communicate(text, voice=voice, connector=connector, connect_timeout=4)
-        await asyncio.wait_for(comm.save(str(out_path)), timeout=4.8)
+        comm = edge_tts.Communicate(
+            text,
+            voice=voice,
+            rate=pace,
+            pitch="-2Hz",
+            connector=connector,
+            connect_timeout=4,
+        )
+        await asyncio.wait_for(comm.save(str(out_path)), timeout=5.2)
         if out_path.is_file() and out_path.stat().st_size > 200:
             return out_path.read_bytes()
     finally:
@@ -1391,7 +1428,11 @@ async def _edge_male_tts_ipv4_async(text: str, voice: str, out_path: Path) -> by
 
 
 def _gemini_native_male_tts(clean_text: str, lang: str, out_wav: Path) -> bytes:
-    """Tier 2 Cloud Backup: Google Gemini 2.5 Native Studio Male Voice (Charon, 24kHz uncompressed WAV)."""
+    """Tier 1 Studio Voice: Google Gemini 2.5 Native Human Voice (Orus, 24kHz uncompressed PCM WAV — identical to Gemini Live!)."""
+    global _GEMINI_TTS_COOLDOWN_UNTIL
+
+    if time.monotonic() < _GEMINI_TTS_COOLDOWN_UNTIL:
+        return b""
     api_key = load_gemini_api_key()
     if not api_key:
         return b""
@@ -1401,41 +1442,56 @@ def _gemini_native_male_tts(clean_text: str, lang: str, out_wav: Path) -> bytes:
 
         if not hasattr(gtypes, "SpeechConfig"):
             return b""
-        client = _get_genai_client(api_key, vertex=False)
-        resp = client.models.generate_content(
-            model="gemini-2.5-flash-preview-tts",
-            contents=clean_text,
-            config=gtypes.GenerateContentConfig(
-                response_modalities=["AUDIO"],
-                speech_config=gtypes.SpeechConfig(
-                    voice_config=gtypes.VoiceConfig(
-                        prebuilt_voice_config=gtypes.PrebuiltVoiceConfig(voice_name="Charon")
-                    )
-                ),
-            ),
+
+        voice_prompt = (
+            "Read the following text aloud in a warm, natural, crystal-clear everyday human voice "
+            "(like a polite Sri Lankan person speaking face-to-face), pronouncing every word and syllable "
+            f"distinctly at a calm conversational pace without rushing:\n{clean_text}"
         )
-        for cand in getattr(resp, "candidates", None) or []:
-            for part in getattr(getattr(cand, "content", None), "parts", None) or []:
-                inline = getattr(part, "inline_data", None)
-                if inline and getattr(inline, "data", None):
-                    raw = inline.data
-                    if isinstance(raw, str):
-                        raw = _b64.b64decode(raw)
-                    if raw[:4] == b"RIFF":
-                        wav_bytes = raw
-                    else:
-                        buf = io.BytesIO()
-                        with wave.open(buf, "wb") as wf:
-                            wf.setnchannels(1)
-                            wf.setsampwidth(2)
-                            wf.setframerate(24000)
-                            wf.writeframes(raw)
-                        wav_bytes = buf.getvalue()
-                    if len(wav_bytes) > 200:
-                        out_wav.write_bytes(wav_bytes)
-                        return wav_bytes
+        use_vertex_modes = (True, False) if api_key.startswith("AQ.") else (False, True)
+        for use_vertex in use_vertex_modes:
+            try:
+                client = _get_genai_client(api_key, vertex=use_vertex)
+                resp = client.models.generate_content(
+                    model="gemini-2.5-flash-preview-tts",
+                    contents=voice_prompt,
+                    config=gtypes.GenerateContentConfig(
+                        response_modalities=["AUDIO"],
+                        speech_config=gtypes.SpeechConfig(
+                            voice_config=gtypes.VoiceConfig(
+                                prebuilt_voice_config=gtypes.PrebuiltVoiceConfig(voice_name="Orus")
+                            )
+                        ),
+                    ),
+                )
+                for cand in getattr(resp, "candidates", None) or []:
+                    for part in getattr(getattr(cand, "content", None), "parts", None) or []:
+                        inline = getattr(part, "inline_data", None)
+                        if inline and getattr(inline, "data", None):
+                            raw = inline.data
+                            if isinstance(raw, str):
+                                raw = _b64.b64decode(raw)
+                            if raw[:4] == b"RIFF":
+                                wav_bytes = raw
+                            else:
+                                buf = io.BytesIO()
+                                with wave.open(buf, "wb") as wf:
+                                    wf.setnchannels(1)
+                                    wf.setsampwidth(2)
+                                    wf.setframerate(24000)
+                                    wf.writeframes(raw)
+                                wav_bytes = buf.getvalue()
+                            if len(wav_bytes) > 200:
+                                out_wav.write_bytes(wav_bytes)
+                                return wav_bytes
+            except Exception as inner_exc:
+                err_s = str(inner_exc)
+                if "429" in err_s or "RESOURCE_EXHAUSTED" in err_s:
+                    _GEMINI_TTS_COOLDOWN_UNTIL = time.monotonic() + 45.0
+                    break
+                continue
     except Exception as exc:
-        logger.debug("Gemini native TTS backup error: %s", exc)
+        logger.debug("Gemini native TTS error: %s", exc)
     return b""
 
 
@@ -1467,8 +1523,12 @@ def _google_https_tts_fallback(clean_text: str, lang: str, out_mp3: Path) -> byt
     return b""
 
 
-def synthesize_male_robot_voice(text: str, lang: str = "si") -> Tuple[bytes, str, str]:
-    """Synthesize 100% pure, crystal-clear natural human Male Voice (SameeraNeural IPv4 -> Gemini Charon -> HTTPS -> espeak)."""
+def synthesize_male_robot_voice(text: str, lang: str = "si", allow_gemini_tts: bool = True) -> Tuple[bytes, str, str]:
+    """Synthesize crystal-clear natural human voice:
+    Tier 1: Google Gemini 2.5 Native Human Voice (Orus 24kHz WAV — exact Gemini Live human voice!) when API key is set
+    Tier 2: Natural -10% conversational-pace SameeraNeural IPv4 HD Male Voice
+    Tier 3: Direct HTTPS Sinhala Neural TTS -> Offline fallback
+    """
     lg = lang if lang in STRICT_MALE_VOICES else detect_language(text or "")
     clean = format_clear_polite_speech(text, lang=lg)
     if not clean:
@@ -1476,41 +1536,42 @@ def synthesize_male_robot_voice(text: str, lang: str = "si") -> Tuple[bytes, str
 
     voice = STRICT_MALE_VOICES.get(lg, "si-LK-SameeraNeural")
     TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256(f"PURE_HUMAN_V6|{lg}|{voice}|{clean}".encode("utf-8")).hexdigest()[:22]
+    digest = hashlib.sha256(f"GEMINI_HUMAN_V8|{lg}|{voice}|{clean}".encode("utf-8")).hexdigest()[:22]
     mp3_file = TTS_CACHE_DIR / f"{digest}.mp3"
     wav_file = TTS_CACHE_DIR / f"{digest}.wav"
 
-    if mp3_file.is_file() and mp3_file.stat().st_size > 200:
-        return mp3_file.read_bytes(), "audio/mpeg", "Sameera-HD"
     if wav_file.is_file() and wav_file.stat().st_size > 200:
-        return wav_file.read_bytes(), "audio/wav", "Gemini-Studio-HD"
+        return wav_file.read_bytes(), "audio/wav", "Gemini-Live-HD"
+    if mp3_file.is_file() and mp3_file.stat().st_size > 200:
+        return mp3_file.read_bytes(), "audio/mpeg", "Sameera-Clear-HD"
 
-    # Tier 1: Pure Native Neural Male Voice over IPv4 (si-LK-SameeraNeural / KumarNeural / ChristopherNeural)
+    # Tier 1: Authentic Google Gemini 2.5 Native Human Voice (24kHz uncompressed WAV) when Gemini API Key is present!
+    if allow_gemini_tts and load_gemini_api_key():
+        g_wav = _gemini_native_male_tts(clean, lg, wav_file)
+        if g_wav:
+            return g_wav, "audio/wav", "Gemini-Live-HD"
+
+    # Tier 2: Calm -10% Conversational-Pace Neural Male Voice over IPv4 (si-LK-SameeraNeural)
     try:
         data = asyncio.run(_edge_male_tts_ipv4_async(clean, voice, mp3_file))
         if data:
-            return data, "audio/mpeg", "Sameera-HD"
+            return data, "audio/mpeg", "Sameera-Clear-HD"
     except Exception as exc:
         logger.warning("edge-tts IPv4 failed (%s) — trying backup TTS.", exc)
 
-    # Tier 2: Google Gemini 2.5 Studio Human Male Voice (24kHz WAV)
-    g_wav = _gemini_native_male_tts(clean, lg, wav_file)
-    if g_wav:
-        return g_wav, "audio/wav", "Gemini-Studio-HD"
-
-    # Tier 2.5: Fast Direct HTTPS IPv4 Neural Sinhala TTS (never blocked by hotspot WebSocket firewalls!)
+    # Tier 2.5: Fast Direct HTTPS IPv4 Neural Sinhala TTS
     g_mp3 = _google_https_tts_fallback(clean, lg, mp3_file)
     if g_mp3:
         return g_mp3, "audio/mpeg", "Sinhala-Neural-HTTPS"
 
-    # Tier 3: Last-resort offline fallback (only if internet is completely disconnected)
+    # Tier 3: Last-resort offline fallback
     espeak_bin = shutil.which("espeak-ng") or shutil.which("espeak")
     if espeak_bin:
         v_code = {"si": "si+m3", "ta": "ta+m3", "en": "en-us+m3"}.get(lg, "en+m3")
         for candidate_v in (v_code, "en+m3"):
             try:
                 proc = subprocess.run(
-                    [espeak_bin, "-v", candidate_v, "-p", "40", "-s", "140", "-a", "190", "--stdout", clean],
+                    [espeak_bin, "-v", candidate_v, "-p", "40", "-s", "135", "-a", "190", "--stdout", clean],
                     capture_output=True,
                     timeout=4.0,
                     check=False,
@@ -1545,7 +1606,7 @@ def split_speech_sentences(text: str) -> List[str]:
 
 
 class SentenceSpeechQueue:
-    """Non-blocking parallel sentence TTS queue (4 worker threads) & threading.Event() Barge-In."""
+    """Non-blocking parallel sentence TTS queue (4 worker threads) & seamless Gemini Live 24kHz human audio."""
 
     def __init__(self) -> None:
         import base64 as _b64
@@ -1588,7 +1649,7 @@ class SentenceSpeechQueue:
                 if not self.barge_in_event.is_set() and job_gen == self._generation_id:
                     sent = str(job.get("text") or "")
                     lg = str(job.get("lang") or "si")
-                    audio_bytes, mime, eng = synthesize_male_robot_voice(sent, lang=lg)
+                    audio_bytes, mime, eng = synthesize_male_robot_voice(sent, lang=lg, allow_gemini_tts=False)
                     if not self.barge_in_event.is_set() and job_gen == self._generation_id and audio_bytes:
                         job["audio_bytes"] = audio_bytes
                         job["audio_mime"] = mime
@@ -1605,13 +1666,37 @@ class SentenceSpeechQueue:
         reply_text: str,
         lang: str = "si",
     ) -> Tuple[List[Dict[str, object]], bytes, str, str]:
-        """Interrupt any stale queue, synthesize sentences in parallel, and return ordered word-synced segments."""
+        """Synthesize seamless Gemini-Live-HD 24kHz human voice (1 call) when API key is set, else parallel Sameera-Clear-HD sentences."""
         gen = self.barge_in_stop()
         self.barge_in_event.clear()
 
-        sentences = split_speech_sentences(reply_text)
+        full_clean = (reply_text or "").strip()
+        sentences = split_speech_sentences(full_clean)
         if not sentences:
             return [], b"", "audio/mpeg", "empty"
+
+        # Single-pass Gemini 2.5 Native Human Voice (Orus 24kHz WAV): 100% seamless Gemini Live prosody & zero RPM burst!
+        if load_gemini_api_key() and time.monotonic() >= _GEMINI_TTS_COOLDOWN_UNTIL:
+            lg_use = lang if lang in STRICT_MALE_VOICES else detect_language(full_clean)
+            norm_full = format_clear_polite_speech(full_clean, lang=lg_use)
+            TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            g_digest = hashlib.sha256(f"GEMINI_LIVE_FULL_V8|{lg_use}|{norm_full}".encode("utf-8")).hexdigest()[:22]
+            g_wav_path = TTS_CACHE_DIR / f"{g_digest}.wav"
+            g_bytes = (
+                g_wav_path.read_bytes()
+                if (g_wav_path.is_file() and g_wav_path.stat().st_size > 200)
+                else _gemini_native_male_tts(norm_full, lg_use, g_wav_path)
+            )
+            if g_bytes and not self.barge_in_event.is_set() and gen == self._generation_id:
+                seg = {
+                    "index": 0,
+                    "text": full_clean,
+                    "words": [w for w in full_clean.split() if w],
+                    "audio_b64": self._b64.b64encode(g_bytes).decode("ascii"),
+                    "audio_mime": "audio/wav",
+                    "voice_engine": "Gemini-Live-HD",
+                }
+                return [seg], g_bytes, "audio/wav", "Gemini-Live-HD"
 
         jobs: List[Dict[str, object]] = []
         for idx, sent in enumerate(sentences):

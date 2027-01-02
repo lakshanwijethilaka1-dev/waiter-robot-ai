@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>සිරිදේවි හෝටලය — රොබෝ සිරි පරිපාලක සහ පාලක පුවරුව (Admin Control Center)</title>
+  <style>
+    :root {
+      --bg: #050914;
+      --panel: #10182d;
+      --panel2: #192544;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #22eefc;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --border: rgba(148, 163, 184, 0.18);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Noto Sans Sinhala", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(10, 16, 32, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.2); color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
+    .badge.nav { background: rgba(34, 238, 252, 0.16); color: var(--accent); border-color: rgba(34, 238, 252, 0.45); }
+    .badge.stop { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border-color: var(--red); }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 0.84rem;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: rgba(34, 238, 252, 0.1);
+      border: 1px solid rgba(34, 238, 252, 0.28);
+    }
+
+    main {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      gap: 16px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 980px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+    }
+    .card h3 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: #7ef4ff;
+    }
+
+    /* ADMIN LIVE CUSTOMER ORDERS BOARD */
+    .orders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+    }
+    .order-card {
+      background: var(--panel2);
+      border: 1.5px solid rgba(148, 163, 184, 0.22);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .order-card.new-flash {
+      border-color: var(--accent);
+      box-shadow: 0 0 24px rgba(34, 238, 252, 0.45);
+    }
+    .order-card.ready { border-color: var(--amber); }
+    .order-card.delivering { border-color: var(--green); }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      padding: 9px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel2);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 0.82rem;
+      cursor: pointer;
+      flex: 1;
+    }
+    .btn.primary { background: linear-gradient(135deg, #0ea5e9, #22eefc); color: #02131c; border: none; }
+    .btn.success { background: linear-gradient(135deg, #22c55e, #4ade80); color: #03190b; border: none; }
+    .btn.amber { background: var(--amber); color: #1d1102; border: none; }
+    .btn.danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; border: none; }
+
+    /* STATIONS & TABLES GRID */
+    .stations-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+    }
+    .station-box {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* D-PAD & TELEMETRY */
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(3, 54px);
+      gap: 8px;
+      justify-content: center;
+      margin: 8px 0 14px;
+    }
+    .dpad button {
+      border-radius: 12px;
+      border: 1px solid rgba(34, 238, 252, 0.35);
+      background: var(--panel2);
+      color: #fff;
+      font-size: 1.2rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .dpad button:active { background: var(--accent); color: #02131c; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+    }
+    .stat-item {
+      background: rgba(8, 13, 26, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 11px;
+    }
+    .stat-item label { display: block; font-size: 0.73rem; color: var(--muted); }
+    .stat-item strong { font-size: 0.9rem; color: #f8fafc; }
+
+    .video-wrap {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #040711;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .video-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .input-group { display: flex; gap: 7px; margin-top: 8px; flex-wrap: wrap; }
+    .input-group input {
+      flex: 1;
+      min-width: 180px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #091022;
+      color: #fff;
+    }
+    .log-list {
+      max-height: 170px;
+      overflow-y: auto;
+      background: #070d1b;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <strong style="font-size:1.08rem; color:var(--accent);">⚙️ රොබෝ සිරි — පරිපාලක සහ රොබෝ පාලක පුවරුව (Admin)</strong>
+      <span id="stateBadge" class="badge">IDLE</span>
+      <button id="autonomyBtn" class="badge nav" style="cursor:pointer;" onclick="toggleAutonomy()">🤖 ස්වයං පාලනය: ON</button>
+      <button id="esp32Badge" class="badge" style="cursor:pointer;" onclick="scanEsp32Wifi()">⚡ ESP32: Auto-Scan</button>
+      <span id="headBattBadge" class="badge">📱 Head: --</span>
+    </div>
+    <div class="nav-links" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <a href="/">🤖 Full-Screen රොබෝ මුහුණත</a>
+      <a href="/kitchen" target="_blank">👨‍🍳 කුස්සිය (Kitchen KDS)</a>
+      <a href="/markers" target="_blank">🖨️ ArUco මාකර් 0–9</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. REAL-TIME CUSTOMER ORDERS RECEIVED BY ADMIN + KITCHEN -->
+    <section class="card">
+      <h3>
+        <span>🧾 පාරිභෝගික ඇණවුම් පුවරුව (Customer Voice Orders → Admin &amp; Kitchen Live)</span>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span id="ordersCountBadge" class="badge ok">සක්‍රිය ඇණවුම්: 0</span>
+          <button id="autoDispatchBtn" class="btn" style="flex:0 0 auto; padding:6px 12px;" onclick="toggleAutoDispatch()">Auto-Dispatch: ON ✓</button>
+        </div>
+      </h3>
+      <div id="adminOrdersGrid" class="orders-grid"></div>
+    </section>
+
+    <!-- 2. ROBOT MOTOR CONTROLS, STATIONS DISPATCH & LIVE ROBOT EYES -->
+    <div class="grid-2">
+      <section class="card">
+        <h3>
+          <span>🕹️ රොබෝ ගමන් පාලනය, මේස යැවීම සහ ESP32 මෝටර් (Robot Control)</span>
+          <button class="btn danger" style="flex:0 0 auto;" onclick="emergencyStop()">🛑 EMERGENCY STOP</button>
+        </h3>
+
+        <div class="dpad">
+          <div></div>
+          <button onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▲</button>
+          <div></div>
+          <button onpointerdown="manualMove('left')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">◀</button>
+          <button onclick="manualMove('stop')">■</button>
+          <button onpointerdown="manualMove('right')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▶</button>
+          <div></div>
+          <button onpointerdown="manualMove('backward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▼</button>
+          <div></div>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:12px;">
+          <button class="btn primary" onclick="dispatchStation(0)">🏠 Kitchen (ID 0)</button>
+          <button class="btn" onclick="dispatchStation(9)">🍹 Bar (ID 9)</button>
+          <button class="btn success" onclick="confirmPickup()">✅ ආහාර භාරදුන්නා</button>
+          <button class="btn" onclick="resetIdle()">↺ Reset IDLE</button>
+        </div>
+
+        <strong style="display:block; font-size:0.84rem; color:#cbd5e1; margin-bottom:8px;">🪑 මේස 1–8 වෙත රොබෝ යැවීම සහ නිදහස්/කාර්යබහුල තත්ත්වය:</strong>
+        <div id="tablesAdminGrid" class="stations-grid"></div>
+
+        <div class="stat-grid" style="margin-top:14px;">
+          <div class="stat-item"><label>Motors (Left / Right)</label><strong id="motorStat">0.00 / 0.00</strong></div>
+          <div class="stat-item"><label>ESP32 Wi-Fi (24/7 Bridge)</label><strong id="esp32Stat">Auto-Discovering...</strong></div>
+          <div class="stat-item"><label>3-Zone Ultrasonic + Camera</label><strong id="ultraStat">-- cm</strong></div>
+          <div class="stat-item"><label>Navigation / Corridor</label><strong id="navStat">IDLE</strong></div>
+        </div>
+
+        <h3 style="margin-top:14px;">📜 පද්ධති සිදුවීම් (Live Events)</h3>
+        <div id="eventLog" class="log-list"></div>
+      </section>
+
+      <!-- 3. LIVE ROBOT CAMERA EYES (OPENCV ARUCO + 3-ZONE OBSTACLE HUD) & SYSTEM SETTINGS -->
+      <section class="card">
+        <h3>
+          <span>👁️ රොබෝගේ ඇස් — OpenCV ArUco, පාරිභෝගික සහ බාධක හඳුනාගැනීම</span>
+          <span id="fpsBadge" class="badge">0 FPS</span>
+        </h3>
+        <div class="video-wrap">
+          <img id="hudStream" src="/api/camera_latest.jpg" alt="Robot Camera Eyes HUD" />
+        </div>
+        <div id="detectedList" style="margin-top:8px; font-size:0.82rem; color:#7ef4ff; font-weight:700;">
+          ArUco / Corridor: සූදානම්
+        </div>
+
+        <div class="input-group">
+          <input type="text" id="esp32IpInput" placeholder="ESP32 Wi-Fi IP (හිස්ව තැබූ විට ස්වයංක්‍රීයව සොයයි)" />
+          <button class="btn primary" style="flex:0 0 auto;" onclick="saveEsp32Ip()">Save ESP32</button>
+          <button class="btn" style="flex:0 0 auto;" onclick="scanEsp32Wifi()">🔍 Scan Wi-Fi</button>
+        </div>
+
+        <div class="input-group">
+          <input type="password" id="geminiKeyInput" placeholder="Gemini API Key (AIza... — Gemini Live ස්වාභාවික මිනිස් කටහඬ සඳහා)" />
+          <button class="btn success" style="flex:0 0 auto;" onclick="saveGeminiKey()">Save Gemini Key</button>
+        </div>
+
+        <div class="input-group">
+          <input type="text" id="ipWebcamUrl" placeholder="Camera Source (phone_browser හෝ http://IP:8080/video)" />
+          <button class="btn" style="flex:0 0 auto;" onclick="saveCameraSource()">Save Cam</button>
+        </div>
+
+        <div class="btn-row" style="margin-top:10px;">
+          <button class="btn primary" onclick="testEsp32Motors()">⚡ Test ESP32 Motors</button>
+          <button class="btn" onclick="captureChessboard()">📸 Chessboard</button>
+          <button class="btn" onclick="runCalibration()">🎯 Calibrate</button>
+          <button class="btn success" onclick="triggerSelfUpdate()">🔄 GitHub Update (Pi)</button>
+        </div>
+
+        <div style="margin-top:12px; padding:10px 12px; border-radius:12px; background:rgba(34,238,252,0.08); border:1px solid rgba(34,238,252,0.22);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="adminVoiceStatus" style="font-size:0.82rem; color:#86efac;">🎙️ පරිපාලක කටහඬ විධාන ("මේස 2ට යන්න", "නවතින්න")</span>
+            <div style="display:flex; gap:6px;">
+              <button id="adminTalkBtn" class="btn primary" style="padding:5px 11px;">🎙️ කතා කරන්න</button>
+              <button id="adminAutoVoiceBtn" class="btn" style="padding:5px 11px;">Auto-Voice</button>
+            </div>
+          </div>
+          <div style="height:5px; background:#070d1b; border-radius:99px; overflow:hidden; margin-top:6px;">
+            <div id="adminVadBar" style="width:4%; height:100%; background:var(--accent);"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <audio id="ttsAudio" preload="auto"></audio>
+  <script src="/static/voice_control.js?v=20270102_v8"></script>
+  <script>
+    if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+      location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
+    }
+
+    let currentAutonomy = true;
+    let autoDispatch = true;
+    let knownOrderIds = new Set();
+    let firstOrderLoad = true;
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, (c) => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+      ));
+    }
+
+    function playNewOrderChime() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        [587.33, 880.0].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          g.gain.setValueAtTime(0.16, ctx.currentTime + idx * 0.14);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.28);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.14);
+          osc.stop(ctx.currentTime + idx * 0.14 + 0.3);
+        });
+      } catch (_) {}
+    }
+
+    async function apiPost(path, body = {}) {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return res.json();
+    }
+
+    async function manualMove(direction) { await apiPost('/api/manual', { direction, speed: 0.48 }); }
+    async function emergencyStop() { await apiPost('/api/stop'); }
+    async function resetIdle() { await apiPost('/api/reset'); }
+    async function confirmPickup() { await apiPost('/api/confirm_pickup'); }
+    async function dispatchStation(id) { await apiPost(`/api/dispatch/${id}`); }
+
+    async function toggleAutonomy() {
+      const res = await apiPost('/api/autonomy', { autonomous_mode: !currentAutonomy });
+      if (res && res.ok) currentAutonomy = !!res.autonomous_mode;
+      refreshAdmin();
+    }
+
+    async function toggleAutoDispatch() {
+      autoDispatch = !autoDispatch;
+      await apiPost('/api/orders/auto_dispatch', { enabled: autoDispatch });
+      refreshAdmin();
+    }
+
+    async function toggleTableOccupancy(tblId, occupied) {
+      await apiPost(`/api/tables/${tblId}/occupancy`, { occupied });
+      refreshAdmin();
+    }
+
+    async function setOrderStatus(orderId, status) {
+      await apiPost(`/api/orders/${orderId}/status`, { status });
+      refreshAdmin();
+    }
+
+    function sendWhatsApp(order) {
+      const lines = (order.items || []).map((i) => `• ${i.name_si || i.name} x${i.qty}`).join('%0A');
+      const msg = `*සිරිදේවි හෝටලය - ඇණවුම් #${order.order_id} (මේස ${order.table_id})*%0A${lines}%0A*එකතුව: රු.${order.total_lkr}*`;
+      window.open(`https://wa.me/94768886814?text=${msg}`, '_blank');
+    }
+
+    async function saveEsp32Ip() {
+      const val = (document.getElementById('esp32IpInput').value || '').trim();
+      const res = await apiPost('/api/esp32', { esp32_ip: val });
+      alert(res.esp32_ip ? `✅ ESP32 Wi-Fi IP: ${res.esp32_ip}` : '🔍 Wi-Fi Auto-Scan සක්‍රීයයි');
+      refreshAdmin();
+    }
+
+    async function scanEsp32Wifi() {
+      document.getElementById('esp32Badge').textContent = '🔍 Scanning Wi-Fi...';
+      const res = await fetch('/api/esp32/status?discover=true');
+      const d = await res.json();
+      if (d.esp32_ip) document.getElementById('esp32IpInput').value = d.esp32_ip;
+      refreshAdmin();
+    }
+
+    async function testEsp32Motors() { await apiPost('/api/esp32/command', { cmd: 'pulse_test' }); }
+
+    async function saveGeminiKey() {
+      const inp = document.getElementById('geminiKeyInput');
+      const val = (inp.value || '').trim();
+      if (!val) return alert('කරුණාකර Gemini API Key එක ඇතුළත් කරන්න.');
+      const res = await apiPost('/api/gemini_key', { api_key: val });
+      if (res && res.ok) {
+        inp.value = '';
+        alert('✅ Gemini API Key සුරැකුවා! දැන් රොබෝ සිරි Gemini Live ස්වාභාවික මිනිස් කටහඬින් කතා කරයි.');
+      } else {
+        alert('API Key එක නිවැරදි නැත.');
+      }
+    }
+
+    async function saveCameraSource() {
+      const src = (document.getElementById('ipWebcamUrl').value || '').trim() || 'phone_browser';
+      await apiPost('/api/camera_source', { source: src });
+      alert(`✅ Camera source: ${src}`);
+    }
+
+    async function captureChessboard() {
+      const r = await apiPost('/api/calibrate/capture');
+      alert(r.message || 'Done');
+    }
+
+    async function runCalibration() {
+      const r = await apiPost('/api/calibrate/solve');
+      alert(r.message || 'Done');
+    }
+
+    async function triggerSelfUpdate() {
+      const res = await apiPost('/api/system/self_update');
+      alert((res.ok ? '✅ GitHub Update සාර්ථකයි:\n' : 'Update:\n') + (res.output || ''));
+    }
+
+    // Live annotated OpenCV camera feed polling
+    setInterval(() => {
+      const img = document.getElementById('hudStream');
+      if (img && !img.dataset.loading) {
+        img.dataset.loading = '1';
+        const next = new Image();
+        next.onload = () => { img.src = next.src; delete img.dataset.loading; };
+        next.onerror = () => { delete img.dataset.loading; };
+        next.src = '/api/camera_latest.jpg?t=' + Date.now();
+      }
+    }, 220);
+
+    async function refreshAdmin() {
+      try {
+        const [ordRes, stRes] = await Promise.all([
+          fetch('/api/orders?active_only=true'),
+          fetch('/api/status'),
+        ]);
+        const ordData = await ordRes.json();
+        const t = await stRes.json();
+
+        const st = t.state || 'IDLE';
+        const sb = document.getElementById('stateBadge');
+        sb.textContent = `Robot: ${st}` + (t.target_id != null ? ` (→ ID ${t.target_id})` : '');
+        sb.className = 'badge ' + (st.includes('NAVIGATING') ? 'nav' : st === 'EMERGENCY_STOP' || st === 'OBSTACLE_PAUSED' ? 'stop' : 'ok');
+
+        currentAutonomy = !!t.autonomous_mode;
+        const ab = document.getElementById('autonomyBtn');
+        ab.textContent = currentAutonomy ? '🤖 ස්වයං පාලනය: ON' : '✋ ස්වයං පාලනය: OFF';
+        ab.className = 'badge ' + (currentAutonomy ? 'nav' : 'stop');
+
+        autoDispatch = !!t.auto_dispatch_ready_orders;
+        document.getElementById('autoDispatchBtn').textContent = `Auto-Dispatch: ${autoDispatch ? 'ON ✓' : 'OFF'}`;
+
+        const batt = t.phone_sensors?.battery_pct;
+        document.getElementById('headBattBadge').textContent =
+          batt != null ? `📱 Head: ${batt}%${t.phone_sensors?.charging ? ' ⚡' : ''}` : '📱 Head: --';
+        document.getElementById('fpsBadge').textContent = `${t.fps || 0} FPS (${t.active_camera_backend || 'cam'})`;
+
+        // ESP32 status
+        const esp = t.esp32 || t.motors?.esp32 || {};
+        const espBadge = document.getElementById('esp32Badge');
+        const espInp = document.getElementById('esp32IpInput');
+        if (espInp && document.activeElement !== espInp && esp.esp32_ip && !espInp.value) {
+          espInp.value = esp.esp32_ip;
+        }
+        if (esp.connected) {
+          espBadge.textContent = `🟢 ESP32: ${esp.esp32_ip}`;
+          espBadge.className = 'badge ok';
+          document.getElementById('esp32Stat').textContent = `${esp.esp32_ip} (${esp.last_cmd || 'stop'}:${esp.last_speed || 0})`;
+        } else if (esp.esp32_ip) {
+          espBadge.textContent = `🟡 ESP32: ${esp.esp32_ip}`;
+          espBadge.className = 'badge';
+          document.getElementById('esp32Stat').textContent = `${esp.esp32_ip} (UDP:${esp.udp_port || 4210})`;
+        } else {
+          espBadge.textContent = '⚡ ESP32: Auto-Scan';
+          document.getElementById('esp32Stat').textContent = 'Wi-Fi Auto-Searching...';
+        }
+
+        document.getElementById('motorStat').textContent =
+          `${(t.motors?.left_speed || 0).toFixed(2)} / ${(t.motors?.right_speed || 0).toFixed(2)}`;
+        document.getElementById('ultraStat').textContent =
+          `C:${t.ultrasonic?.distance_cm ?? '--'}cm | Vis:${t.scene?.visual_clearance_cm ?? '--'}cm (${t.ultrasonic?.zone || ''})`;
+        document.getElementById('navStat').textContent =
+          t.scene?.visual_obstacle_ahead ? '⚠️ VISUAL OBSTACLE AHEAD' : (t.navigation?.action || st);
+
+        const dets = t.detections || [];
+        document.getElementById('detectedList').textContent = dets.length
+          ? '🎯 ArUco: ' + dets.map((d) => `ID ${d.id} (${d.distance_cm}cm)`).join(' | ')
+          : (t.scene?.visual_obstacle_ahead ? '⚠️ ඉදිරියෙන් බාධකයක් කැමරාවෙන් හඳුනාගත්තා!' : '👁️ මාර්ගය පැහැදිලියි');
+
+        // Tables 1..8
+        const tbls = t.table_availability?.tables || [];
+        document.getElementById('tablesAdminGrid').innerHTML = tbls.map((tb) => `
+          <div class="station-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>මේස ${tb.table_id}</strong>
+              <span style="font-size:0.74rem; color:${tb.free ? '#86efac' : '#fca5a5'};">${tb.free ? '🟢 නිදහස්' : '🔴 කාර්යබහුල'}</span>
+            </div>
+            <div style="display:flex; gap:5px;">
+              <button class="btn primary" style="padding:5px 8px; font-size:0.75rem;" onclick="dispatchStation(${tb.table_id})">🚀 යවන්න</button>
+              <button class="btn" style="padding:5px 8px; font-size:0.75rem;" onclick="toggleTableOccupancy(${tb.table_id}, ${tb.free ? 'true' : 'false'})">${tb.free ? 'Busy' : 'Free'}</button>
+            </div>
+          </div>
+        `).join('');
+
+        // Live Orders Board (Admin + Kitchen synced)
+        const orders = ordData.orders || [];
+        document.getElementById('ordersCountBadge').textContent = `සක්‍රිය ඇණවුම්: ${orders.length}`;
+        let hasBrandNew = false;
+        const freshIds = [];
+        orders.forEach((o) => {
+          if (!knownOrderIds.has(o.order_id)) {
+            knownOrderIds.add(o.order_id);
+            freshIds.push(o.order_id);
+            if (!firstOrderLoad) hasBrandNew = true;
+          }
+        });
+        firstOrderLoad = false;
+        if (hasBrandNew) playNewOrderChime();
+
+        const grid = document.getElementById('adminOrdersGrid');
+        if (!orders.length) {
+          grid.innerHTML = '<div style="color:var(--muted); font-size:0.9rem; padding:12px;">දැනට සක්‍රිය පාරිභෝගික ඇණවුම් නැත. රොබෝ මුහුණතෙන් පාරිභෝගිකයා "ඕඩර් එක යවන්න" කියූ සැණින් මෙහි සහ කුස්සියේ (Kitchen) එකවර දිස්වේ.</div>';
+        } else {
+          grid.innerHTML = orders.map((o) => {
+            const itemsHtml = (o.items || []).map((i) => `<div>• ${escapeHtml(i.name_si || i.name)} × <b>${i.qty}</b> (රු.${(i.price_lkr || 0) * i.qty})</div>`).join('');
+            const cls = o.status === 'READY_FOR_ROBOT' ? 'ready' : (o.status === 'DELIVERING' ? 'delivering' : '');
+            return `
+              <div class="order-card ${cls} ${freshIds.includes(o.order_id) ? 'new-flash' : ''}">
+                <div>
+                  <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong style="font-size:1.02rem; color:var(--accent);">ඇණවුම් #${o.order_id} — මේස ${o.table_id}</strong>
+                    <span class="badge">${escapeHtml(o.status)}</span>
+                  </div>
+                  <div style="font-size:0.74rem; color:#86efac; margin:4px 0 8px;">
+                    🎙️ ${escapeHtml(o.source || 'voice')} • 🕒 ${escapeHtml(o.created_at || '')} • Admin + Kitchen ✓
+                  </div>
+                  <div style="font-size:0.88rem; line-height:1.55;">${itemsHtml}</div>
+                  ${o.note ? `<div style="color:#fde047; font-size:0.8rem; margin-top:5px;">📝 ${escapeHtml(o.note)}</div>` : ''}
+                </div>
+                <div>
+                  <div style="font-weight:900; color:#4ade80; font-size:1.02rem; margin-bottom:8px;">මුළු මුදල: රු. ${o.total_lkr}</div>
+                  <div class="btn-row">
+                    <button class="btn amber" onclick='setOrderStatus(${o.order_id}, "PREPARING")'>👨‍🍳 පිසිමින්</button>
+                    <button class="btn success" onclick='setOrderStatus(${o.order_id}, "READY_FOR_ROBOT")'>🤖 රොබෝ යවන්න</button>
+                  </div>
+                  <div class="btn-row" style="margin-top:6px;">
+                    <button class="btn" onclick='sendWhatsApp(${JSON.stringify(o).replace(/'/g, "&apos;")})'>📲 WhatsApp</button>
+                    <button class="btn" onclick='setOrderStatus(${o.order_id}, "DELIVERED")'>✓ අවසන්</button>
+                    <button class="btn danger" style="flex:0 0 auto;" onclick='setOrderStatus(${o.order_id}, "CANCELLED")'>✕</button>
+                  </div>
+                </div>
+              </div>`;
+          }).join('');
+        }
+
+        document.getElementById('eventLog').innerHTML = (t.events || [])
+          .map((e) => `<div><b>${escapeHtml(e.time)}</b> [${escapeHtml(e.state)}] ${escapeHtml(e.message)}</div>`)
+          .join('');
+      } catch (_) {}
+    }
+
+    WaiterVoiceController.init({
+      autoStart: false,
+      buttonId: 'adminAutoVoiceBtn',
+      talkNowButtonId: 'adminTalkBtn',
+      meterBarId: 'adminVadBar',
+      statusId: 'adminVoiceStatus',
+      surface: 'admin_panel',
+      getTableId: () => 1,
+      getCart: () => [],
+      onResponse: () => refreshAdmin(),
+    });
+
+    setInterval(refreshAdmin, 1100);
+    refreshAdmin();
+  </script>
+</body>
+</html>

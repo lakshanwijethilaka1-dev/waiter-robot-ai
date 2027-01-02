@@ -199,7 +199,7 @@
   </div>
 
   <audio id="ttsAudio" preload="auto"></audio>
-  <script src="/static/voice_control.js?v=20270101_v6"></script>
+  <script src="/static/voice_control.js?v=20270101_v7"></script>
   <script>
     // Auto-redirect plain HTTP LAN URL to HTTPS :8443 so Microphone Voice Ordering works 100%!
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
@@ -358,7 +358,12 @@
           document.getElementById('menuVoiceStatus').textContent =
             `🤖 "${data.transcript || ''}" → ${data.reply}`;
         }
-        if (data.ui_action === 'FILTER_MENU' || (data.ui_action === 'OPEN_MENU' && data.filter_query !== undefined && data.filter_query !== null)) {
+        if (
+          data.ui_action === 'FILTER_MENU' ||
+          data.ui_action === 'FILTER_MENU_AND_NARRATE' ||
+          ((data.ui_action === 'OPEN_MENU' || data.ui_action === 'OPEN_MENU_AND_NARRATE') &&
+            data.filter_query !== undefined && data.filter_query !== null)
+        ) {
           document.getElementById('searchBox').value = data.filter_query || '';
           renderAllFoods();
         }

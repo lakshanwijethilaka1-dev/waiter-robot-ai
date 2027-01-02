@@ -181,12 +181,12 @@ def test_full_56_item_menu_and_voice_ordering_across_all_surfaces(tmp_path: Path
         assert menu_res["ok"] is True
         assert menu_res["count"] == 56
 
-        # 1. Customer says "මෙනු එක පෙන්නන්න" -> opens all-56-foods menu
+        # 1. Customer says "මෙනු එක පෙන්නන්න" -> opens categorized all-56-foods menu with narration
         r_open = client.post(
             "/api/voice_audio",
             data={"text_hint": "මෙනු එක පෙන්නන්න", "surface": "robot_head", "table_id": "5"},
         ).json()
-        assert r_open["ui_action"] == "OPEN_MENU"
+        assert r_open["ui_action"] == "OPEN_MENU_AND_NARRATE"
 
         # 2. Customer says "චිකන් කොත්තු දෙකයි කිරි තේ එකයි දාන්න" -> adds both items to cart!
         r_add = client.post(
@@ -315,10 +315,11 @@ def test_sinhala_stt_phonetic_menu_matching_and_no_double_echo_seq():
     with TestClient(app) as client:
         seq_before = int(client.get("/api/status").json()["speech"]["seq"])
 
-        # 1. Google STT variation "මෙනූ එක" -> opens menu without bumping telemetry speech.seq
+        # 1. Google STT variation "මෙනූ එක" -> opens categorized menu + narration without bumping telemetry speech.seq
         r_menu = client.post("/api/voice_audio", data={"text_hint": "මෙනූ එක", "surface": "robot_head"}).json()
         assert r_menu["intent"] == "OPEN_MENU"
-        assert r_menu["ui_action"] == "OPEN_MENU"
+        assert r_menu["ui_action"] == "OPEN_MENU_AND_NARRATE"
+        assert len(r_menu["menu_narration"]) == 9
 
         # 2. Google STT non-retroflex & non-ZWJ food variations (එලවලු, මාලු, ෆ්රයිඩ්, ඉදිආප්ප, උලුදු, ආප්ප)
         stt_cases = [
@@ -332,7 +333,7 @@ def test_sinhala_stt_phonetic_menu_matching_and_no_double_echo_seq():
         for phrase, expected_id, expected_qty in stt_cases:
             res = client.post("/api/voice_audio", data={"text_hint": phrase, "surface": "robot_head"}).json()
             assert res["intent"] == "ADD_TO_CART", f"Failed intent for {phrase}: {res}"
-            assert res["ui_action"] == "OPEN_MENU"
+            assert res["ui_action"] == "SHOW_CUSTOMER_ORDER"
             got = {i["id"]: i["qty"] for i in res["cart_add"]}
             assert got.get(expected_id) == expected_qty, f"Mismatch for {phrase}: {got}"
 
@@ -579,4 +580,89 @@ def test_phone_voice_to_pi_brain_to_esp32_wifi_motor_execution():
         robot.motors.esp32.udp_port = prev_port
         robot.motors.set_esp32_ip(prev_ip, mark_seen=False)
         udp_rx.close()
+
+
+def test_fullscreen_face_admin_page_categorized_menu_and_camera_obstacle_stop(tmp_path: Path):
+    """Verify:
+      1. '/' renders pure Full-Screen Robot Siri face without admin D-pad/settings clutter, while '/admin' serves Admin Control Center.
+      2. Asking for the menu returns all 9 Sinhala categories with spoken narration strings & prefetch-safe /api/tts_segment audio.
+      3. Customer voice ordering + 'ඕඩර් එක යවන්න' dispatches order to BOTH Admin and Kitchen (/api/orders).
+      4. Camera 3-zone visual obstacle detection stops ESP32 forward motion without ultrasonic trigger.
+    """
+    import json as _json
+    import numpy as _np
+
+    robot.orders = OrderManager(db_path=tmp_path / "admin_kitchen_orders.json")
+    robot.reset_to_idle()
+
+    with TestClient(app) as client:
+        # 1. Full-screen face vs dedicated Admin page separation
+        face_html = client.get("/").text
+        admin_html = client.get("/admin").text
+        kitchen_html = client.get("/kitchen").text
+        assert "siri-fullscreen-stage" in face_html
+        assert "EMERGENCY STOP" not in face_html
+        assert "Save ESP32" not in face_html
+        assert "EMERGENCY STOP" in admin_html and "Save ESP32" in admin_html
+        assert "/admin" in kitchen_html
+
+        # 2. Categorized menu + full spoken narration
+        menu_res = client.get("/api/menu").json()
+        assert menu_res["count"] == 56
+        assert len(menu_res["categories"]) == 9
+        assert sum(c["count"] for c in menu_res["categories"]) == 56
+
+        r_open = client.post("/api/voice_audio", data={"text_hint": "මෙනු එක පෙන්නන්න", "surface": "robot_head"}).json()
+        assert r_open["ui_action"] == "OPEN_MENU_AND_NARRATE"
+        assert len(r_open["menu_narration"]) == 9
+        first_narration = r_open["menu_narration"][0]["narration_si"]
+        assert "කාණ්ඩයේ" in first_narration and "රුපියල්" in first_narration
+
+        seg_res = client.post("/api/tts_segment", json={"text": first_narration}).json()
+        assert seg_res["ok"] is True and len(seg_res["audio_b64"]) > 100
+
+        # 3. Customer voice order -> visible cart -> command to send order to Admin & Kitchen
+        r_item = client.post(
+            "/api/voice_audio",
+            data={"text_hint": "මේස 3ට චිකන් කොත්තු දෙකයි කිරි තේ එකයි", "surface": "robot_head", "table_id": "3"},
+        ).json()
+        assert r_item["intent"] == "ADD_TO_CART"
+        assert r_item["ui_action"] == "SHOW_CUSTOMER_ORDER"
+        cart_payload = _json.dumps(r_item["cart_add"])
+
+        r_send = client.post(
+            "/api/voice_audio",
+            data={
+                "text_hint": "ඕඩර් එක යවන්න",
+                "surface": "robot_head",
+                "table_id": "3",
+                "cart": cart_payload,
+            },
+        ).json()
+        assert r_send["intent"] in ("PLACE_ORDER", "PLACE_ORDER_DIRECT")
+        assert r_send["ui_action"] == "ORDER_SENT_TO_ADMIN_AND_KITCHEN"
+        ord_created = r_send["order"]
+        assert ord_created["table_id"] == 3
+        assert ord_created["sent_to"] == ["ADMIN", "KITCHEN"]
+        assert ord_created["admin_received"] is True and ord_created["kitchen_received"] is True
+
+        live_orders = client.get("/api/orders?active_only=true").json()["orders"]
+        assert any(o["order_id"] == ord_created["order_id"] for o in live_orders)
+
+        # 4. Camera 3-zone visual obstacle ahead stops forward drive even when ultrasonic reads 180cm clear!
+        robot.ultrasonic.ingest_esp32_distances(center_cm=180, left_cm=180, right_cm=180)
+        robot.manual_drive("forward_continuous", 0.55)
+        assert robot.motors.left_speed > 0.1 and robot.motors.right_speed > 0.1
+
+        # Create synthetic camera frame with dense high-contrast visual obstacle filling center floor corridor
+        obs_frame = _np.full((360, 480, 3), 210, dtype=_np.uint8)
+        for y in range(180, 355, 8):
+            for x in range(135, 345, 8):
+                color = (15, 20, 25) if ((x + y) // 8) % 2 == 0 else (245, 240, 235)
+                obs_frame[y:y + 8, x:x + 8] = color
+        robot.process_bgr_frame(obs_frame, is_simulated=False)
+        assert robot.latest_scene_info["visual_obstacle_ahead"] is True
+        robot.step_control_once()
+        assert robot.motors.left_speed == 0.0 and robot.motors.right_speed == 0.0
+
 

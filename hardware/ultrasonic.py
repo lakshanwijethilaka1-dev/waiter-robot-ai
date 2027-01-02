@@ -121,13 +121,15 @@ class UltrasonicMonitor:
         val = self._read_channel_cm("front")
         return val if val is not None else 180.0
 
-    def evaluate_safety(self, visual_free_bias: float = 0.0) -> Dict[str, object]:
-        """Classify obstacle status into CLEAR, SLOW, or STOP and pick safest bypass side.
-
-        visual_free_bias in [-1.0, +1.0]: negative favors left, positive favors right
-        (computed from OpenCV bottom-half floor edge density when side sensors are absent).
-        """
-        dist_cm = self.read_distance_cm()
+    def evaluate_safety(
+        self,
+        visual_free_bias: float = 0.0,
+        visual_clearance_cm: Optional[float] = None,
+    ) -> Dict[str, object]:
+        """Classify obstacle status into CLEAR, SLOW, or STOP fusing Ultrasonic + Camera Eyes."""
+        us_cm = self.read_distance_cm()
+        dist_cm = min(us_cm, float(visual_clearance_cm)) if visual_clearance_cm is not None else us_cm
+        visual_triggered = bool(visual_clearance_cm is not None and float(visual_clearance_cm) < us_cm)
         left_cm = self._read_channel_cm("left")
         right_cm = self._read_channel_cm("right")
 
@@ -145,13 +147,16 @@ class UltrasonicMonitor:
             speed_factor = 1.0
 
         # Choose freer side for obstacle bypass ("left" or "right")
-        if left_cm is not None and right_cm is not None:
+        if left_cm is not None and right_cm is not None and abs(right_cm - left_cm) >= 8.0:
             preferred_bypass = "right" if right_cm >= left_cm else "left"
         else:
             preferred_bypass = "right" if visual_free_bias >= 0.0 else "left"
 
         return {
-            "distance_cm": dist_cm,
+            "distance_cm": round(dist_cm, 1),
+            "ultrasonic_cm": us_cm,
+            "visual_clearance_cm": visual_clearance_cm,
+            "visual_obstacle": visual_triggered and zone == "STOP",
             "left_cm": left_cm,
             "right_cm": right_cm,
             "zone": zone,
