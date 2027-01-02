@@ -672,3 +672,144 @@ def test_fullscreen_face_admin_page_categorized_menu_and_camera_obstacle_stop(tm
         assert robot.motors.left_speed == 0.0 and robot.motors.right_speed == 0.0
 
 
+def test_admin_teaching_mode_menu_crud_photo_upload_and_pure_pronunciation(tmp_path: Path):
+    """Verify:
+      1. Admin Robot Teaching Mode (/api/admin/teachings/*): custom Q&A trigger -> exact taught answer (TAUGHT_RULE), welcome speech, and motor route record/replay.
+      2. Admin Menu Manager (/api/admin/menu/*): photo upload + editing item name/photo/price updates live /api/menu and voice ASK_PRICE immediately.
+      3. Pure exact-word Sinhala speech formatter strips parenthetical English/symbols so ONLY exact Sinhala words are pronounced.
+    """
+    import time as _time
+    from core.teaching_manager import RobotTeachingManager
+    from voice.voice_assistant import format_clear_polite_speech
+
+    prev_orders = robot.orders
+    prev_teachings = robot.teachings
+    uploaded_disk_path: Path | None = None
+
+    try:
+        robot.orders = OrderManager(
+            db_path=tmp_path / "isolated_orders.json",
+            menu_file=tmp_path / "isolated_menu.json",
+        )
+        robot.teachings = RobotTeachingManager(db_path=tmp_path / "isolated_teachings.json")
+        robot.reset_to_idle()
+
+        # Pure word pronunciation sanitizer check: strips English brackets, emojis, symbols
+        clean_speech = format_clear_polite_speech("ආයුබෝවන්! 🌟 චිකන් කොත්තු (Chicken Kottu) රු. 1150/=")
+        assert "Chicken" not in clean_speech
+        assert "(" not in clean_speech and "/" not in clean_speech
+        assert "රුපියල් 1150" in clean_speech
+
+        with TestClient(app) as client:
+            # 1. Admin page contains Teaching Mode & Menu Manager tabs, while Customer Face has Wake Overlay + Robot Eyes Corner
+            face_html = client.get("/").text
+            admin_html = client.get("/admin").text
+            assert "robotEyesCorner" in face_html and "wakeOverlay" in face_html
+            assert "tabPanelTeach" in admin_html and "tabPanelMenu" in admin_html
+
+            # 2. Teach a custom Q&A rule in Admin Teaching Mode -> customer asks it -> exact taught answer!
+            r_qa = client.post(
+                "/api/admin/teachings/qa",
+                json={
+                    "trigger": "විශේෂ වට්ටම මොකක්ද",
+                    "answer_si": "අද සියලුම කොත්තු සඳහා සියයට දහයක විශේෂ වට්ටමක් ලබා දෙනවා.",
+                    "action": "NONE",
+                },
+            ).json()
+            assert r_qa["ok"] is True
+
+            r_ask = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "අද විශේෂ වට්ටම මොකක්ද?", "surface": "robot_head"},
+            ).json()
+            assert r_ask["intent"] == "TAUGHT_RULE"
+            assert "සියයට දහයක විශේෂ වට්ටමක්" in r_ask["reply"]
+
+            # Custom welcome speech
+            r_wel = client.post(
+                "/api/admin/teachings/welcome",
+                json={"welcome_si": "ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගනිමු."},
+            ).json()
+            assert r_wel["ok"] is True
+            r_wel_live = client.get("/api/voice_welcome").json()
+            assert "සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගනිමු" in r_wel_live["reply"]
+
+            # Record & replay a taught motor route to Table 2
+            r_route = client.post(
+                "/api/admin/teachings/route",
+                json={
+                    "station_id": 2,
+                    "name_si": "මේස අංක 2",
+                    "steps": [
+                        {"direction": "forward", "speed": 0.45, "duration_sec": 0.12},
+                        {"direction": "stop", "speed": 0.0, "duration_sec": 0.05},
+                    ],
+                },
+            ).json()
+            assert r_route["ok"] is True
+            r_rep = client.post("/api/admin/teachings/route/2/replay").json()
+            assert r_rep["ok"] is True
+            _time.sleep(0.25)
+
+            # 3. Admin Menu Photo Upload + Add/Edit Food Name, Photo & Price
+            synth_img = np.full((240, 320, 3), (40, 140, 240), dtype=np.uint8)
+            _, jpg_buf = cv2.imencode(".jpg", synth_img)
+            r_photo = client.post(
+                "/api/admin/menu/photo",
+                files={"photo": ("test_special_biryani.jpg", jpg_buf.tobytes(), "image/jpeg")},
+            ).json()
+            assert r_photo["ok"] is True and r_photo["photo_url"].startswith("/static/foods/")
+            uploaded_disk_path = Path(__file__).resolve().parent.parent / r_photo["photo_url"].lstrip("/")
+            assert uploaded_disk_path.is_file()
+
+            # Update Chicken Kottu price & photo + add brand new dish
+            r_upd = client.post(
+                "/api/admin/menu/item",
+                json={
+                    "id": "chicken_kottu",
+                    "name_si": "සිරිදේවි ස්පෙෂල් චිකන් කොත්තු",
+                    "name_en": "Siridevi Special Chicken Kottu",
+                    "price_lkr": 1390,
+                    "category": "Kottu",
+                    "photo": r_photo["photo_url"],
+                    "available": True,
+                },
+            ).json()
+            assert r_upd["ok"] is True and r_upd["item"]["price_lkr"] == 1390
+
+            r_new = client.post(
+                "/api/admin/menu/item",
+                json={
+                    "name_si": "රෝයල් මට්න් බිරියානි",
+                    "name_en": "Royal Mutton Biryani",
+                    "price_lkr": 2250,
+                    "category": "Rice & Curry",
+                    "photo": r_photo["photo_url"],
+                    "available": True,
+                },
+            ).json()
+            assert r_new["ok"] is True and r_new["count"] == 57
+
+            # Verify live menu and Robot Siri voice price inquiry reflect new Admin price immediately!
+            live_menu = client.get("/api/menu").json()
+            assert live_menu["count"] == 57
+            kottu_entry = next(i for i in live_menu["menu"] if i["id"] == "chicken_kottu")
+            assert kottu_entry["price_lkr"] == 1390 and kottu_entry["photo"] == r_photo["photo_url"]
+
+            r_price = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "චිකන් කොත්තු මිල කීයද?", "surface": "robot_head"},
+            ).json()
+            assert "1390" in r_price["reply"]
+
+            r_del = client.delete(f"/api/admin/menu/item/{r_new['item']['id']}").json()
+            assert r_del["ok"] is True and r_del["count"] == 56
+    finally:
+        if uploaded_disk_path and uploaded_disk_path.exists():
+            uploaded_disk_path.unlink(missing_ok=True)
+        robot.orders = prev_orders
+        robot.teachings = prev_teachings
+        robot.reset_to_idle()
+
+
+

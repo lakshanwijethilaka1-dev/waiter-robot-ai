@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>සිරිදේවි හෝටලය — රොබෝ සිරි පරිපාලක සහ පාලක පුවරුව (Admin Control Center)</title>
+  <title>සිරිදේවි හෝටලය — රොබෝ සිරි Admin, Robot Teaching Mode &amp; Menu Manager</title>
   <style>
     :root {
       --bg: #050914;
@@ -25,11 +25,12 @@
       background: var(--bg);
       color: var(--text);
     }
+    .hidden { display: none !important; }
     header {
       position: sticky;
       top: 0;
-      z-index: 30;
-      background: rgba(10, 16, 32, 0.95);
+      z-index: 35;
+      background: rgba(10, 16, 32, 0.96);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       padding: 12px 18px;
@@ -56,28 +57,50 @@
       text-decoration: none;
       color: var(--accent);
       font-weight: 800;
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       padding: 6px 12px;
       border-radius: 10px;
       background: rgba(34, 238, 252, 0.1);
       border: 1px solid rgba(34, 238, 252, 0.28);
     }
 
+    .admin-tabs {
+      max-width: 1380px;
+      margin: 12px auto 0;
+      padding: 0 16px;
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      flex: 1 1 210px;
+      padding: 11px 15px;
+      border-radius: 13px;
+      border: 1.5px solid var(--border);
+      background: var(--panel);
+      color: #cbd5e1;
+      font-weight: 900;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .tab-btn.active {
+      border-color: var(--accent);
+      background: linear-gradient(135deg, rgba(34, 238, 252, 0.22), rgba(168, 85, 247, 0.2));
+      color: #ffffff;
+      box-shadow: 0 0 20px rgba(34, 238, 252, 0.22);
+    }
+
     main {
       max-width: 1380px;
       margin: 0 auto;
-      padding: 16px;
+      padding: 14px 16px 32px;
       display: grid;
       gap: 16px;
     }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.15fr 1fr;
-      gap: 16px;
-    }
-    @media (max-width: 980px) {
-      .grid-2 { grid-template-columns: 1fr; }
-    }
+    .grid-2 { display: grid; grid-template-columns: 1.12fr 1fr; gap: 16px; }
+    @media (max-width: 980px) { .grid-2 { grid-template-columns: 1fr; } }
+
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -96,10 +119,9 @@
       color: #7ef4ff;
     }
 
-    /* ADMIN LIVE CUSTOMER ORDERS BOARD */
     .orders-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
       gap: 12px;
     }
     .order-card {
@@ -112,10 +134,7 @@
       justify-content: space-between;
       gap: 10px;
     }
-    .order-card.new-flash {
-      border-color: var(--accent);
-      box-shadow: 0 0 24px rgba(34, 238, 252, 0.45);
-    }
+    .order-card.new-flash { border-color: var(--accent); box-shadow: 0 0 24px rgba(34, 238, 252, 0.45); }
     .order-card.ready { border-color: var(--amber); }
     .order-card.delivering { border-color: var(--green); }
 
@@ -136,10 +155,9 @@
     .btn.amber { background: var(--amber); color: #1d1102; border: none; }
     .btn.danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; border: none; }
 
-    /* STATIONS & TABLES GRID */
     .stations-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
       gap: 8px;
     }
     .station-box {
@@ -152,7 +170,6 @@
       gap: 6px;
     }
 
-    /* D-PAD & TELEMETRY */
     .dpad {
       display: grid;
       grid-template-columns: repeat(3, 64px);
@@ -172,11 +189,7 @@
     }
     .dpad button:active { background: var(--accent); color: #02131c; }
 
-    .stat-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 9px;
-    }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
     .stat-item {
       background: rgba(8, 13, 26, 0.72);
       border: 1px solid var(--border);
@@ -197,17 +210,20 @@
     .video-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
     .input-group { display: flex; gap: 7px; margin-top: 8px; flex-wrap: wrap; }
-    .input-group input {
-      flex: 1;
-      min-width: 180px;
+    input[type="text"], input[type="number"], input[type="password"], select, textarea {
       padding: 9px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: #091022;
       color: #fff;
+      font-family: inherit;
+      font-size: 0.86rem;
     }
+    .input-group input, .input-group select { flex: 1; min-width: 150px; }
+    textarea { width: 100%; resize: vertical; min-height: 68px; }
+
     .log-list {
-      max-height: 170px;
+      max-height: 165px;
       overflow-y: auto;
       background: #070d1b;
       border-radius: 12px;
@@ -217,12 +233,49 @@
       color: #cbd5e1;
       border: 1px solid var(--border);
     }
+
+    /* MENU MANAGER GRID */
+    .admin-menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .m-edit-card {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .m-edit-card.unavailable { opacity: 0.58; border-color: var(--red); }
+    .m-edit-card img {
+      width: 100%;
+      height: 126px;
+      object-fit: cover;
+      background: #070c18;
+    }
+    .m-edit-body { padding: 10px 12px; display: grid; gap: 7px; }
+
+    .teach-rule-row {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 <body>
   <header>
     <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-      <strong style="font-size:1.08rem; color:var(--accent);">⚙️ රොබෝ සිරි — පරිපාලක සහ රොබෝ පාලක පුවරුව (Admin)</strong>
+      <strong style="font-size:1.06rem; color:var(--accent);">⚙️ රොබෝ සිරි — පරිපාලක මධ්‍යස්ථානය (Admin Suite)</strong>
       <span id="stateBadge" class="badge">IDLE</span>
       <button id="autonomyBtn" class="badge nav" style="cursor:pointer;" onclick="toggleAutonomy()">🤖 ස්වයං පාලනය: ON</button>
       <button id="esp32Badge" class="badge" style="cursor:pointer;" onclick="scanEsp32Wifi()">⚡ ESP32: Auto-Scan</button>
@@ -230,141 +283,320 @@
     </div>
     <div class="nav-links" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
       <a href="/">🤖 Full-Screen රොබෝ මුහුණත</a>
-      <a href="/kitchen" target="_blank">👨‍🍳 කුස්සිය (Kitchen KDS)</a>
-      <a href="/markers" target="_blank">🖨️ ArUco මාකර් 0–9</a>
+      <a href="/menu" target="_blank">🍽️ පාරිභෝගික මෙනුව</a>
+      <a href="/kitchen" target="_blank">👨‍🍳 කුස්සිය (Kitchen)</a>
+      <a href="/markers" target="_blank">🖨️ ArUco 0–9</a>
     </div>
   </header>
 
-  <main>
-    <!-- 1. REAL-TIME CUSTOMER ORDERS RECEIVED BY ADMIN + KITCHEN -->
-    <section class="card">
-      <h3>
-        <span>🧾 පාරිභෝගික ඇණවුම් පුවරුව (Customer Voice Orders → Admin &amp; Kitchen Live)</span>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <span id="ordersCountBadge" class="badge ok">සක්‍රිය ඇණවුම්: 0</span>
-          <button id="autoDispatchBtn" class="btn" style="flex:0 0 auto; padding:6px 12px;" onclick="toggleAutoDispatch()">Auto-Dispatch: ON ✓</button>
-        </div>
-      </h3>
-      <div id="adminOrdersGrid" class="orders-grid"></div>
-    </section>
+  <!-- 3 ADMIN TABS: CONTROL & ORDERS | ROBOT TEACHING MODE | MENU MANAGER -->
+  <nav class="admin-tabs">
+    <button id="tabBtnControl" class="tab-btn active" onclick="switchAdminTab('control')">🕹️ ඇණවුම්, රොබෝ පාලනය සහ Wi-Fi</button>
+    <button id="tabBtnTeach" class="tab-btn" onclick="switchAdminTab('teach')">🎓 Robot Teaching Mode (රොබෝ පුහුණු කිරීම)</button>
+    <button id="tabBtnMenu" class="tab-btn" onclick="switchAdminTab('menu')">🍽️ මෙනු කළමනාකරණය (නම • Photos • මිල)</button>
+  </nav>
 
-    <!-- 2. ROBOT MOTOR CONTROLS, STATIONS DISPATCH & LIVE ROBOT EYES -->
-    <div class="grid-2">
+  <main>
+    <!-- ==================== TAB 1: ORDERS, ROBOT CONTROL & WIFI ==================== -->
+    <div id="tabPanelControl" style="display:grid; gap:16px;">
       <section class="card">
         <h3>
-          <span>🕹️ රොබෝ ගමන් පාලනය, මේස යැවීම සහ ESP32 මෝටර් (Robot Control)</span>
-          <button class="btn danger" style="flex:0 0 auto;" onclick="emergencyStop()">🛑 EMERGENCY STOP</button>
+          <span>🧾 පාරිභෝගික ඇණවුම් පුවරුව (Customer Voice Orders → Admin &amp; Kitchen Live)</span>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span id="ordersCountBadge" class="badge ok">සක්‍රිය ඇණවුම්: 0</span>
+            <button id="autoDispatchBtn" class="btn" style="flex:0 0 auto; padding:6px 12px;" onclick="toggleAutoDispatch()">Auto-Dispatch: ON ✓</button>
+          </div>
         </h3>
-
-        <div class="dpad">
-          <div></div>
-          <button onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▲</button>
-          <div></div>
-          <button onpointerdown="manualMove('left')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">◀</button>
-          <button onclick="manualMove('stop')">■</button>
-          <button onpointerdown="manualMove('right')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▶</button>
-          <div></div>
-          <button onpointerdown="manualMove('backward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▼</button>
-          <div></div>
-        </div>
-
-        <div class="btn-row" style="margin-bottom:12px;">
-          <button class="btn primary" onclick="dispatchStation(0)">🏠 Kitchen (ID 0)</button>
-          <button class="btn" onclick="dispatchStation(9)">🍹 Bar (ID 9)</button>
-          <button class="btn success" onclick="confirmPickup()">✅ ආහාර භාරදුන්නා</button>
-          <button class="btn" onclick="resetIdle()">↺ Reset IDLE</button>
-        </div>
-
-        <strong style="display:block; font-size:0.84rem; color:#cbd5e1; margin-bottom:8px;">🪑 මේස 1–8 වෙත රොබෝ යැවීම සහ නිදහස්/කාර්යබහුල තත්ත්වය:</strong>
-        <div id="tablesAdminGrid" class="stations-grid"></div>
-
-        <div class="stat-grid" style="margin-top:14px;">
-          <div class="stat-item"><label>Motors (Left / Right)</label><strong id="motorStat">0.00 / 0.00</strong></div>
-          <div class="stat-item"><label>ESP32 Wi-Fi (24/7 Bridge)</label><strong id="esp32Stat">Auto-Discovering...</strong></div>
-          <div class="stat-item"><label>3-Zone Ultrasonic + Camera</label><strong id="ultraStat">-- cm</strong></div>
-          <div class="stat-item"><label>Navigation / Corridor</label><strong id="navStat">IDLE</strong></div>
-        </div>
-
-        <h3 style="margin-top:14px;">📜 පද්ධති සිදුවීම් (Live Events)</h3>
-        <div id="eventLog" class="log-list"></div>
+        <div id="adminOrdersGrid" class="orders-grid"></div>
       </section>
 
-      <!-- 3. LIVE ROBOT CAMERA EYES (OPENCV ARUCO + 3-ZONE OBSTACLE HUD) & SYSTEM SETTINGS -->
-      <section class="card">
-        <h3>
-          <span>👁️ රොබෝගේ ඇස් — OpenCV ArUco, පාරිභෝගික සහ බාධක හඳුනාගැනීම</span>
-          <span id="fpsBadge" class="badge">0 FPS</span>
-        </h3>
-        <div class="video-wrap">
-          <img id="hudStream" src="/api/camera_latest.jpg" alt="Robot Camera Eyes HUD" />
-        </div>
-        <div id="detectedList" style="margin-top:8px; font-size:0.82rem; color:#7ef4ff; font-weight:700;">
-          ArUco / Corridor: සූදානම්
-        </div>
+      <div class="grid-2">
+        <section class="card">
+          <h3>
+            <span>🕹️ රොබෝ ගමන් පාලනය, මේස යැවීම සහ ESP32 මෝටර්</span>
+            <button class="btn danger" style="flex:0 0 auto;" onclick="emergencyStop()">🛑 EMERGENCY STOP</button>
+          </h3>
 
-        <div class="input-group">
-          <input type="text" id="esp32IpInput" placeholder="ESP32 Wi-Fi IP (හිස්ව තැබූ විට ස්වයංක්‍රීයව සොයයි)" />
-          <button class="btn primary" style="flex:0 0 auto;" onclick="saveEsp32Ip()">Save ESP32</button>
-          <button class="btn" style="flex:0 0 auto;" onclick="scanEsp32Wifi()">🔍 Scan Wi-Fi</button>
-        </div>
-
-        <div class="input-group">
-          <input type="password" id="geminiKeyInput" placeholder="Gemini API Key (AIza... — Gemini Live ස්වාභාවික මිනිස් කටහඬ සඳහා)" />
-          <button class="btn success" style="flex:0 0 auto;" onclick="saveGeminiKey()">Save Gemini Key</button>
-        </div>
-
-        <div class="input-group">
-          <input type="text" id="ipWebcamUrl" placeholder="Camera Source (phone_browser හෝ http://IP:8080/video)" />
-          <button class="btn" style="flex:0 0 auto;" onclick="saveCameraSource()">Save Cam</button>
-        </div>
-
-        <div class="btn-row" style="margin-top:10px;">
-          <button class="btn primary" onclick="testEsp32Motors()">⚡ Test ESP32 Motors</button>
-          <button class="btn" onclick="captureChessboard()">📸 Chessboard</button>
-          <button class="btn" onclick="runCalibration()">🎯 Calibrate</button>
-          <button class="btn success" onclick="triggerSelfUpdate()">🔄 GitHub Update (Pi)</button>
-        </div>
-
-        <div style="margin-top:12px; padding:12px; border-radius:14px; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.3);">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
-            <strong style="font-size:0.88rem; color:#86efac;">📱 Phone Wi-Fi Hotspot — Ultra-Fast Auto-Reconnect (1.5s)</strong>
-            <span id="wifiLiveBadge" class="badge ok">Wi-Fi: Checking...</span>
+          <div class="dpad">
+            <div></div>
+            <button onpointerdown="manualMove('forward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▲</button>
+            <div></div>
+            <button onpointerdown="manualMove('left')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">◀</button>
+            <button onclick="manualMove('stop')">■</button>
+            <button onpointerdown="manualMove('right')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▶</button>
+            <div></div>
+            <button onpointerdown="manualMove('backward')" onpointerup="manualMove('stop')" onpointerleave="manualMove('stop')">▼</button>
+            <div></div>
           </div>
-          <div id="wifiInfoLine" style="font-size:0.78rem; color:#cbd5e1; margin-bottom:8px;">
-            ස්ථිර ලිපිනය: <b>https://waiter-robot.local:8443</b>
+
+          <div class="btn-row" style="margin-bottom:12px;">
+            <button class="btn primary" onclick="dispatchStation(0)">🏠 Kitchen (ID 0)</button>
+            <button class="btn" onclick="dispatchStation(9)">🍹 Bar (ID 9)</button>
+            <button class="btn success" onclick="confirmPickup()">✅ ආහාර භාරදුන්නා</button>
+            <button class="btn" onclick="resetIdle()">↺ Reset IDLE</button>
           </div>
-          <div class="input-group" style="margin-top:4px;">
-            <input type="text" id="wifiSsidInput" placeholder="Phone Hotspot නම (SSID)" />
-            <select id="wifiScanSelect" onchange="if(this.value)document.getElementById('wifiSsidInput').value=this.value" style="padding:8px;border-radius:10px;background:#091022;color:#7ef4ff;border:1px solid var(--border);">
-              <option value="">🔍 අවට Wi-Fi තෝරන්න...</option>
-            </select>
-            <button class="btn" style="flex:0 0 auto;" onclick="scanPhoneHotspots()">🔍 Scan</button>
+
+          <strong style="display:block; font-size:0.84rem; color:#cbd5e1; margin-bottom:8px;">🪑 මේස 1–8 වෙත රොබෝ යැවීම සහ නිදහස්/කාර්යබහුල තත්ත්වය:</strong>
+          <div id="tablesAdminGrid" class="stations-grid"></div>
+
+          <div class="stat-grid" style="margin-top:14px;">
+            <div class="stat-item"><label>Motors (Left / Right)</label><strong id="motorStat">0.00 / 0.00</strong></div>
+            <div class="stat-item"><label>ESP32 Wi-Fi (24/7 Bridge)</label><strong id="esp32Stat">Auto-Discovering...</strong></div>
+            <div class="stat-item"><label>3-Zone Ultrasonic + Camera</label><strong id="ultraStat">-- cm</strong></div>
+            <div class="stat-item"><label>Navigation / Corridor</label><strong id="navStat">IDLE</strong></div>
           </div>
+
+          <h3 style="margin-top:14px;">📜 පද්ධති සිදුවීම් (Live Events)</h3>
+          <div id="eventLog" class="log-list"></div>
+        </section>
+
+        <section class="card">
+          <h3>
+            <span>👁️ රොබෝගේ ඇස් — OpenCV ArUco, පාරිභෝගික සහ බාධක හඳුනාගැනීම</span>
+            <span id="fpsBadge" class="badge">0 FPS</span>
+          </h3>
+          <div class="video-wrap">
+            <img id="hudStream" src="/api/camera_latest.jpg" alt="Robot Camera Eyes HUD" />
+          </div>
+          <div id="detectedList" style="margin-top:8px; font-size:0.82rem; color:#7ef4ff; font-weight:700;">
+            ArUco / Corridor: සූදානම්
+          </div>
+
           <div class="input-group">
-            <input type="password" id="wifiPassInput" placeholder="Hotspot Password (අවම අකුරු/ඉලක්කම් 8)" />
-            <button class="btn success" style="flex:0 0 auto;" onclick="saveAndConnectHotspot()">⚡ Save &amp; Auto-Connect</button>
-            <button class="btn primary" style="flex:0 0 auto;" onclick="reconnectWifiNow()">🔄 Reconnect</button>
+            <input type="text" id="esp32IpInput" placeholder="ESP32 Wi-Fi IP (හිස්ව තැබූ විට ස්වයංක්‍රීයව සොයයි)" />
+            <button class="btn primary" style="flex:0 0 auto;" onclick="saveEsp32Ip()">Save ESP32</button>
+            <button class="btn" style="flex:0 0 auto;" onclick="scanEsp32Wifi()">🔍 Scan Wi-Fi</button>
           </div>
-        </div>
 
-        <div style="margin-top:12px; padding:10px 12px; border-radius:12px; background:rgba(34,238,252,0.08); border:1px solid rgba(34,238,252,0.22);">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span id="adminVoiceStatus" style="font-size:0.82rem; color:#86efac;">🎙️ පරිපාලක කටහඬ විධාන ("මේස 2ට යන්න", "නවතින්න")</span>
-            <div style="display:flex; gap:6px;">
-              <button id="adminTalkBtn" class="btn primary" style="padding:5px 11px;">🎙️ කතා කරන්න</button>
-              <button id="adminAutoVoiceBtn" class="btn" style="padding:5px 11px;">Auto-Voice</button>
+          <div class="input-group">
+            <input type="password" id="geminiKeyInput" placeholder="Gemini API Key (AIza... — Gemini Live ස්වාභාවික මිනිස් කටහඬ සඳහා)" />
+            <button class="btn success" style="flex:0 0 auto;" onclick="saveGeminiKey()">Save Gemini Key</button>
+          </div>
+
+          <div class="input-group">
+            <input type="text" id="ipWebcamUrl" placeholder="Camera Source (phone_browser හෝ http://IP:8080/video)" />
+            <button class="btn" style="flex:0 0 auto;" onclick="saveCameraSource()">Save Cam</button>
+          </div>
+
+          <div class="btn-row" style="margin-top:10px;">
+            <button class="btn primary" onclick="testEsp32Motors()">⚡ Test ESP32 Motors</button>
+            <button class="btn" onclick="captureChessboard()">📸 Chessboard</button>
+            <button class="btn" onclick="runCalibration()">🎯 Calibrate</button>
+            <button class="btn success" onclick="triggerSelfUpdate()">🔄 GitHub Update (Pi)</button>
+          </div>
+
+          <div style="margin-top:12px; padding:12px; border-radius:14px; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.3);">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+              <strong style="font-size:0.88rem; color:#86efac;">📱 Phone Wi-Fi Hotspot — Ultra-Fast Auto-Reconnect (1.5s)</strong>
+              <span id="wifiLiveBadge" class="badge ok">Wi-Fi: Checking...</span>
+            </div>
+            <div id="wifiInfoLine" style="font-size:0.78rem; color:#cbd5e1; margin-bottom:8px;">
+              ස්ථිර ලිපිනය: <b>https://waiter-robot.local:8443</b>
+            </div>
+            <div class="input-group" style="margin-top:4px;">
+              <input type="text" id="wifiSsidInput" placeholder="Phone Hotspot නම (SSID)" />
+              <select id="wifiScanSelect" onchange="if(this.value)document.getElementById('wifiSsidInput').value=this.value">
+                <option value="">🔍 අවට Wi-Fi තෝරන්න...</option>
+              </select>
+              <button class="btn" style="flex:0 0 auto;" onclick="scanPhoneHotspots()">🔍 Scan</button>
+            </div>
+            <div class="input-group">
+              <input type="password" id="wifiPassInput" placeholder="Hotspot Password (අවම අකුරු/ඉලක්කම් 8)" />
+              <button class="btn success" style="flex:0 0 auto;" onclick="saveAndConnectHotspot()">⚡ Save &amp; Auto-Connect</button>
+              <button class="btn primary" style="flex:0 0 auto;" onclick="reconnectWifiNow()">🔄 Reconnect</button>
             </div>
           </div>
-          <div style="height:5px; background:#070d1b; border-radius:99px; overflow:hidden; margin-top:6px;">
-            <div id="adminVadBar" style="width:4%; height:100%; background:var(--accent);"></div>
+
+          <div style="margin-top:12px; padding:10px 12px; border-radius:12px; background:rgba(34,238,252,0.08); border:1px solid rgba(34,238,252,0.22);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span id="adminVoiceStatus" style="font-size:0.82rem; color:#86efac;">🎙️ පරිපාලක කටහඬ විධාන ("මේස 2ට යන්න", "නවතින්න")</span>
+              <div style="display:flex; gap:6px;">
+                <button id="adminTalkBtn" class="btn primary" style="padding:5px 11px;">🎙️ කතා කරන්න</button>
+                <button id="adminAutoVoiceBtn" class="btn" style="padding:5px 11px;">Auto-Voice</button>
+              </div>
+            </div>
+            <div style="height:5px; background:#070d1b; border-radius:99px; overflow:hidden; margin-top:6px;">
+              <div id="adminVadBar" style="width:4%; height:100%; background:var(--accent);"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: ROBOT TEACHING MODE ==================== -->
+    <div id="tabPanelTeach" class="hidden" style="display:grid; gap:16px;">
+      <div class="grid-2">
+        <!-- A. TEACH VOICE Q&A, PRONUNCIATION & WELCOME GREETING -->
+        <section class="card">
+          <h3>🎓 රොබෝට කතාබහ සහ ප්‍රශ්න-පිළිතුරු පුහුණු කිරීම (Voice &amp; Q&amp;A Teaching)</h3>
+
+          <label style="font-size:0.82rem; color:#86efac; font-weight:700;">👋 පිළිගැනීමේ පණිවිඩය (Welcome Speech):</label>
+          <textarea id="teachWelcomeText" style="margin-top:6px;"></textarea>
+          <div class="btn-row" style="margin-top:8px; margin-bottom:16px;">
+            <button class="btn success" onclick="saveWelcomeTeaching()">💾 පිළිගැනීමේ කතාව සුරකින්න</button>
+            <button class="btn primary" onclick="previewPronunciation(document.getElementById('teachWelcomeText').value)">🔊 උච්චාරණය පරීක්ෂා කරන්න</button>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
+
+          <strong style="font-size:0.92rem; color:var(--accent);">➕ නව ප්‍රශ්නයක් / විධානයක් රොබෝට උගන්වන්න:</strong>
+          <input type="hidden" id="teachRuleId" value="" />
+          <div style="display:grid; gap:8px; margin-top:8px;">
+            <input type="text" id="teachTriggerInput" placeholder="පාරිභෝගිකයා අසන ප්‍රශ්නය (උදා: අද විශේෂ වට්ටම මොකක්ද, හෝටලයේ අයිතිකරු කවුද)" />
+            <textarea id="teachAnswerInput" placeholder="රොබෝ සිරි පැහැදිලිව කිව යුතු නිවැරදි පිළිතුර (උදා: අද අපගේ සියලුම කොත්තු සඳහා සියයට දහයක වට්ටමක් තිබෙනවා.)"></textarea>
+            <div class="input-group" style="margin-top:0;">
+              <select id="teachActionSelect">
+                <option value="NONE">ක්‍රියාව: පිළිතුර පමණක් කතා කරන්න</option>
+                <option value="OPEN_MENU">ක්‍රියාව: කාණ්ඩ කළ මෙනුව පෙන්වා කියවන්න</option>
+                <option value="GOTO_TABLE">ක්‍රියාව: ArUco මගින් මේසයට යන්න</option>
+                <option value="REPLAY_ROUTE">ක්‍රියාව: පුහුණු කළ ගමන් මාර්ගයෙන් යන්න</option>
+              </select>
+              <select id="teachTableSelect">
+                <option value="">ස්ථානය (අවශ්‍ය නම්)</option>
+                <option value="0">කුස්සිය (ID 0)</option>
+                <option value="1">මේස 1</option><option value="2">මේස 2</option>
+                <option value="3">මේස 3</option><option value="4">මේස 4</option>
+                <option value="5">මේස 5</option><option value="6">මේස 6</option>
+                <option value="7">මේස 7</option><option value="8">මේස 8</option>
+                <option value="9">බාර් (ID 9)</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button class="btn success" onclick="saveQaTeaching()">💾 රොබෝට උගන්වා සුරකින්න</button>
+              <button class="btn primary" onclick="previewPronunciation(document.getElementById('teachAnswerInput').value)">🔊 වචන උච්චාරණය අසන්න</button>
+              <button class="btn" style="flex:0 0 auto;" onclick="clearQaForm()">↺ හිස් කරන්න</button>
+            </div>
+          </div>
+
+          <h3 style="margin-top:16px;">📚 දැනට රොබෝට උගන්වා ඇති දැනුම (<span id="taughtCount">0</span>)</h3>
+          <div id="taughtRulesList" style="display:grid; gap:9px; max-height:360px; overflow-y:auto;"></div>
+        </section>
+
+        <!-- B. TEACH PHYSICAL MOVEMENT ROUTES (RECORD D-PAD -> SAVE -> REPLAY ON ESP32) -->
+        <section class="card">
+          <h3>
+            <span>🧭 ගමන් මාර්ග පුහුණු කිරීම (Route Movement Teaching → ESP32)</span>
+            <span id="routeRecBadge" class="badge">Ready</span>
+          </h3>
+          <p style="margin:0 0 10px; font-size:0.83rem; color:#cbd5e1; line-height:1.5;">
+            මේසයක් තෝරා <b>"🔴 ගමන පටිගත කරන්න"</b> ඔබා පහත D-Pad බොත්තම්වලින් රොබෝව එම මේසය වෙත පදවන්න. රොබෝ සිරි ඔබ ගිය දිශාව සහ කාලය මතක තබාගෙන ඕනෑම වෙලාවක එම ගමන නැවත ධාවනය කරයි!
+          </p>
+
+          <div class="input-group" style="margin-bottom:10px;">
+            <select id="routeStationSelect">
+              <option value="1">මේස අංක 1</option><option value="2">මේස අංක 2</option>
+              <option value="3">මේස අංක 3</option><option value="4">මේස අංක 4</option>
+              <option value="5">මේස අංක 5</option><option value="6">මේස අංක 6</option>
+              <option value="7">මේස අංක 7</option><option value="8">මේස අංක 8</option>
+              <option value="0">කුස්සිය (ID 0)</option><option value="9">බාර් (ID 9)</option>
+            </select>
+            <button id="startRecBtn" class="btn danger" onclick="toggleRouteRecording()">🔴 ගමන පටිගත කරන්න</button>
+            <button class="btn success" onclick="saveRecordedRoute()">💾 ගමන් මාර්ගය සුරකින්න</button>
+          </div>
+
+          <div class="dpad">
+            <div></div>
+            <button onpointerdown="teachMoveStart('forward')" onpointerup="teachMoveEnd()" onpointerleave="teachMoveEnd()">▲</button>
+            <div></div>
+            <button onpointerdown="teachMoveStart('left')" onpointerup="teachMoveEnd()" onpointerleave="teachMoveEnd()">◀</button>
+            <button onclick="teachMoveEnd(); emergencyStop();">■</button>
+            <button onpointerdown="teachMoveStart('right')" onpointerup="teachMoveEnd()" onpointerleave="teachMoveEnd()">▶</button>
+            <div></div>
+            <button onpointerdown="teachMoveStart('backward')" onpointerup="teachMoveEnd()" onpointerleave="teachMoveEnd()">▼</button>
+            <div></div>
+          </div>
+
+          <div id="recordedStepsPreview" class="log-list" style="margin-bottom:12px;">
+            පටිගත කළ පියවර: තවම නැත.
+          </div>
+
+          <h3>🗺️ සුරැකි පුහුණු කළ ගමන් මාර්ග (Saved Taught Routes)</h3>
+          <div id="savedRoutesList" style="display:grid; gap:8px;"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 3: MENU MANAGER (NAMES, PHOTOS, PRICES) ==================== -->
+    <div id="tabPanelMenu" class="hidden" style="display:grid; gap:16px;">
+      <section class="card">
+        <h3>
+          <span id="menuFormTitle">➕ නව ආහාරයක් එක් කිරීම / ආහාර විස්තර, ඡායාරූප සහ මිල වෙනස් කිරීම</span>
+          <button class="btn" style="flex:0 0 auto;" onclick="resetMenuForm()">↺ නව ආහාර ආකෘතිය</button>
+        </h3>
+        <input type="hidden" id="editFoodId" value="" />
+        <div class="grid-2" style="align-items:center;">
+          <div style="display:grid; gap:9px;">
+            <div class="input-group" style="margin-top:0;">
+              <input type="text" id="editFoodNameSi" placeholder="ආහාරයේ සිංහල නම (උදා: ස්පෙෂල් චිකන් කොත්තු)" />
+              <input type="text" id="editFoodNameEn" placeholder="English Name (e.g. Special Chicken Kottu)" />
+            </div>
+            <div class="input-group" style="margin-top:0;">
+              <select id="editFoodCategory">
+                <option value="Rice & Curry">🍛 බත් සහ ව්‍යංජන (Rice &amp; Curry)</option>
+                <option value="Kottu">🥘 කොත්තු වර්ග (Kottu)</option>
+                <option value="Fried Rice">🍚 ෆ්‍රයිඩ් රයිස් වර්ග (Fried Rice)</option>
+                <option value="Noodles">🍜 නූඩ්ල්ස් වර්ග (Noodles)</option>
+                <option value="Roti & Hoppers">🥞 රොටි, ආප්ප සහ තෝසේ (Roti &amp; Hoppers)</option>
+                <option value="Curries">🍲 ව්‍යංජන සහ කරි වර්ග (Curries)</option>
+                <option value="Short Eats">🥟 කෙටි කෑම වර්ග (Short Eats)</option>
+                <option value="Buns & Subs">🍔 බන් සහ සබ්මැරීන් (Buns &amp; Subs)</option>
+                <option value="Drinks">🥤 බීම වර්ග (Drinks)</option>
+              </select>
+              <input type="number" id="editFoodPrice" placeholder="මිල (රු. / Rs.)" min="0" step="10" />
+              <select id="editFoodAvail" style="flex:0 0 150px;">
+                <option value="true">🟢 දැනට ඇත (Available)</option>
+                <option value="false">🔴 අවසන් (Out of Stock)</option>
+              </select>
+            </div>
+            <div class="input-group" style="margin-top:0;">
+              <input type="text" id="editFoodPhotoUrl" placeholder="ඡායාරූප ලිපිනය (/static/foods/...)" />
+              <label class="btn primary" style="flex:0 0 auto; text-align:center; display:inline-flex; align-items:center;">
+                📷 Photo Upload කරන්න
+                <input type="file" id="editFoodPhotoFile" accept="image/*" class="hidden" onchange="uploadMenuPhotoForm(this)" />
+              </label>
+            </div>
+            <div class="btn-row">
+              <button class="btn success" onclick="saveMenuItemForm()">💾 ආහාරය මෙනුවට සුරකින්න (Save to Live Menu)</button>
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:center; gap:14px; background:var(--panel2); border-radius:16px; padding:14px; border:1px solid var(--border);">
+            <img id="editFoodPreviewImg" src="/static/foods/chicken_kottu.jpg" alt="Preview" style="width:130px; height:105px; object-fit:cover; border-radius:12px; border:1px solid var(--border);" />
+            <div>
+              <div style="font-size:0.76rem; color:var(--muted);">සජීවී පෙරදසුන (Live Card Preview)</div>
+              <strong id="prevNameSi" style="display:block; font-size:1.05rem; margin-top:3px;">ආහාරයේ නම</strong>
+              <span id="prevPrice" style="color:var(--accent); font-weight:900;">රු. 0</span>
+            </div>
           </div>
         </div>
+      </section>
+
+      <section class="card">
+        <h3>
+          <span>🍽️ දැනට මෙනුවේ ඇති සියලුම ආහාර (<span id="adminMenuCount">0</span>) — ක්ෂණිකව නම, Photo සහ මිල වෙනස් කරන්න</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="adminMenuCatFilter" onchange="renderAdminMenuCards()">
+              <option value="">සියලුම කාණ්ඩ</option>
+              <option value="Rice & Curry">🍛 බත් සහ ව්‍යංජන</option>
+              <option value="Kottu">🥘 කොත්තු වර්ග</option>
+              <option value="Fried Rice">🍚 ෆ්‍රයිඩ් රයිස්</option>
+              <option value="Noodles">🍜 නූඩ්ල්ස්</option>
+              <option value="Roti & Hoppers">🥞 රොටි, ආප්ප සහ තෝසේ</option>
+              <option value="Curries">🍲 ව්‍යංජන සහ කරි</option>
+              <option value="Short Eats">🥟 කෙටි කෑම</option>
+              <option value="Buns & Subs">🍔 බන් සහ සබ්මැරීන්</option>
+              <option value="Drinks">🥤 බීම වර්ග</option>
+            </select>
+            <input type="text" id="adminMenuSearch" placeholder="🔍 ආහාරය සොයන්න..." oninput="renderAdminMenuCards()" />
+          </div>
+        </h3>
+        <div id="adminMenuGrid" class="admin-menu-grid"></div>
       </section>
     </div>
   </main>
 
   <audio id="ttsAudio" preload="auto"></audio>
-  <script src="/static/voice_control.js?v=20270102_v9"></script>
+  <script src="/static/voice_control.js?v=20270102_v10"></script>
   <script>
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
@@ -374,11 +606,32 @@
     let autoDispatch = true;
     let knownOrderIds = new Set();
     let firstOrderLoad = true;
+    let activeTab = 'control';
+
+    // Teaching Mode state
+    let isRecordingRoute = false;
+    let recordedSteps = [];
+    let activeStepDir = null;
+    let activeStepStartMs = 0;
+
+    // Menu Manager state
+    let adminMenuItems = [];
 
     function escapeHtml(s) {
       return String(s || '').replace(/[&<>"']/g, (c) => (
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
       ));
+    }
+
+    function switchAdminTab(tab) {
+      activeTab = tab;
+      ['control', 'teach', 'menu'].forEach((t) => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        document.getElementById('tabBtn' + cap).classList.toggle('active', t === tab);
+        document.getElementById('tabPanel' + cap).classList.toggle('hidden', t !== tab);
+      });
+      if (tab === 'teach') loadTeachings();
+      if (tab === 'menu') loadAdminMenu();
     }
 
     function playNewOrderChime() {
@@ -410,6 +663,351 @@
       return res.json();
     }
 
+    async function previewPronunciation(text) {
+      const clean = (text || '').trim();
+      if (!clean) return alert('කරුණාකර පරීක්ෂා කිරීමට වාක්‍යයක් ඇතුළත් කරන්න.');
+      WaiterVoiceController.unlockAudioEngineSync(true, false);
+      const res = await apiPost('/api/tts_segment', { text: clean });
+      if (res && res.ok && res.audio_b64) {
+        await WaiterVoiceController.playSpeechSegments(
+          [{ text: clean, words: res.words, audio_b64: res.audio_b64, audio_mime: res.audio_mime }],
+          res.audio_b64,
+          clean,
+          res.audio_mime
+        );
+      }
+    }
+
+    // -------------------- ROBOT TEACHING MODE --------------------
+    async function loadTeachings() {
+      const res = await fetch('/api/admin/teachings');
+      const d = await res.json();
+      if (!d.ok) return;
+      const wEl = document.getElementById('teachWelcomeText');
+      if (wEl && document.activeElement !== wEl) wEl.value = d.welcome_si || '';
+
+      const rules = d.qa_rules || [];
+      document.getElementById('taughtCount').textContent = String(rules.length);
+      document.getElementById('taughtRulesList').innerHTML = rules.length
+        ? rules.map((r) => `
+          <div class="teach-rule-row">
+            <div style="flex:1; min-width:200px;">
+              <div style="font-weight:900; color:#7ef4ff;">❓ "${escapeHtml(r.trigger)}"</div>
+              <div style="font-size:0.86rem; color:#e2e8f0; margin-top:4px;">🗣️ ${escapeHtml(r.answer_si)}</div>
+              <div style="font-size:0.74rem; color:#86efac; margin-top:4px;">ක්‍රියාව: ${escapeHtml(r.action || 'NONE')}${r.target_table != null ? ' (ස්ථාන ' + r.target_table + ')' : ''}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn primary" style="padding:6px 10px;" onclick='previewPronunciation(${JSON.stringify(r.answer_si)})'>🔊</button>
+              <button class="btn" style="padding:6px 10px;" onclick='editQaRule(${JSON.stringify(r).replace(/'/g, "&apos;")})'>✏️</button>
+              <button class="btn danger" style="padding:6px 10px;" onclick="deleteQaRule(${r.id})">🗑️</button>
+            </div>
+          </div>`).join('')
+        : '<div style="color:var(--muted); font-size:0.84rem;">තවම විශේෂ ප්‍රශ්න උගන්වා නැත. ඉහතින් පළමු ප්‍රශ්නය සහ පිළිතුර එක් කරන්න.</div>';
+
+      const routes = Object.values(d.taught_routes || {});
+      document.getElementById('savedRoutesList').innerHTML = routes.length
+        ? routes.map((rt) => `
+          <div class="teach-rule-row">
+            <div>
+              <strong style="color:#86efac;">📍 ${escapeHtml(rt.name_si)} (ID ${rt.station_id})</strong>
+              <div style="font-size:0.78rem; color:var(--muted);">පියවර ${rt.steps.length} • මුළු කාලය තත්පර ${rt.total_sec}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn success" style="padding:6px 12px;" onclick="replayTaughtRoute(${rt.station_id})">▶️ ගමන යවන්න</button>
+              <button class="btn danger" style="padding:6px 10px;" onclick="deleteTaughtRoute(${rt.station_id})">🗑️</button>
+            </div>
+          </div>`).join('')
+        : '<div style="color:var(--muted); font-size:0.84rem;">තවම පුහුණු කළ ගමන් මාර්ග සුරැකී නැත.</div>';
+    }
+
+    async function saveWelcomeTeaching() {
+      const val = document.getElementById('teachWelcomeText').value.trim();
+      const res = await apiPost('/api/admin/teachings/welcome', { welcome_si: val });
+      if (res.ok) alert('✅ පිළිගැනීමේ පණිවිඩය සාර්ථකව සුරැකුවා!');
+    }
+
+    function editQaRule(r) {
+      document.getElementById('teachRuleId').value = String(r.id);
+      document.getElementById('teachTriggerInput').value = r.trigger || '';
+      document.getElementById('teachAnswerInput').value = r.answer_si || '';
+      document.getElementById('teachActionSelect').value = r.action || 'NONE';
+      document.getElementById('teachTableSelect').value = r.target_table != null ? String(r.target_table) : '';
+    }
+
+    function clearQaForm() {
+      document.getElementById('teachRuleId').value = '';
+      document.getElementById('teachTriggerInput').value = '';
+      document.getElementById('teachAnswerInput').value = '';
+      document.getElementById('teachActionSelect').value = 'NONE';
+      document.getElementById('teachTableSelect').value = '';
+    }
+
+    async function saveQaTeaching() {
+      const idVal = document.getElementById('teachRuleId').value.trim();
+      const trigger = document.getElementById('teachTriggerInput').value.trim();
+      const answer_si = document.getElementById('teachAnswerInput').value.trim();
+      const action = document.getElementById('teachActionSelect').value;
+      const target_table = document.getElementById('teachTableSelect').value;
+      const res = await apiPost('/api/admin/teachings/qa', {
+        id: idVal ? parseInt(idVal, 10) : null,
+        trigger,
+        answer_si,
+        action,
+        target_table: target_table !== '' ? parseInt(target_table, 10) : null,
+      });
+      if (res.ok) {
+        clearQaForm();
+        loadTeachings();
+        alert('✅ රොබෝ සිරිට නව දැනුම සාර්ථකව ඉගැන්වූවා!');
+      } else {
+        alert(res.error || 'සුරැකීම අසාර්ථකයි');
+      }
+    }
+
+    async function deleteQaRule(id) {
+      await fetch(`/api/admin/teachings/qa/${id}`, { method: 'DELETE' });
+      loadTeachings();
+    }
+
+    function toggleRouteRecording() {
+      isRecordingRoute = !isRecordingRoute;
+      if (isRecordingRoute) {
+        recordedSteps = [];
+        document.getElementById('startRecBtn').textContent = '⏹️ පටිගත කිරීම නවත්වන්න';
+        document.getElementById('routeRecBadge').textContent = '🔴 RECORDING';
+        document.getElementById('routeRecBadge').className = 'badge stop';
+        renderRecordedSteps();
+      } else {
+        teachMoveEnd();
+        document.getElementById('startRecBtn').textContent = '🔴 ගමන පටිගත කරන්න';
+        document.getElementById('routeRecBadge').textContent = `පියවර ${recordedSteps.length} සූදානම්`;
+        document.getElementById('routeRecBadge').className = 'badge ok';
+      }
+    }
+
+    function teachMoveStart(dir) {
+      teachMoveEnd();
+      activeStepDir = dir;
+      activeStepStartMs = Date.now();
+      manualMove(dir);
+    }
+
+    function teachMoveEnd() {
+      if (!activeStepDir) return;
+      const durSec = Math.max(0.2, Math.round(((Date.now() - activeStepStartMs) / 1000) * 100) / 100);
+      const dir = activeStepDir;
+      activeStepDir = null;
+      manualMove('stop');
+      if (isRecordingRoute) {
+        recordedSteps.push({ dir, speed: 0.48, duration_sec: durSec });
+        renderRecordedSteps();
+      }
+    }
+
+    function renderRecordedSteps() {
+      const box = document.getElementById('recordedStepsPreview');
+      if (!recordedSteps.length) {
+        box.textContent = isRecordingRoute ? '🔴 දැන් ඉහත D-Pad බොත්තම්වලින් රොබෝව පදවන්න...' : 'පටිගත කළ පියවර: තවම නැත.';
+        return;
+      }
+      box.innerHTML = recordedSteps.map((s, i) => `<div>${i + 1}. <b>${s.dir.toUpperCase()}</b> — තත්පර ${s.duration_sec}</div>`).join('');
+    }
+
+    async function saveRecordedRoute() {
+      teachMoveEnd();
+      if (!recordedSteps.length) return alert('කරුණාකර පළමුව "🔴 ගමන පටිගත කරන්න" ඔබා D-Pad මගින් ගමන් පියවර පටිගත කරන්න.');
+      const sel = document.getElementById('routeStationSelect');
+      const station_id = parseInt(sel.value, 10);
+      const name_si = sel.options[sel.selectedIndex].text;
+      const res = await apiPost('/api/admin/teachings/route', { station_id, name_si, steps: recordedSteps });
+      if (res.ok) {
+        isRecordingRoute = false;
+        document.getElementById('startRecBtn').textContent = '🔴 ගමන පටිගත කරන්න';
+        document.getElementById('routeRecBadge').textContent = 'Saved ✓';
+        loadTeachings();
+        alert(`✅ ${name_si} සඳහා ගමන් මාර්ගය සුරැකුවා!`);
+      } else {
+        alert(res.error || 'Failed');
+      }
+    }
+
+    async function replayTaughtRoute(stationId) {
+      const res = await apiPost(`/api/admin/teachings/route/${stationId}/replay`, {});
+      if (!res.ok) alert(res.error || 'Route not found');
+    }
+
+    async function deleteTaughtRoute(stationId) {
+      await fetch(`/api/admin/teachings/route/${stationId}`, { method: 'DELETE' });
+      loadTeachings();
+    }
+
+    // -------------------- MENU MANAGER (NAMES, PHOTOS, PRICES) --------------------
+    async function loadAdminMenu() {
+      const res = await fetch('/api/admin/menu');
+      const d = await res.json();
+      if (!d.ok) return;
+      adminMenuItems = d.items || [];
+      document.getElementById('adminMenuCount').textContent = String(adminMenuItems.length);
+      renderAdminMenuCards();
+    }
+
+    function updateFormPreview() {
+      document.getElementById('prevNameSi').textContent = document.getElementById('editFoodNameSi').value || 'ආහාරයේ නම';
+      document.getElementById('prevPrice').textContent = 'රු. ' + (document.getElementById('editFoodPrice').value || '0');
+      const p = document.getElementById('editFoodPhotoUrl').value.trim();
+      if (p) document.getElementById('editFoodPreviewImg').src = p;
+    }
+    ['editFoodNameSi', 'editFoodPrice', 'editFoodPhotoUrl'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', updateFormPreview);
+    });
+
+    function resetMenuForm() {
+      document.getElementById('menuFormTitle').textContent = '➕ නව ආහාරයක් මෙනුවට එක් කරන්න';
+      document.getElementById('editFoodId').value = '';
+      document.getElementById('editFoodNameSi').value = '';
+      document.getElementById('editFoodNameEn').value = '';
+      document.getElementById('editFoodPrice').value = '';
+      document.getElementById('editFoodAvail').value = 'true';
+      document.getElementById('editFoodPhotoUrl').value = '/static/foods/chicken_kottu.jpg';
+      updateFormPreview();
+    }
+
+    function loadItemIntoForm(id) {
+      const m = adminMenuItems.find((x) => x.id === id);
+      if (!m) return;
+      document.getElementById('menuFormTitle').textContent = `✏️ සංස්කරණය කරමින්: ${m.name_si}`;
+      document.getElementById('editFoodId').value = m.id;
+      document.getElementById('editFoodNameSi').value = m.name_si || '';
+      document.getElementById('editFoodNameEn').value = m.name_en || '';
+      document.getElementById('editFoodCategory').value = m.category || 'Short Eats';
+      document.getElementById('editFoodPrice').value = m.price_lkr || 0;
+      document.getElementById('editFoodAvail').value = m.available === false ? 'false' : 'true';
+      document.getElementById('editFoodPhotoUrl').value = m.photo || '/static/foods/chicken_kottu.jpg';
+      updateFormPreview();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function uploadPhotoFileRaw(file) {
+      const fd = new FormData();
+      fd.append('photo', file);
+      const res = await fetch('/api/admin/menu/photo', { method: 'POST', body: fd });
+      return res.json();
+    }
+
+    async function uploadMenuPhotoForm(inputEl) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const d = await uploadPhotoFileRaw(file);
+      if (d && d.ok && d.photo_url) {
+        document.getElementById('editFoodPhotoUrl').value = d.photo_url;
+        updateFormPreview();
+      } else {
+        alert((d && d.error) || 'Photo upload අසාර්ථක විය');
+      }
+      inputEl.value = '';
+    }
+
+    async function uploadCardPhotoDirect(itemId, inputEl) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const m = adminMenuItems.find((x) => x.id === itemId);
+      if (!m) return;
+      const d = await uploadPhotoFileRaw(file);
+      if (d && d.ok && d.photo_url) {
+        await apiPost('/api/admin/menu/item', { ...m, photo: d.photo_url });
+        await loadAdminMenu();
+      } else {
+        alert((d && d.error) || 'Photo upload අසාර්ථක විය');
+      }
+    }
+
+    async function saveMenuItemForm() {
+      const payload = {
+        id: document.getElementById('editFoodId').value.trim(),
+        name_si: document.getElementById('editFoodNameSi').value.trim(),
+        name_en: document.getElementById('editFoodNameEn').value.trim(),
+        category: document.getElementById('editFoodCategory').value,
+        price_lkr: parseInt(document.getElementById('editFoodPrice').value || '0', 10) || 0,
+        available: document.getElementById('editFoodAvail').value === 'true',
+        photo: document.getElementById('editFoodPhotoUrl').value.trim(),
+      };
+      const res = await apiPost('/api/admin/menu/item', payload);
+      if (res.ok) {
+        resetMenuForm();
+        await loadAdminMenu();
+        alert(`✅ "${res.item.name_si}" (රු.${res.item.price_lkr}) සජීවී මෙනුවට සහ රොබෝ කටහඬට සුරැකුවා!`);
+      } else {
+        alert(res.error || 'සුරැකීම අසාර්ථකයි');
+      }
+    }
+
+    async function quickSaveCard(itemId) {
+      const m = adminMenuItems.find((x) => x.id === itemId);
+      if (!m) return;
+      const newNameSi = document.getElementById('cname-' + itemId).value.trim();
+      const newPrice = parseInt(document.getElementById('cprice-' + itemId).value || '0', 10) || 0;
+      const res = await apiPost('/api/admin/menu/item', {
+        ...m,
+        name_si: newNameSi || m.name_si,
+        price_lkr: newPrice,
+      });
+      if (res.ok) {
+        await loadAdminMenu();
+      }
+    }
+
+    async function toggleCardAvailability(itemId) {
+      const m = adminMenuItems.find((x) => x.id === itemId);
+      if (!m) return;
+      await apiPost('/api/admin/menu/item', { ...m, available: m.available === false });
+      await loadAdminMenu();
+    }
+
+    async function deleteCardItem(itemId) {
+      const m = adminMenuItems.find((x) => x.id === itemId);
+      if (!m || !confirm(`"${m.name_si}" මෙනුවෙන් ඉවත් කරන්නද?`)) return;
+      await fetch(`/api/admin/menu/item/${encodeURIComponent(itemId)}`, { method: 'DELETE' });
+      await loadAdminMenu();
+    }
+
+    function renderAdminMenuCards() {
+      const cat = document.getElementById('adminMenuCatFilter').value;
+      const q = (document.getElementById('adminMenuSearch').value || '').trim().toLowerCase();
+      const list = adminMenuItems.filter((m) =>
+        (!cat || m.category === cat) &&
+        (!q || m.name_si.toLowerCase().includes(q) || m.name_en.toLowerCase().includes(q))
+      );
+
+      document.getElementById('adminMenuGrid').innerHTML = list.map((m) => `
+        <div class="m-edit-card ${m.available === false ? 'unavailable' : ''}">
+          <div style="position:relative;">
+            <img src="${m.photo || '/static/foods/chicken_kottu.jpg'}" alt="${escapeHtml(m.name_si)}" loading="lazy" />
+            <label style="position:absolute; right:8px; bottom:8px; background:rgba(5,10,24,0.85); color:#7ef4ff; padding:5px 10px; border-radius:99px; font-size:0.74rem; font-weight:800; cursor:pointer; border:1px solid rgba(34,238,252,0.4);">
+              📷 Photo මාරු කරන්න
+              <input type="file" accept="image/*" class="hidden" onchange="uploadCardPhotoDirect('${m.id}', this)" />
+            </label>
+          </div>
+          <div class="m-edit-body">
+            <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:var(--accent); font-weight:800;">
+              <span>${escapeHtml(m.category)}</span>
+              <span>${m.available === false ? '🔴 අවසන්' : '🟢 ඇත'}</span>
+            </div>
+            <input type="text" id="cname-${m.id}" value="${escapeHtml(m.name_si)}" title="සිංහල නම" />
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span style="font-size:0.82rem; color:#7ef4ff; font-weight:800;">රු.</span>
+              <input type="number" id="cprice-${m.id}" value="${m.price_lkr}" style="width:95px;" />
+              <button class="btn success" style="padding:7px 9px;" onclick="quickSaveCard('${m.id}')">💾 Save</button>
+            </div>
+            <div class="btn-row">
+              <button class="btn" style="padding:6px 8px; font-size:0.75rem;" onclick="loadItemIntoForm('${m.id}')">✏️ විස්තර</button>
+              <button class="btn" style="padding:6px 8px; font-size:0.75rem;" onclick="toggleCardAvailability('${m.id}')">${m.available === false ? '🟢 ඇත කරන්න' : '🔴 අවසන්'}</button>
+              <button class="btn danger" style="flex:0 0 auto; padding:6px 9px; font-size:0.75rem;" onclick="deleteCardItem('${m.id}')">🗑️</button>
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    // -------------------- ROBOT CONTROL & TELEMETRY --------------------
     async function manualMove(direction) { await apiPost('/api/manual', { direction, speed: 0.48 }); }
     async function emergencyStop() { await apiPost('/api/stop'); }
     async function resetIdle() { await apiPost('/api/reset'); }
@@ -495,8 +1093,8 @@
       alert((res.ok ? '✅ GitHub Update සාර්ථකයි:\n' : 'Update:\n') + (res.output || ''));
     }
 
-    // Live annotated OpenCV camera feed polling
     setInterval(() => {
+      if (activeTab !== 'control') return;
       const img = document.getElementById('hudStream');
       if (img && !img.dataset.loading) {
         img.dataset.loading = '1';
@@ -505,7 +1103,7 @@
         next.onerror = () => { delete img.dataset.loading; };
         next.src = '/api/camera_latest.jpg?t=' + Date.now();
       }
-    }, 220);
+    }, 240);
 
     async function refreshAdmin() {
       try {
@@ -534,7 +1132,6 @@
           batt != null ? `📱 Head: ${batt}%${t.phone_sensors?.charging ? ' ⚡' : ''}` : '📱 Head: --';
         document.getElementById('fpsBadge').textContent = `${t.fps || 0} FPS (${t.active_camera_backend || 'cam'})`;
 
-        // ESP32 status
         const esp = t.esp32 || t.motors?.esp32 || {};
         const espBadge = document.getElementById('esp32Badge');
         const espInp = document.getElementById('esp32IpInput');
@@ -566,7 +1163,6 @@
           ? '🎯 ArUco: ' + dets.map((d) => `ID ${d.id} (${d.distance_cm}cm)`).join(' | ')
           : (t.scene?.visual_obstacle_ahead ? '⚠️ ඉදිරියෙන් බාධකයක් කැමරාවෙන් හඳුනාගත්තා!' : '👁️ මාර්ගය පැහැදිලියි');
 
-        // Tables 1..8
         const tbls = t.table_availability?.tables || [];
         document.getElementById('tablesAdminGrid').innerHTML = tbls.map((tb) => `
           <div class="station-box">
@@ -581,7 +1177,6 @@
           </div>
         `).join('');
 
-        // Live Orders Board (Admin + Kitchen synced)
         const orders = ordData.orders || [];
         document.getElementById('ordersCountBadge').textContent = `සක්‍රිය ඇණවුම්: ${orders.length}`;
         let hasBrandNew = false;
@@ -650,9 +1245,7 @@
         }
         if (badge) {
           const sig = w.signal_pct != null ? ` (${w.signal_pct}%)` : '';
-          badge.textContent = w.connected
-            ? `🟢 ${w.ssid || 'Connected'}${sig}`
-            : '🔄 Wi-Fi Reconnecting...';
+          badge.textContent = w.connected ? `🟢 ${w.ssid || 'Connected'}${sig}` : '🔄 Wi-Fi Reconnecting...';
           badge.className = 'badge ' + (w.connected ? 'ok' : 'stop');
         }
         if (info) {
@@ -681,8 +1274,6 @@
       const password = (document.getElementById('wifiPassInput').value || '').trim();
       if (!ssid) return alert('කරුණාකර ඔබගේ Phone Wi-Fi Hotspot නම (SSID) ඇතුළත් කරන්න.');
       if (password && password.length < 8) return alert('Wi-Fi Password එක අවම වශයෙන් අකුරු/ඉලක්කම් 8ක් විය යුතුය.');
-      const badge = document.getElementById('wifiLiveBadge');
-      if (badge) badge.textContent = `⚡ Connecting to ${ssid}...`;
       const res = await apiPost('/api/wifi/connect', { ssid, password });
       if (res && res.ok) {
         document.getElementById('wifiPassInput').value = '';
@@ -710,7 +1301,7 @@
       onResponse: () => refreshAdmin(),
     });
 
-    setInterval(refreshAdmin, 1100);
+    setInterval(refreshAdmin, 1200);
     setInterval(refreshWifiStatus, 3500);
     refreshAdmin();
     refreshWifiStatus();

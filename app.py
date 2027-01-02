@@ -274,12 +274,13 @@ async def api_voice_audio(
     )
 
 
+@app.get("/api/voice_welcome")
 @app.post("/api/voice_welcome")
 async def api_voice_welcome():
-    """Return clear, respectful Sri Lankan gentleman welcome greeting as queued word-synced sentence segments."""
+    """Return clear, respectful Sri Lankan welcome greeting (editable via Admin Robot Teaching Mode)."""
     import base64
 
-    welcome = "ආයුබෝවන්, සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා. මම සිරි. කෑම ඇණවුම් කරන්න වගේම, ඔබ කැමති ඕනෑම දෙයක් ගැන මාත් එක්ක නිදහසේ කතා කරන්න පුළුවන්."
+    welcome = robot.teachings.welcome_si
     segments, audio_bytes, mime, engine = await asyncio.to_thread(
         speech_queue.synthesize_sentences, welcome, "si"
     )
@@ -751,6 +752,157 @@ async def api_wifi_reconnect():
     from hardware.wifi_manager import trigger_fast_reconnect
 
     return await asyncio.to_thread(trigger_fast_reconnect)
+
+
+# ------------------------------------------------------------------
+# Admin Menu Management (Names, Categories, Food Photos, Prices)
+# ------------------------------------------------------------------
+@app.get("/api/admin/menu")
+async def api_admin_list_menu():
+    from orders.order_manager import CATEGORY_DISPLAY_ORDER, CATEGORY_META_SI
+
+    return {
+        "ok": True,
+        "items": robot.orders.list_admin_menu(),
+        "categories": robot.orders.get_categorized_menu(),
+        "category_options": [
+            {"key": k, "title_si": CATEGORY_META_SI.get(k, {}).get("title_si", k), "icon": CATEGORY_META_SI.get(k, {}).get("icon", "🍽️")}
+            for k in CATEGORY_DISPLAY_ORDER
+        ],
+    }
+
+
+@app.post("/api/admin/menu/item")
+async def api_admin_upsert_menu_item(request: Request):
+    body = await request.json()
+    try:
+        saved = robot.orders.upsert_menu_item(body if isinstance(body, dict) else {})
+        robot._log_event(f"🍽️ [Admin Menu] Updated '{saved['name_si']}' (රු.{saved['price_lkr']})")
+        return {"ok": True, "item": saved, "count": len(robot.orders.menu)}
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+@app.delete("/api/admin/menu/item/{item_id}")
+async def api_admin_delete_menu_item(item_id: str):
+    removed = robot.orders.delete_menu_item(item_id)
+    if removed:
+        robot._log_event(f"🗑️ [Admin Menu] Removed item '{item_id}'")
+    return {"ok": removed, "count": len(robot.orders.menu)}
+
+
+@app.post("/api/admin/menu/photo")
+async def api_admin_upload_menu_photo(photo: UploadFile = File(...)):
+    import re as _re
+    import time as _time
+
+    raw_bytes = await photo.read()
+    if not raw_bytes or len(raw_bytes) > 12 * 1024 * 1024:
+        return {"ok": False, "error": "ඡායාරූප ගොනුව හිස් හෝ විශාල වැඩියි (උපරිම 12MB)."}
+
+    orig_name = Path(photo.filename or "food.jpg").name
+    ext = Path(orig_name).suffix.lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp", ".svg"):
+        ext = ".jpg"
+    stem = _re.sub(r"[^a-z0-9]+", "_", Path(orig_name).stem.lower()).strip("_")[:24] or "food"
+    fname = f"{stem}_{int(_time.time() * 1000)}{ext}"
+    foods_dir = STATIC_DIR / "foods"
+    foods_dir.mkdir(parents=True, exist_ok=True)
+    out_path = foods_dir / fname
+
+    # Resize large camera photos cleanly with OpenCV so mobile menus load instantaneously
+    if ext in (".jpg", ".jpeg", ".png", ".webp"):
+        arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is not None:
+            h, w = img.shape[:2]
+            if max(h, w) > 720:
+                scale = 720.0 / max(h, w)
+                img = cv2.resize(img, (int(w * scale), int(h * scale)))
+            fname = f"{stem}_{int(_time.time() * 1000)}.jpg"
+            out_path = foods_dir / fname
+            _, jpg_buf = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), 86])
+            out_path.write_bytes(jpg_buf.tobytes())
+        else:
+            out_path.write_bytes(raw_bytes)
+    else:
+        out_path.write_bytes(raw_bytes)
+
+    return {"ok": True, "photo_url": f"/static/foods/{fname}"}
+
+
+# ------------------------------------------------------------------
+# Admin Robot Teaching Mode (Custom Q&A, Welcome Speech, Taught Routes)
+# ------------------------------------------------------------------
+@app.get("/api/admin/teachings")
+async def api_admin_get_teachings():
+    return robot.teachings.get_all()
+
+
+@app.post("/api/admin/teachings/welcome")
+async def api_admin_set_welcome(request: Request):
+    body = await request.json()
+    saved = robot.teachings.set_welcome_greeting(str(body.get("welcome_si") or ""))
+    robot._log_event("🎓 [Teaching Mode] Updated welcome greeting")
+    return {"ok": True, "welcome_si": saved}
+
+
+@app.post("/api/admin/teachings/qa")
+async def api_admin_upsert_qa(request: Request):
+    body = await request.json()
+    try:
+        rule_id = body.get("id")
+        tbl = body.get("target_table")
+        saved = robot.teachings.upsert_qa_rule(
+            trigger=str(body.get("trigger") or ""),
+            answer_si=str(body.get("answer_si") or ""),
+            action=str(body.get("action") or "NONE"),
+            target_table=int(tbl) if (tbl is not None and str(tbl).strip().isdigit()) else None,
+            rule_id=int(rule_id) if (rule_id is not None and str(rule_id).strip().isdigit()) else None,
+            enabled=bool(body.get("enabled", True)),
+        )
+        robot._log_event(f"🎓 [Teaching Mode] Saved Q&A rule #{saved['id']}: '{saved['trigger']}'")
+        return {"ok": True, "rule": saved}
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+@app.delete("/api/admin/teachings/qa/{rule_id}")
+async def api_admin_delete_qa(rule_id: int):
+    ok = robot.teachings.delete_qa_rule(rule_id)
+    return {"ok": ok}
+
+
+@app.post("/api/admin/teachings/route")
+async def api_admin_save_route(request: Request):
+    body = await request.json()
+    try:
+        station_id = int(body.get("station_id") or 1)
+        name_si = str(body.get("name_si") or f"මේස අංක {station_id}")
+        steps = list(body.get("steps") or [])
+        saved = robot.teachings.save_taught_route(station_id=station_id, name_si=name_si, steps=steps)
+        robot._log_event(f"🎓 [Teaching Mode] Saved route for {saved['name_si']} ({len(saved['steps'])} steps)")
+        return {"ok": True, "route": saved}
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+@app.post("/api/admin/teachings/route/{station_id}/replay")
+async def api_admin_replay_route(station_id: int):
+    route = robot.teachings.replay_route_async(
+        station_id,
+        lambda d, spd: robot.manual_drive(d, spd, cancel_timer=False),
+        lambda: robot.state.value == "EMERGENCY_STOP",
+    )
+    if not route:
+        return {"ok": False, "error": "මෙම ස්ථානය සඳහා පුහුණු කළ ගමන් මාර්ගයක් තවම සුරැකී නැත."}
+    robot._log_event(f"▶️ [Teaching Mode] Replaying taught route -> {route['name_si']}")
+    return {"ok": True, "route": route}
+
+
+@app.delete("/api/admin/teachings/route/{station_id}")
+async def api_admin_delete_route(station_id: int):
+    return {"ok": robot.teachings.delete_taught_route(station_id)}
 
 
 def ensure_self_signed_ssl(cert_path: Path = SSL_CERT_FILE, key_path: Path = SSL_KEY_FILE) -> bool:

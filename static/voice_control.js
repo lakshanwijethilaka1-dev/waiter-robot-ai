@@ -665,11 +665,12 @@ window.WaiterVoiceController = (function () {
       // Release busy BEFORE queued sentence playback so real-time voice Barge-In stays active while speaking!
       busy = false;
       if (data && !data.ignore) {
-        cfg.onResponse(data);
-        if ((Array.isArray(data.speech_segments) && data.speech_segments.length) || data.audio_b64) {
-          playSpeechSegments(data.speech_segments, data.audio_b64, data.reply, data.audio_mime);
-          return;
-        }
+        const hasAudio = (Array.isArray(data.speech_segments) && data.speech_segments.length) || Boolean(data.audio_b64);
+        const speechPromise = hasAudio
+          ? playSpeechSegments(data.speech_segments, data.audio_b64, data.reply, data.audio_mime)
+          : Promise.resolve();
+        cfg.onResponse(data, speechPromise);
+        if (hasAudio) return;
       }
 
       postSpeakMuteUntil = Math.max(postSpeakMuteUntil, Date.now() + 250);
@@ -715,6 +716,10 @@ window.WaiterVoiceController = (function () {
       }
 
       const now = Date.now();
+      if (micCtx && micCtx.state === 'suspended') {
+        micCtx.resume().catch(() => {});
+        return;
+      }
       if (busy) return;
 
       // Real-Time Voice Barge-In: if Robot Siri is currently speaking and customer speaks loudly, stop immediately & listen!
@@ -738,14 +743,14 @@ window.WaiterVoiceController = (function () {
       if (!recording && rms < ambientNoiseFloor * 1.9) {
         ambientNoiseFloor = Math.max(0.0035, ambientNoiseFloor * 0.96 + rms * 0.04);
       }
-      const dynamicThreshold = Math.max(0.010, Math.min(0.052, ambientNoiseFloor * 1.7 + 0.0045));
+      const dynamicThreshold = Math.max(0.0085, Math.min(0.048, ambientNoiseFloor * 1.65 + 0.0038));
 
       if (rms > dynamicThreshold) {
         lastLoudTs = now;
         if (!recording && handsFree) startRecordingPhrase(false);
       } else if (recording) {
-        const silenceWait = (manualTapActive && (now - recStartTs < 2400)) ? 1700 : 780;
-        if (now - lastLoudTs > silenceWait || now - recStartTs > 9500) {
+        const silenceWait = (manualTapActive && (now - recStartTs < 2200)) ? 1400 : 560;
+        if (now - lastLoudTs > silenceWait || now - recStartTs > 8500) {
           stopRecordingPhrase();
         }
       }
@@ -774,11 +779,12 @@ window.WaiterVoiceController = (function () {
     } catch (_) {}
     busy = false;
     if (data && !data.ignore) {
-      cfg.onResponse(data);
-      if ((Array.isArray(data.speech_segments) && data.speech_segments.length) || data.audio_b64 || data.reply) {
-        playSpeechSegments(data.speech_segments, data.audio_b64, data.reply, data.audio_mime);
-        return;
-      }
+      const hasAudio = (Array.isArray(data.speech_segments) && data.speech_segments.length) || Boolean(data.audio_b64 || data.reply);
+      const speechPromise = hasAudio
+        ? playSpeechSegments(data.speech_segments, data.audio_b64, data.reply, data.audio_mime)
+        : Promise.resolve();
+      cfg.onResponse(data, speechPromise);
+      if (hasAudio) return;
     }
     setStatus(
       handsFree ? '🎙️ ස්වයංක්‍රීයව අසාගෙන සිටී — කෙලින්ම කතා කරන්න...' : '🎤 ස්වයංක්‍රීය හඬ OFF',
@@ -793,9 +799,23 @@ window.WaiterVoiceController = (function () {
     handsFree = true;
     const ok = await ensureMic(silent);
     if (!ok) return false;
-    postSpeakMuteUntil = Math.max(postSpeakMuteUntil, Date.now() + 400);
-    setStatus('🎙️ ස්වයංක්‍රීය හඬ සක්‍රීයයි — බොත්තම් නොඔබා කෙලින්ම කතා කරන්න!', 'listening');
+    if (micCtx && micCtx.state === 'suspended' && !silent) {
+      try { await micCtx.resume(); } catch (_) {}
+    }
+    postSpeakMuteUntil = Math.max(postSpeakMuteUntil, Date.now() + 350);
+    if (micCtx && micCtx.state === 'suspended') {
+      setStatus('👆 මයික් සහ හඬ අවදි කිරීමට තිරය මත එක්වරක් ස්පර්ශ කරන්න', 'listening');
+    } else {
+      setStatus('🎙️ ස්වයංක්‍රීය හඬ සක්‍රීයයි — කෙලින්ම කතා කරන්න!', 'listening');
+    }
     return true;
+  }
+
+  async function unlockFromGesture(isRealGesture = true) {
+    if (isRealGesture) {
+      unlockAudioEngineSync(true, true);
+    }
+    return enableHandsFree(!isRealGesture);
   }
 
   async function toggleHandsFree() {
@@ -844,11 +864,19 @@ window.WaiterVoiceController = (function () {
     postSpeakMuteUntil = Math.max(postSpeakMuteUntil, Date.now() + (ms || 1500));
   }
 
+  function hasLiveMic() {
+    return Boolean(
+      rawMicStream &&
+      rawMicStream.getAudioTracks().some((t) => t.readyState === 'live') &&
+      (!micCtx || micCtx.state === 'running')
+    );
+  }
+
   function bindZeroClickAutoUnlock() {
     if (autoUnlockBound) return;
     autoUnlockBound = true;
 
-    // 1. Synchronous speaker unlock ONLY on touch/pointerdown (NEVER launch getUserMedia here!)
+    // 1. Synchronous speaker + mic AudioContext resume on every touch/pointerdown
     ['pointerdown', 'touchstart'].forEach((evt) => {
       window.addEventListener(evt, () => unlockAudioEngineSync(true, false), { once: false, passive: true });
     });
@@ -861,8 +889,8 @@ window.WaiterVoiceController = (function () {
       try {
         if (typeof cfg.onFirstUnlock === 'function') {
           const ok = await cfg.onFirstUnlock(false);
-          if (ok) cfg.onFirstUnlock = null;
-        } else if (handsFree && (!rawMicStream || !rawMicStream.getAudioTracks().some((t) => t.readyState === 'live'))) {
+          if (ok && hasLiveMic() && audioUnlocked) cfg.onFirstUnlock = null;
+        } else if (handsFree && !hasLiveMic()) {
           await enableHandsFree(false);
         }
       } catch (_) {
@@ -891,7 +919,7 @@ window.WaiterVoiceController = (function () {
       if (micCtx && micCtx.state === 'suspended' && audioUnlocked) {
         micCtx.resume().catch(() => {});
       }
-    }, 3500);
+    }, 2500);
   }
 
   async function isMicAlreadyGranted() {
@@ -915,19 +943,17 @@ window.WaiterVoiceController = (function () {
 
     bindZeroClickAutoUnlock();
 
-    // Auto-start Camera + Hands-Free Voice immediately at page load ONLY when browser permissions are already granted!
-    // Otherwise wait cleanly for the user's first tap so Android Chrome shows ONE clean Camera+Mic Allow prompt.
     if (cfg.autoStart !== false) {
       setTimeout(async () => {
         const granted = await isMicAlreadyGranted();
         if (!granted) {
-          setStatus('👆 ඉහළ කොළ බොත්තම (හෝ තිරයේ ඕනෑම තැනක්) එක්වරක් ස්පර්ශ කර Camera සහ Mic Allow දෙන්න', 'listening');
+          setStatus('👆 ආරම්භ කිරීමට තිරය එක්වරක් ස්පර්ශ කර Camera සහ Mic Allow දෙන්න', 'listening');
           return;
         }
         if (typeof cfg.onFirstUnlock === 'function') {
           try {
-            const ok = await cfg.onFirstUnlock(true);
-            if (ok) cfg.onFirstUnlock = null;
+            await cfg.onFirstUnlock(true);
+            // Keep cfg.onFirstUnlock active for the user's first tap if AudioContext is still suspended!
           } catch (_) {}
         } else {
           await enableHandsFree(true);
@@ -939,6 +965,7 @@ window.WaiterVoiceController = (function () {
   return {
     init,
     unlockAudioEngineSync,
+    unlockFromGesture,
     attachExistingAudioStream,
     enableHandsFree,
     toggleHandsFree,
@@ -951,6 +978,8 @@ window.WaiterVoiceController = (function () {
     playMaleRobotAudio,
     playSpeechSegments,
     holdEchoMute,
+    hasLiveMic,
+    isAudioAwake: () => Boolean(audioUnlocked && (!speakerCtx || speakerCtx.state === 'running')),
     getLastTurnTs: () => lastTurnSentTs,
     isHandsFree: () => handsFree,
     isSpeaking: () => isPlayingSpeech,

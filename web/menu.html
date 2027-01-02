@@ -3,17 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>සිරිදේවි හෝටලය — සම්පූර්ණ ආහාර 56 මෙනුව (100% Voice Control)</title>
+  <title>සිරිදේවි හෝටලය — කාණ්ඩ කළ සම්පූර්ණ හඬ මෙනුව</title>
   <style>
     :root {
-      --bg: #070b16;
-      --card: #121a30;
-      --card2: #1b2747;
-      --accent: #00e5ff;
+      --bg: #050914;
+      --card: #121c34;
+      --card2: #1b2848;
+      --accent: #22eefc;
       --green: #22c55e;
       --amber: #f59e0b;
       --text: #f8fafc;
       --muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.18);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -21,302 +22,307 @@
       font-family: system-ui, -apple-system, "Noto Sans Sinhala", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding-bottom: 98px;
+      padding-bottom: 128px;
     }
     header {
-      background: rgba(15, 23, 42, 0.96);
-      backdrop-filter: blur(8px);
-      padding: 10px 14px;
-      border-bottom: 1px solid rgba(0, 229, 255, 0.25);
       position: sticky;
       top: 0;
-      z-index: 30;
+      z-index: 35;
+      background: rgba(9, 15, 30, 0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(34, 238, 252, 0.25);
+      padding: 10px 14px;
       display: grid;
       gap: 8px;
     }
-    .top-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
+    .top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
     .voice-btn {
-      padding: 9px 14px;
+      padding: 8px 13px;
       border-radius: 999px;
       border: 1.5px solid var(--accent);
-      background: rgba(0, 229, 255, 0.16);
+      background: rgba(34, 238, 252, 0.15);
       color: #7ef4ff;
       font-weight: 800;
-      font-size: 0.86rem;
+      font-size: 0.82rem;
       cursor: pointer;
     }
-    .voice-btn[data-vstate="listening"] { background: rgba(34, 197, 94, 0.24); border-color: var(--green); color: #86efac; }
-    .voice-btn[data-vstate="recording"] { background: rgba(239, 68, 68, 0.3); border-color: #ef4444; color: #fecaca; }
-    .voice-btn[data-vstate="thinking"]  { background: rgba(245, 158, 11, 0.25); border-color: var(--amber); color: #fde68a; }
-
+    .voice-btn[data-vstate="recording"] { background: rgba(239, 68, 68, 0.32); border-color: #ef4444; color: #fecaca; }
     select, input[type="text"] {
       padding: 8px 11px;
       border-radius: 10px;
       background: var(--card2);
       color: var(--text);
-      border: 1px solid rgba(255,255,255,0.16);
-      font-size: 0.88rem;
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
     }
-    .voice-reply-bar {
-      background: rgba(0, 229, 255, 0.1);
-      border: 1px solid rgba(0, 229, 255, 0.28);
-      padding: 8px 12px;
-      border-radius: 10px;
-      font-size: 0.85rem;
-      color: #bae6fd;
-    }
-    main { max-width: 1380px; margin: 0 auto; padding: 12px; }
-    .count-note {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-bottom: 10px;
+    .cat-strip {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 4px 0;
+      scrollbar-width: none;
     }
-    /* ALL 56 FOODS VISIBLE AT ONCE in a compact, dense visual grid */
-    .all-foods-grid {
+    .cat-pill {
+      flex: 0 0 auto;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: #e2e8f0;
+      font-weight: 800;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .cat-pill.active, .cat-pill.narrating {
+      border-color: var(--accent);
+      background: rgba(34, 238, 252, 0.22);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(34, 238, 252, 0.35);
+    }
+    main { max-width: 1320px; margin: 0 auto; padding: 14px; display: grid; gap: 18px; }
+    .cat-box {
+      background: rgba(16, 24, 46, 0.82);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+    }
+    .cat-box.narrating { border-color: var(--accent); box-shadow: 0 0 24px rgba(34, 238, 252, 0.3); }
+    .cat-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 11px; }
+    .foods-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
+      gap: 11px;
     }
     .food-card {
       background: var(--card);
-      border: 1px solid rgba(255,255,255,0.09);
-      border-radius: 13px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      transition: transform 0.12s ease, border-color 0.15s ease;
     }
-    .food-card.in-cart {
-      border: 2px solid var(--green);
-      box-shadow: 0 0 16px rgba(34, 197, 94, 0.28);
-    }
-    .food-img {
-      width: 100%;
-      height: 92px;
-      object-fit: cover;
-      background: #0d1324;
-    }
-    .food-body { padding: 8px 9px; display: grid; gap: 3px; }
-    .cat-tag { font-size: 0.66rem; color: var(--accent); font-weight: 700; text-transform: uppercase; }
-    .f-si { font-weight: 800; font-size: 0.88rem; line-height: 1.25; }
+    .food-card.in-cart { border: 2px solid var(--green); box-shadow: 0 0 16px rgba(34, 197, 94, 0.28); }
+    .food-img { width: 100%; height: 102px; object-fit: cover; background: #090f1f; }
+    .food-body { padding: 8px 10px 4px; }
+    .f-si { font-weight: 800; font-size: 0.9rem; }
     .f-en { font-size: 0.73rem; color: var(--muted); }
-    .f-bottom {
+    .f-bottom { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px 10px; }
+    .qty-ctrl { display: flex; align-items: center; gap: 5px; }
+    .qty-ctrl button {
+      width: 28px; height: 28px; border-radius: 8px; border: none;
+      background: var(--card2); color: #fff; font-weight: 900; cursor: pointer;
+    }
+    .qty-ctrl button.plus { background: var(--accent); color: #02131c; }
+
+    .cart-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 45;
+      background: rgba(8, 13, 28, 0.98);
+      border-top: 1.5px solid rgba(34, 238, 252, 0.4);
+      padding: 11px 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 6px 9px 9px;
-      gap: 4px;
-    }
-    .f-price { font-weight: 800; color: #7ef4ff; font-size: 0.88rem; }
-    .qty-ctrl { display: flex; align-items: center; gap: 5px; }
-    .qty-ctrl button {
-      width: 28px; height: 28px;
-      border-radius: 8px; border: none;
-      background: var(--card2); color: var(--text);
-      font-weight: 800; font-size: 1rem; cursor: pointer;
-    }
-    .qty-ctrl button.plus { background: var(--accent); color: #03131d; }
-    .qty-ctrl span { min-width: 18px; text-align: center; font-weight: 800; font-size: 0.88rem; }
-
-    .cart-bar {
-      position: fixed; bottom: 0; left: 0; right: 0;
-      background: rgba(10, 15, 30, 0.98);
-      border-top: 1.5px solid rgba(0, 229, 255, 0.35);
-      padding: 10px 14px;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      z-index: 40;
+      gap: 10px;
+      flex-wrap: wrap;
     }
     .order-btn {
-      padding: 12px 18px; border-radius: 12px; border: none;
-      background: var(--green); color: #04130a;
-      font-weight: 800; font-size: 0.96rem; cursor: pointer;
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #22c55e, #4ade80);
+      color: #03170b;
+      font-weight: 900;
+      font-size: 0.95rem;
+      cursor: pointer;
     }
-    .hidden { display: none !important; }
   </style>
 </head>
 <body>
   <header>
     <div class="top-row">
-      <div>
-        <strong style="font-size:1rem; color:var(--accent);">🍽️ සිරිදේවි හෝටලය — සම්පූර්ණ මෙනුව (56)</strong>
-      </div>
+      <strong style="font-size:1rem; color:var(--accent);">🍽️ සිරිදේවි හෝටලය — කාණ්ඩ කළ ආහාර මෙනුව</strong>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-        <button id="menuTalkNowBtn" class="voice-btn">🎙️ දැන් කතා කරන්න</button>
-        <button id="menuVoiceBtn" class="voice-btn" style="background:#1c2847; color:#e2e8f0; border:1px solid rgba(255,255,255,0.2);">🎤 ස්වයංක්‍රීය හඬ ON</button>
+        <button class="voice-btn" onclick="narrateFullMenu()">🔊 මෙනුව කියවන්න</button>
+        <button id="menuTalkNowBtn" class="voice-btn">🎙️ කතා කරන්න</button>
+        <button id="menuVoiceBtn" class="voice-btn">🎤 Auto-Voice</button>
         <select id="tableSelect">
-          <option value="1">මේස 1</option>
-          <option value="2">මේස 2</option>
-          <option value="3">මේස 3</option>
-          <option value="4">මේස 4</option>
-          <option value="5">මේස 5</option>
-          <option value="6">මේස 6</option>
-          <option value="7">මේස 7</option>
-          <option value="8">මේස 8</option>
+          <option value="1">මේස 1</option><option value="2">මේස 2</option>
+          <option value="3">මේස 3</option><option value="4">මේස 4</option>
+          <option value="5">මේස 5</option><option value="6">මේස 6</option>
+          <option value="7">මේස 7</option><option value="8">මේස 8</option>
         </select>
       </div>
     </div>
     <div style="display:flex; gap:8px;">
-      <input type="text" id="searchBox" style="flex:1;" placeholder="🔍 කෑම ඉක්මනින් සොයන්න (නැතිනම් පහළින් කෑම 56ම එකවර බලන්න)..." oninput="renderAllFoods()" />
+      <input type="text" id="searchBox" style="flex:1;" placeholder="🔍 ආහාර සොයන්න..." oninput="renderCategorizedFoods()" />
       <input type="text" id="orderNote" style="flex:1;" placeholder="📝 විශේෂ සටහන් (සැර අඩුවෙන්...)" />
     </div>
-    <div id="voiceReplyBar" class="voice-reply-bar">
-      <div id="menuVoiceStatus">🎙️ <b>කටහඬින් කියන්න:</b> "චිකන් කොත්තු දෙකයි කිරි තේ එකයි දාන්න" → "ඕඩර් එක දාන්න"</div>
-      <div style="width:100%; height:6px; background:#070d1b; border-radius:99px; overflow:hidden; margin-top:5px;">
-        <div id="menuVadMeterBar" style="width:4%; height:100%; background:#00e5ff; transition:width 0.06s linear;"></div>
+    <div id="catPills" class="cat-strip"></div>
+    <div style="background:rgba(34,238,252,0.09); border:1px solid rgba(34,238,252,0.25); padding:7px 11px; border-radius:10px; font-size:0.82rem;">
+      <div id="menuVoiceStatus">🎙️ කෑම නම සහ ගණන හඬින් කියන්න (උදා: "චිකන් කොත්තු දෙකයි කිරි තේ එකයි" → "ඕඩර් එක යවන්න")</div>
+      <div style="height:5px; background:#070d1b; border-radius:99px; overflow:hidden; margin-top:5px;">
+        <div id="menuVadMeterBar" style="width:5%; height:100%; background:var(--accent);"></div>
       </div>
     </div>
   </header>
 
-  <main>
-    <div class="count-note">
-      <span id="foodCountLabel">ආහාර සහ බීම වර්ග 56ම එකවර පෙන්වයි</span>
-      <span id="liveOrderStatus" style="color:#86efac; font-weight:700;"></span>
-    </div>
-    <div id="allFoodsGrid" class="all-foods-grid"></div>
-  </main>
+  <main id="categoriesContainer"></main>
 
   <div class="cart-bar">
     <div>
-      <div id="cartSummaryText" style="font-size:0.76rem; color:var(--muted);">කිසිවක් තෝරා නැත</div>
-      <strong id="totalText" style="font-size:1.14rem; color:#7ef4ff;">රු. 0</strong>
+      <div id="cartSummaryText" style="font-size:0.8rem; color:#86efac; font-weight:700;">🧾 ඔබගේ ඇණවුම: තවම තෝරා නැත</div>
+      <strong id="totalText" style="font-size:1.22rem; color:var(--accent);">රු. 0</strong>
+      <span id="liveOrderStatus" style="margin-left:10px; font-size:0.82rem; color:#fde047;"></span>
     </div>
     <div style="display:flex; gap:8px;">
-      <button onclick="clearCart()" style="padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:var(--muted);cursor:pointer;">මකන්න</button>
-      <button class="order-btn" onclick="submitOrder()">✅ ඇණවුම යවන්න</button>
+      <button onclick="clearCart()" style="padding:10px 13px; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--muted); cursor:pointer;">මකන්න</button>
+      <button class="order-btn" onclick="submitOrder()">✅ ඇණවුම Admin + Kitchen වෙත යවන්න</button>
     </div>
   </div>
 
   <audio id="ttsAudio" preload="auto"></audio>
-  <script src="/static/voice_control.js?v=20270101_v7"></script>
+  <script src="/static/voice_control.js?v=20270102_v10"></script>
   <script>
-    // Auto-redirect plain HTTP LAN URL to HTTPS :8443 so Microphone Voice Ordering works 100%!
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
     }
-
     const params = new URLSearchParams(location.search);
-    if (params.get('table')) {
-      document.getElementById('tableSelect').value = params.get('table');
+    if (params.get('table')) document.getElementById('tableSelect').value = params.get('table');
+
+    let menuItems = [], categories = [], menuById = {}, cart = {};
+    let activeSlug = '', narratingSlug = '', narRun = 0, myLastOrderId = null;
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    let menuItems = [];
-    let cart = {};
-    let myLastOrderId = null;
-
     function getCartArray() {
-      return Object.entries(cart)
-        .filter(([_, q]) => q > 0)
-        .map(([id, qty]) => ({ id, qty }));
+      return Object.entries(cart).filter(([id, q]) => q > 0 && menuById[id]).map(([id, qty]) => ({ id, qty }));
     }
 
     async function loadMenu() {
       const res = await fetch('/api/menu');
       const data = await res.json();
       menuItems = data.menu || [];
-      renderAllFoods();
+      categories = data.categories || [];
+      menuById = {};
+      menuItems.forEach((m) => { menuById[m.id] = m; });
+      renderCategorizedFoods();
     }
 
     function changeQty(id, delta) {
+      narRun++;
       cart[id] = Math.max(0, (cart[id] || 0) + delta);
-      renderAllFoods();
+      if (!cart[id]) delete cart[id];
+      renderCategorizedFoods();
     }
 
     function clearCart() {
+      narRun++;
       cart = {};
-      renderAllFoods();
+      renderCategorizedFoods();
     }
 
-    function renderAllFoods() {
+    function selectCat(slug) {
+      activeSlug = slug;
+      renderCategorizedFoods();
+      if (slug) document.getElementById('cbox-' + slug)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderCategorizedFoods() {
       const q = (document.getElementById('searchBox').value || '').trim().toLowerCase();
+      document.getElementById('catPills').innerHTML = [
+        `<button class="cat-pill ${!activeSlug ? 'active' : ''}" onclick="selectCat('')">🍽️ සියලුම කාණ්ඩ (${menuItems.length})</button>`,
+        ...categories.map((c) => `<button id="cpill-${c.slug}" class="cat-pill ${activeSlug === c.slug ? 'active' : ''} ${narratingSlug === c.slug ? 'narrating' : ''}" onclick="selectCat('${c.slug}')">${c.icon} ${escapeHtml(c.title_si)} (${c.count})</button>`),
+      ].join('');
+
       let total = 0;
-      let totalItems = 0;
-      const summaryParts = [];
-
-      menuItems.forEach((m) => {
-        const qty = cart[m.id] || 0;
-        if (qty > 0) {
-          total += qty * m.price_lkr;
-          totalItems += qty;
-          summaryParts.push(`${m.name_si} ×${qty}`);
-        }
+      const parts = [];
+      getCartArray().forEach(({ id, qty }) => {
+        const m = menuById[id];
+        total += m.price_lkr * qty;
+        parts.push(`${m.name_si} ×${qty}`);
       });
-
-      const visible = menuItems.filter((m) => {
-        if (!q) return true;
-        return (
-          m.name_si.toLowerCase().includes(q) ||
-          m.name_en.toLowerCase().includes(q) ||
-          (m.name_ta || '').toLowerCase().includes(q) ||
-          m.category.toLowerCase().includes(q)
-        );
-      });
-
-      document.getElementById('foodCountLabel').textContent =
-        `සිරිදේවි හෝටලයේ ආහාර සහ බීම වර්ග ${visible.length} / ${menuItems.length} එකවර පෙන්වයි`;
-
-      document.getElementById('allFoodsGrid').innerHTML = visible.map((m) => {
-        const qty = cart[m.id] || 0;
-        const imgSrc = m.photo || '/static/foods/chicken_kottu.jpg';
-        return `
-          <div class="food-card ${qty > 0 ? 'in-cart' : ''}">
-            <div>
-              <img class="food-img" src="${imgSrc}" alt="${m.name_si}" loading="lazy" />
-              <div class="food-body">
-                <div class="cat-tag">${m.category}</div>
-                <div class="f-si">${m.name_si}</div>
-                <div class="f-en">${m.name_en}</div>
-              </div>
-            </div>
-            <div class="f-bottom">
-              <span class="f-price">රු.${m.price_lkr}</span>
-              <div class="qty-ctrl">
-                ${qty > 0 ? `<button onclick="changeQty('${m.id}', -1)">−</button><span>${qty}</span>` : ''}
-                <button class="plus" onclick="changeQty('${m.id}', 1)">+</button>
-              </div>
-            </div>
-          </div>`;
-      }).join('');
-
+      document.getElementById('cartSummaryText').textContent = parts.length ? `🧾 ඔබගේ ඇණවුම: ${parts.join(', ')}` : '🧾 ඔබගේ ඇණවුම: තවම තෝරා නැත';
       document.getElementById('totalText').textContent = `රු. ${total}`;
-      document.getElementById('cartSummaryText').textContent =
-        totalItems > 0 ? summaryParts.join(', ') : 'කිසිවක් තෝරා නැත (කටහඬින් හෝ + බොත්තමෙන් එක් කරන්න)';
+
+      const groups = activeSlug ? categories.filter((c) => c.slug === activeSlug) : categories;
+      document.getElementById('categoriesContainer').innerHTML = groups.map((c) => {
+        const items = (c.items || []).filter((m) => !q || m.name_si.toLowerCase().includes(q) || m.name_en.toLowerCase().includes(q));
+        if (!items.length) return '';
+        return `
+          <section id="cbox-${c.slug}" class="cat-box ${narratingSlug === c.slug ? 'narrating' : ''}">
+            <div class="cat-hdr">
+              <strong style="color:#7ef4ff; font-size:1.05rem;">${c.icon} ${escapeHtml(c.title_si)} (${items.length})</strong>
+              <button class="voice-btn" style="padding:4px 10px; font-size:0.75rem;" onclick="narrateCategoryList([categories.find(x=>x.slug==='${c.slug}')], null)">🔊 කියවන්න</button>
+            </div>
+            <div class="foods-grid">
+              ${items.map((m) => {
+                const qty = cart[m.id] || 0;
+                return `
+                  <div class="food-card ${qty > 0 ? 'in-cart' : ''}">
+                    <div>
+                      <img class="food-img" src="${m.photo || '/static/foods/chicken_kottu.jpg'}" alt="${escapeHtml(m.name_si)}" loading="lazy" />
+                      <div class="food-body">
+                        <div class="f-si">${escapeHtml(m.name_si)}</div>
+                        <div class="f-en">${escapeHtml(m.name_en)}</div>
+                      </div>
+                    </div>
+                    <div class="f-bottom">
+                      <strong style="color:#7ef4ff;">රු. ${m.price_lkr}</strong>
+                      <div class="qty-ctrl">
+                        ${qty > 0 ? `<button onclick="changeQty('${m.id}', -1)">−</button><span>${qty}</span>` : ''}
+                        <button class="plus" onclick="changeQty('${m.id}', 1)">+</button>
+                      </div>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </section>`;
+      }).join('');
+    }
+
+    async function narrateCategoryList(list, afterPromise) {
+      const valid = (list || []).filter(Boolean);
+      if (!valid.length) return;
+      WaiterVoiceController.unlockAudioEngineSync(true, false);
+      const myId = ++narRun;
+      const fetchSeg = (txt) => fetch('/api/tts_segment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: txt }) }).then((r) => r.json()).catch(() => null);
+      let nextP = fetchSeg(valid[0].narration_si);
+      if (afterPromise && typeof afterPromise.then === 'function') {
+        try { await afterPromise; } catch (_) {}
+      }
+      for (let i = 0; i < valid.length; i++) {
+        if (myId !== narRun) return;
+        const g = valid[i];
+        const curP = nextP || fetchSeg(g.narration_si);
+        nextP = i + 1 < valid.length ? fetchSeg(valid[i + 1].narration_si) : null;
+        narratingSlug = g.slug;
+        renderCategorizedFoods();
+        document.getElementById('cbox-' + g.slug)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const seg = await curP;
+        if (myId !== narRun) return;
+        if (seg && seg.ok && seg.audio_b64) {
+          document.getElementById('menuVoiceStatus').textContent = `🔊 ${g.narration_si}`;
+          await WaiterVoiceController.playSpeechSegments([{ text: g.narration_si, words: seg.words, audio_b64: seg.audio_b64, audio_mime: seg.audio_mime }], seg.audio_b64, g.narration_si, seg.audio_mime);
+        }
+      }
+      if (myId === narRun) { narratingSlug = ''; renderCategorizedFoods(); }
+    }
+
+    function narrateFullMenu() {
+      WaiterVoiceController.bargeInInterrupt(false);
+      narrateCategoryList(categories, null);
     }
 
     async function submitOrder() {
       const items = getCartArray();
-      if (!items.length) {
-        alert('කරුණාකර ආහාර වර්ගයක් තෝරන්න හෝ කටහඬින් කියන්න!');
-        return;
-      }
-      const table_id = parseInt(document.getElementById('tableSelect').value, 10);
-      const note = document.getElementById('orderNote').value;
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ table_id, items, note }),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        cart = {};
-        document.getElementById('orderNote').value = '';
-        myLastOrderId = data.order.order_id;
-        renderAllFoods();
-        document.getElementById('voiceReplyBar').textContent =
-          `✅ ඇණවුම #${myLastOrderId} (මේස ${table_id}) සාර්ථකව කුස්සියට යැව්වා!`;
-        pollOrderState();
-      }
+      if (!items.length) return alert('කරුණාකර ආහාරයක් තෝරන්න හෝ කටහඬින් කියන්න.');
+      const table_id = parseInt(document.getElementById('tableSelect').value, 10) || 1;
+      await WaiterVoiceController.sendTextTurn(`මේස ${table_id} ඕඩර් එක යවන්න`);
     }
 
     async function pollOrderState() {
@@ -325,19 +331,10 @@
         const res = await fetch('/api/orders');
         const data = await res.json();
         const ord = (data.orders || []).find((o) => o.order_id === myLastOrderId);
-        if (!ord) return;
-        const map = {
-          PENDING: `⏳ ඇණවුම #${ord.order_id} කුස්සියට ලැබුණා`,
-          PREPARING: `👨‍🍳 ඇණවුම #${ord.order_id} පිසිමින් පවතී...`,
-          READY_FOR_ROBOT: `📦 ආහාරය සූදානම් — රොබෝ පෝලිමේ`,
-          DELIVERING: `🤖 රොබෝ සිරි දැන් ඔබේ මේසයට පැමිණෙමින් සිටී!`,
-          DELIVERED: `✅ පිළිගැන්වීම අවසන්!`,
-        };
-        document.getElementById('liveOrderStatus').textContent = map[ord.status] || ord.status;
+        if (ord) document.getElementById('liveOrderStatus').textContent = `✅ ඇණවුම් #${ord.order_id} (${ord.status}) — Admin + Kitchen වෙත යොමු විය`;
       } catch (_) {}
     }
 
-    // 100% Automatic Full Voice Control on the Customer 56-Item Menu Screen!
     WaiterVoiceController.init({
       autoStart: true,
       buttonId: 'menuVoiceBtn',
@@ -347,50 +344,20 @@
       surface: 'menu',
       getTableId: () => parseInt(document.getElementById('tableSelect').value, 10) || 1,
       getCart: () => getCartArray(),
-      onResponse: (data) => {
-        if (data.set_table >= 1 && data.set_table <= 8) {
-          document.getElementById('tableSelect').value = String(data.set_table);
+      onStateChange: (st) => { if (st === 'recording') narRun++; },
+      onResponse: (data, speechPromise) => {
+        narRun++;
+        if (data.set_table >= 1 && data.set_table <= 8) document.getElementById('tableSelect').value = String(data.set_table);
+        if (data.order_note) document.getElementById('orderNote').value = data.order_note;
+        if (data.reply) document.getElementById('menuVoiceStatus').textContent = `🤖 ${data.reply}`;
+        if (Array.isArray(data.cart_add)) data.cart_add.forEach((it) => { cart[it.id] = (cart[it.id] || 0) + (it.qty || 1); });
+        if (Array.isArray(data.cart_remove)) data.cart_remove.forEach((id) => { delete cart[id]; });
+        if (data.clear_cart) { cart = {}; document.getElementById('orderNote').value = ''; }
+        renderCategorizedFoods();
+        if (data.ui_action === 'OPEN_MENU_AND_NARRATE' || data.ui_action === 'FILTER_MENU_AND_NARRATE') {
+          narrateCategoryList(data.menu_narration || categories, speechPromise);
         }
-        if (data.order_note) {
-          document.getElementById('orderNote').value = data.order_note;
-        }
-        if (data.reply) {
-          document.getElementById('menuVoiceStatus').textContent =
-            `🤖 "${data.transcript || ''}" → ${data.reply}`;
-        }
-        if (
-          data.ui_action === 'FILTER_MENU' ||
-          data.ui_action === 'FILTER_MENU_AND_NARRATE' ||
-          ((data.ui_action === 'OPEN_MENU' || data.ui_action === 'OPEN_MENU_AND_NARRATE') &&
-            data.filter_query !== undefined && data.filter_query !== null)
-        ) {
-          document.getElementById('searchBox').value = data.filter_query || '';
-          renderAllFoods();
-        }
-        if (data.ui_action === 'SCROLL_DOWN') window.scrollBy({ top: 380, behavior: 'smooth' });
-        if (data.ui_action === 'SCROLL_UP') window.scrollBy({ top: -380, behavior: 'smooth' });
-        if (data.ui_action === 'VOL_UP') WaiterVoiceController.adjustVolume(0.25);
-        if (data.ui_action === 'VOL_DOWN') WaiterVoiceController.adjustVolume(-0.25);
-
-        if (Array.isArray(data.cart_add) && data.cart_add.length) {
-          data.cart_add.forEach((it) => {
-            cart[it.id] = (cart[it.id] || 0) + (it.qty || 1);
-          });
-          renderAllFoods();
-        }
-        if (Array.isArray(data.cart_remove) && data.cart_remove.length) {
-          data.cart_remove.forEach((id) => { delete cart[id]; });
-          renderAllFoods();
-        }
-        if (data.clear_cart) {
-          cart = {};
-          if (data.order) document.getElementById('orderNote').value = '';
-          renderAllFoods();
-        }
-        if (data.order) {
-          myLastOrderId = data.order.order_id;
-          pollOrderState();
-        }
+        if (data.order) { myLastOrderId = data.order.order_id; pollOrderState(); }
       },
     });
 

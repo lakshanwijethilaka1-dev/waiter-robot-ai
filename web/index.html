@@ -363,6 +363,77 @@
       cursor: pointer;
       box-shadow: 0 0 28px rgba(34, 197, 94, 0.55);
     }
+    .customer-quick-row {
+      margin: 12px auto 0;
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+    .cust-pill-btn {
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(34, 238, 252, 0.42);
+      background: rgba(12, 22, 44, 0.86);
+      color: #e2e8f0;
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .cust-pill-btn.primary {
+      background: linear-gradient(135deg, rgba(34, 238, 252, 0.24), rgba(34, 197, 94, 0.22));
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(34, 238, 252, 0.25);
+    }
+    .robot-eyes-corner {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      width: 126px;
+      height: 92px;
+      border-radius: 16px;
+      overflow: hidden;
+      z-index: 28;
+      background: rgba(6, 11, 24, 0.9);
+      border: 1.5px solid rgba(34, 238, 252, 0.38);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+    .robot-eyes-corner video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .eyes-corner-tag {
+      position: absolute;
+      left: 6px;
+      bottom: 5px;
+      right: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: #86efac;
+      background: rgba(3, 7, 18, 0.72);
+      padding: 2px 6px;
+      border-radius: 99px;
+    }
+    .eyes-flip-btn {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      border: none;
+      border-radius: 99px;
+      background: rgba(3, 7, 18, 0.72);
+      color: #7ef4ff;
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
 
     /* FLOATING CUSTOMER-VISIBLE LIVE ORDER CARD (ON FACE SCREEN WHENEVER ITEMS ARE IN ORDER) */
     .live-order-dock {
@@ -714,13 +785,13 @@
   </style>
 </head>
 <body>
-  <!-- ONE-TAP FULLSCREEN HARDWARE WAKE OVERLAY (AUTO-HIDES IMMEDIATELY WHEN GRANTED) -->
-  <div id="wakeOverlay" class="wake-fullscreen hidden" onclick="activateAllPhoneHardware(false)">
+  <!-- ONE-TAP FULLSCREEN HARDWARE WAKE OVERLAY (SHOWN AT LOAD SO 1 TAP WAKES CHROME AUDIO + MIC + CAMERA) -->
+  <div id="wakeOverlay" class="wake-fullscreen" onclick="activateAllPhoneHardware(false)">
     <div class="wake-card">
       <div style="font-size:2.4rem;">🤖</div>
       <h2 style="margin:8px 0 6px; color:#7ef4ff;">රොබෝ සිරි — සිරිදේවි හෝටලය</h2>
       <p style="margin:0; color:#cbd5e1; font-size:0.94rem; line-height:1.55;">
-        ස්වයංක්‍රීය කටහඬ පාලනය, සජීවී කැමරා ඇස් සහ ස්පීකරය සක්‍රීය කිරීමට එක්වරක් ස්පර්ශ කරන්න.
+        කටහඬ, මයික් එක, කැමරා ඇස් සහ ස්පීකරය සක්‍රීය කිරීමට එක්වරක් ස්පර්ශ කරන්න.
       </p>
       <button id="activateAllBtn" class="wake-btn">🟢 රොබෝ සිරි ආරම්භ කරන්න</button>
     </div>
@@ -770,11 +841,17 @@
       </button>
 
       <div class="voice-wave-pill">
-        <span id="voiceStatusText" style="font-size:0.8rem; font-weight:700; color:#86efac; white-space:nowrap;">🎙️ ස්වයංක්‍රීය හඬ සූදානම්</span>
+        <span id="voiceStatusText" style="font-size:0.8rem; font-weight:700; color:#86efac; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🎙️ ස්වයංක්‍රීය හඬ සූදානම්</span>
         <div class="vad-track"><div id="vadMeterBar" class="vad-fill"></div></div>
-        <button id="talkNowBtn" style="background:none;border:none;color:#7ef4ff;font-size:1.05rem;cursor:pointer;padding:0;" title="දැන් කතා කරන්න">🎙️</button>
+        <button id="talkNowBtn" style="background:none;border:none;color:#7ef4ff;font-size:1.1rem;cursor:pointer;padding:0 4px;" title="දැන් කතා කරන්න">🎙️</button>
         <button id="headVoiceBtn" class="hidden"></button>
         <span id="micGainBtn" class="hidden"></span>
+      </div>
+
+      <div class="customer-quick-row">
+        <button class="cust-pill-btn primary" onclick="triggerCustomerMenuWithVoice()">🍽️ ආහාර මෙනුව (කාණ්ඩ 9)</button>
+        <button class="cust-pill-btn" onclick="playWelcomeGreetingNow()">🔊 කටහඬ අසන්න</button>
+        <button class="cust-pill-btn" onclick="WaiterVoiceController.tapToTalkNow()">🎙️ හඬින් ඇණවුම් කරන්න</button>
       </div>
     </div>
   </main>
@@ -825,7 +902,7 @@
         </div>
       </div>
       <div style="display:flex; gap:8px; align-items:center;">
-        <button id="replayNarrationBtn" class="cat-read-btn" onclick="startCategorizedMenuNarration(categorizedMenu)">🔊 මුළු මෙනුවම නැවත කියවන්න</button>
+        <button id="replayNarrationBtn" class="cat-read-btn" onclick="startCategorizedMenuNarration(categorizedMenu, null)">🔊 මුළු මෙනුවම නැවත කියවන්න</button>
         <button class="close-menu-btn" onclick="closeMenuView()">🤖 රොබෝ මුහුණතට</button>
       </div>
     </div>
@@ -887,14 +964,21 @@
     </div>
   </div>
 
-  <!-- INVISIBLE BACKGROUND ROBOT EYES (PHONE CAMERA + SENSORS -> RASPBERRY PI BRAIN -> ESP32) -->
-  <video id="localVideo" autoplay playsinline muted style="position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;bottom:0;right:0;"></video>
+  <!-- SLEEK CORNER ROBOT EYES LIVE CAMERA LENS (NEVER THROTTLED BY ANDROID CHROME + TAP TO START/FLIP) -->
+  <div id="robotEyesCorner" class="robot-eyes-corner" onclick="ensureOrToggleCamera()" title="රොබෝගේ සජීවී කැමරා ඇස්">
+    <video id="localVideo" autoplay playsinline muted></video>
+    <button class="eyes-flip-btn" onclick="event.stopPropagation(); flipCameraFacing(false);" title="ඉදිරිපස/පසුපස කැමරාව මාරු කරන්න">🔄</button>
+    <div class="eyes-corner-tag">
+      <span id="camCornerStatus">📷 ඇස්: ඔබන්න</span>
+    </div>
+  </div>
+
   <canvas id="captureCanvas" width="480" height="360" class="hidden"></canvas>
   <canvas id="faceTrackCanvas" width="120" height="90" class="hidden"></canvas>
   <input type="hidden" id="camFacing" value="user" />
   <audio id="ttsAudio" preload="auto"></audio>
 
-  <script src="/static/voice_control.js?v=20270102_v9"></script>
+  <script src="/static/voice_control.js?v=20270102_v10"></script>
   <script>
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
@@ -1145,14 +1229,48 @@
       return res.json();
     }
 
+    let welcomePlayedOnce = false;
+
     async function readSingleCategoryOutLoud(slug) {
+      WaiterVoiceController.unlockAudioEngineSync(true, false);
       const grp = categorizedMenu.find((g) => g.slug === slug);
       if (!grp) return;
       WaiterVoiceController.bargeInInterrupt(false);
-      await startCategorizedMenuNarration([grp], true);
+      await startCategorizedMenuNarration([grp], null);
     }
 
-    async function startCategorizedMenuNarration(groupsToRead, immediate = false) {
+    async function triggerCustomerMenuWithVoice() {
+      WaiterVoiceController.unlockAudioEngineSync(true, false);
+      document.getElementById('wakeOverlay').classList.add('hidden');
+      if (!WaiterVoiceController.hasLiveMic()) {
+        WaiterVoiceController.enableHandsFree(false).catch(() => {});
+      }
+      if (!camStream) {
+        startPhoneCameraStream().catch(() => {});
+      }
+      await WaiterVoiceController.sendTextTurn('මෙනු එක පෙන්නන්න');
+    }
+
+    async function playWelcomeGreetingNow() {
+      WaiterVoiceController.unlockAudioEngineSync(true, true);
+      document.getElementById('wakeOverlay').classList.add('hidden');
+      try {
+        const res = await fetch('/api/voice_welcome', { method: 'POST' });
+        const d = await res.json();
+        if (d && d.ok) {
+          welcomePlayedOnce = true;
+          document.getElementById('speechSi').textContent = d.reply || '';
+          await WaiterVoiceController.playSpeechSegments(
+            d.speech_segments || [],
+            d.audio_b64 || '',
+            d.reply || '',
+            d.audio_mime || 'audio/mpeg'
+          );
+        }
+      } catch (_) {}
+    }
+
+    async function startCategorizedMenuNarration(groupsToRead, afterIntroPromise = null) {
       const list = (groupsToRead && groupsToRead.length) ? groupsToRead : categorizedMenu;
       if (!list.length) return;
       const myRunId = ++narrationRunId;
@@ -1161,8 +1279,9 @@
       // Start prefetching first category immediately while introductory greeting finishes speaking!
       let nextPromise = fetchCategoryAudioSegment(list[0].narration_si).catch(() => null);
 
-      if (!immediate) {
-        await new Promise((r) => setTimeout(r, 220));
+      if (afterIntroPromise && typeof afterIntroPromise.then === 'function') {
+        try { await afterIntroPromise; } catch (_) {}
+      } else {
         await waitWhileRobotSpeaking(myRunId);
       }
 
@@ -1210,7 +1329,6 @@
             grp.narration_si,
             seg.audio_mime || 'audio/mpeg'
           );
-          await waitWhileRobotSpeaking(myRunId);
         }
       }
 
@@ -1254,7 +1372,7 @@
       await apiPost('/api/confirm_pickup');
     }
 
-    // SILENT BACKGROUND ROBOT EYES (PHONE CAMERA + SENSORS -> RASPBERRY PI -> ESP32)
+    // LIVE ROBOT EYES (PHONE CAMERA + SENSORS -> RASPBERRY PI -> ESP32)
     async function setCameraTorch(on) {
       if (!camStream) return;
       const track = camStream.getVideoTracks()[0];
@@ -1279,6 +1397,9 @@
       video.srcObject = camStream;
       video.muted = true;
       try { await video.play(); } catch (_) {}
+
+      const camLbl = document.getElementById('camCornerStatus');
+      if (camLbl) camLbl.textContent = '🟢 ඇස් LIVE';
 
       apiPost('/api/camera_source', { source: 'phone_browser' }).catch(() => {});
 
@@ -1338,7 +1459,11 @@
     }
 
     async function startPhoneCameraStream(facing) {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+      const camLbl = document.getElementById('camCornerStatus');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (camLbl) camLbl.textContent = '🔒 HTTPS 8443 අවශ්‍යයි';
+        return false;
+      }
       const wantFacing = facing || document.getElementById('camFacing').value || 'user';
       const attempts = [
         { video: { facingMode: { ideal: wantFacing }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
@@ -1348,9 +1473,20 @@
         try {
           const s = await navigator.mediaDevices.getUserMedia(c);
           if (s && s.getVideoTracks().length) return await bindVideoStreamToPipeline(s);
-        } catch (_) {}
+        } catch (err) {
+          if (camLbl) camLbl.textContent = '⚠️ Cam Allow දෙන්න';
+        }
       }
       return false;
+    }
+
+    async function ensureOrToggleCamera() {
+      WaiterVoiceController.unlockAudioEngineSync(true, false);
+      if (!camStream) {
+        await startPhoneCameraStream();
+      } else {
+        await flipCameraFacing(false);
+      }
     }
 
     async function flipCameraFacing(keepSelect) {
@@ -1406,18 +1542,29 @@
     }
 
     async function activateAllPhoneHardware(silentAuto) {
+      // NEVER trap the user behind wakeOverlay: hide immediately on real user tap!
+      if (!silentAuto) {
+        document.getElementById('wakeOverlay').classList.add('hidden');
+        WaiterVoiceController.unlockAudioEngineSync(true, true);
+      }
       if (hardwareActivationInFlight) return hardwareActivationInFlight;
       hardwareActivationInFlight = (async () => {
         try {
-          if (!silentAuto && document.documentElement.requestFullscreen && !document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(() => {});
-          }
-          await WaiterVoiceController.unlockFromGesture(!silentAuto);
-          if (!camStream) await startPhoneCameraStream();
           startPhoneSensorsPipeline();
-          if (WaiterVoiceController.isHandsFree()) {
+          let micOk = false;
+          try {
+            micOk = await WaiterVoiceController.unlockFromGesture(!silentAuto);
+          } catch (_) {}
+          try {
+            if (!camStream) await startPhoneCameraStream();
+          } catch (_) {}
+          if (!silentAuto && !welcomePlayedOnce) {
+            playWelcomeGreetingNow().catch(() => {});
+          }
+          if (micOk && WaiterVoiceController.isAudioAwake()) {
             document.getElementById('wakeOverlay').classList.add('hidden');
           }
+          return micOk;
         } finally {
           hardwareActivationInFlight = null;
         }
@@ -1425,20 +1572,14 @@
       return hardwareActivationInFlight;
     }
 
-    // Auto-check permissions on boot: if already granted, start 100% hands-free with zero overlays!
+    // Pre-start Camera on load if camera permission was already granted; keep 1-tap wakeOverlay until user touches once so Chrome AudioContext wakes!
     (async function checkInitialPermissions() {
       startPhoneSensorsPipeline();
       try {
         if (navigator.permissions && navigator.permissions.query) {
-          const [micP, camP] = await Promise.all([
-            navigator.permissions.query({ name: 'microphone' }).catch(() => null),
-            navigator.permissions.query({ name: 'camera' }).catch(() => null),
-          ]);
+          const camP = await navigator.permissions.query({ name: 'camera' }).catch(() => null);
           if (camP && camP.state === 'granted' && !camStream) {
-            startPhoneCameraStream();
-          }
-          if (!micP || micP.state !== 'granted') {
-            document.getElementById('wakeOverlay').classList.remove('hidden');
+            startPhoneCameraStream().catch(() => {});
           }
         }
       } catch (_) {}
@@ -1584,15 +1725,15 @@
       },
       onStateChange: (st) => {
         if (st === 'recording') {
-          // Customer started talking -> stop any background menu category narration immediately!
           stopCategorizedMenuNarration();
           document.getElementById('wakeOverlay').classList.add('hidden');
         }
-        if (WaiterVoiceController.isHandsFree()) {
+        if (WaiterVoiceController.hasLiveMic() && WaiterVoiceController.isAudioAwake()) {
           document.getElementById('wakeOverlay').classList.add('hidden');
         }
       },
-      onResponse: (data) => {
+      onResponse: (data, speechPromise) => {
+        welcomePlayedOnce = true;
         stopCategorizedMenuNarration();
 
         if (data.set_table >= 1 && data.set_table <= 8) {
@@ -1638,11 +1779,11 @@
         if (data.ui_action === 'OPEN_MENU_AND_NARRATE' || data.ui_action === 'OPEN_MENU') {
           openMenuView('');
           const narList = (data.menu_narration && data.menu_narration.length) ? data.menu_narration : categorizedMenu;
-          startCategorizedMenuNarration(narList, false);
+          startCategorizedMenuNarration(narList, speechPromise);
         } else if (data.ui_action === 'FILTER_MENU_AND_NARRATE' || data.ui_action === 'FILTER_MENU') {
           openMenuView(data.filter_query || '');
           const narList = (data.menu_narration && data.menu_narration.length) ? data.menu_narration : categorizedMenu;
-          startCategorizedMenuNarration(narList, false);
+          startCategorizedMenuNarration(narList, speechPromise);
         } else if (data.ui_action === 'SHOW_CUSTOMER_ORDER') {
           syncOrderDisplays();
         } else if (data.ui_action === 'ORDER_SENT_TO_ADMIN_AND_KITCHEN' && data.order) {

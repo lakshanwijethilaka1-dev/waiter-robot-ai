@@ -8,38 +8,49 @@ import threading
 import time
 from typing import Dict, List, Optional
 
-from config import DEFAULT_MENU_FILE, ORDERS_DB_FILE
+from config import DATA_DIR, DEFAULT_MENU_FILE, ORDERS_DB_FILE
+
+CUSTOM_MENU_FILE = DATA_DIR / "custom_menu.json"
 
 
-def load_full_restaurant_menu(menu_path: Path = DEFAULT_MENU_FILE) -> List[Dict[str, object]]:
-    """Load all 56 Siridevi Hotel food & drink items with Sinhala, Tamil, English names & photos."""
-    if menu_path.is_file():
+def _read_raw_menu_records(menu_path: Optional[Path] = None) -> List[Dict[str, object]]:
+    target = menu_path if menu_path is not None else (CUSTOM_MENU_FILE if CUSTOM_MENU_FILE.is_file() else DEFAULT_MENU_FILE)
+    if target.is_file():
         try:
-            items = json.loads(menu_path.read_text(encoding="utf-8"))
-            normalized = []
-            for m in items:
-                if m.get("available", True) is False:
-                    continue
-                price = int(m.get("price_lkr") or m.get("price") or 0)
-                normalized.append(
-                    {
-                        "id": str(m["id"]),
-                        "name": str(m.get("name") or m.get("name_en") or m["id"]),
-                        "name_en": str(m.get("name") or m.get("name_en") or m["id"]),
-                        "name_si": str(m.get("name_si") or m.get("name") or m["id"]),
-                        "name_ta": str(m.get("name_ta") or m.get("name") or ""),
-                        "price_lkr": price,
-                        "price": price,
-                        "category": str(m.get("category") or "Other"),
-                        "photo": str(m.get("photo") or ""),
-                        "available": True,
-                    }
-                )
-            if normalized:
-                return normalized
+            items = json.loads(target.read_text(encoding="utf-8"))
+            if isinstance(items, list):
+                out: List[Dict[str, object]] = []
+                for m in items:
+                    if not isinstance(m, dict) or not m.get("id"):
+                        continue
+                    price = int(m.get("price_lkr") if m.get("price_lkr") is not None else (m.get("price") or 0))
+                    avail = bool(m.get("available", True))
+                    name_en = str(m.get("name_en") or m.get("name") or m["id"]).strip()
+                    name_si = str(m.get("name_si") or name_en).strip()
+                    out.append(
+                        {
+                            "id": str(m["id"]).strip(),
+                            "name": name_en,
+                            "name_en": name_en,
+                            "name_si": name_si,
+                            "name_ta": str(m.get("name_ta") or name_en).strip(),
+                            "price_lkr": price,
+                            "price": price,
+                            "category": str(m.get("category") or "Other").strip(),
+                            "photo": str(m.get("photo") or "/static/foods/chicken_kottu.jpg").strip(),
+                            "available": avail,
+                        }
+                    )
+                if out:
+                    return out
         except Exception:
             pass
     return []
+
+
+def load_full_restaurant_menu(menu_path: Optional[Path] = None) -> List[Dict[str, object]]:
+    """Load available Siridevi Hotel food & drink items (prefers Admin-edited custom_menu.json when present)."""
+    return [m for m in _read_raw_menu_records(menu_path) if m.get("available", True) is not False]
 
 
 CATEGORY_META_SI: Dict[str, Dict[str, str]] = {
@@ -68,16 +79,89 @@ CATEGORY_DISPLAY_ORDER: List[str] = [
 
 
 class OrderManager:
-    """Manages 8-table orders, external POS webhooks, WhatsApp summaries, and FIFO robot delivery queue."""
+    """Manages 8-table orders, live Admin Menu CRUD (names, photos, prices), and FIFO robot delivery queue."""
 
-    def __init__(self, db_path: Path = ORDERS_DB_FILE) -> None:
+    def __init__(self, db_path: Path = ORDERS_DB_FILE, menu_file: Optional[Path] = None) -> None:
         self.db_path = db_path
+        self.custom_menu_file = menu_file or CUSTOM_MENU_FILE
         self._lock = threading.RLock()
-        self.menu = load_full_restaurant_menu()
+        self.all_menu_records: List[Dict[str, object]] = _read_raw_menu_records(
+            self.custom_menu_file if self.custom_menu_file.is_file() else DEFAULT_MENU_FILE
+        )
+        self.menu: List[Dict[str, object]] = [m for m in self.all_menu_records if m.get("available", True) is not False]
         self._next_id = 101
         self.orders: List[Dict[str, object]] = []
         self.occupied_tables: set[int] = set()
         self._load()
+
+    def _save_menu(self) -> None:
+        self.custom_menu_file.parent.mkdir(parents=True, exist_ok=True)
+        self.custom_menu_file.write_text(
+            json.dumps(self.all_menu_records, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        self.menu = [m for m in self.all_menu_records if m.get("available", True) is not False]
+
+    def list_admin_menu(self) -> List[Dict[str, object]]:
+        with self._lock:
+            return [dict(m) for m in self.all_menu_records]
+
+    def upsert_menu_item(self, payload: Dict[str, object]) -> Dict[str, object]:
+        """Add a new menu item or update an existing item's Sinhala/English name, price, category, photo, or availability."""
+        import re as _re
+
+        name_si = str(payload.get("name_si") or "").strip()
+        name_en = str(payload.get("name_en") or payload.get("name") or name_si).strip()
+        if not name_si and not name_en:
+            raise ValueError("ආහාරයේ නම ඇතුළත් කරන්න.")
+        if not name_si:
+            name_si = name_en
+        price = max(0, int(float(payload.get("price_lkr") if payload.get("price_lkr") is not None else (payload.get("price") or 0))))
+        category = str(payload.get("category") or "Short Eats").strip() or "Short Eats"
+        raw_photo = str(payload.get("photo") or payload.get("image") or "").strip()
+        photo = raw_photo or "/static/foods/chicken_kottu.jpg"
+        available = bool(payload.get("available", True))
+        raw_id = str(payload.get("id") or "").strip()
+        if not raw_id:
+            slug_base = _re.sub(r"[^a-z0-9]+", "_", name_en.lower()).strip("_")
+            raw_id = slug_base if len(slug_base) >= 3 else f"item_{int(time.time())}"
+
+        record = {
+            "id": raw_id,
+            "name": name_en,
+            "name_en": name_en,
+            "name_si": name_si,
+            "name_ta": str(payload.get("name_ta") or name_en).strip(),
+            "price_lkr": price,
+            "price": price,
+            "category": category,
+            "photo": photo,
+            "available": available,
+        }
+
+        with self._lock:
+            replaced = False
+            for idx, existing in enumerate(self.all_menu_records):
+                if str(existing.get("id")) == raw_id:
+                    if not raw_photo and existing.get("photo"):
+                        record["photo"] = str(existing["photo"])
+                    self.all_menu_records[idx] = record
+                    replaced = True
+                    break
+            if not replaced:
+                self.all_menu_records.append(record)
+            self._save_menu()
+            return dict(record)
+
+    def delete_menu_item(self, item_id: str) -> bool:
+        clean_id = (item_id or "").strip()
+        with self._lock:
+            before = len(self.all_menu_records)
+            self.all_menu_records = [m for m in self.all_menu_records if str(m.get("id")) != clean_id]
+            changed = len(self.all_menu_records) < before
+            if changed:
+                self._save_menu()
+            return changed
 
     def get_categorized_menu(self, filter_query: str = "") -> List[Dict[str, object]]:
         """Return all 56 menu items grouped cleanly into Sinhala categories with spoken narration strings."""

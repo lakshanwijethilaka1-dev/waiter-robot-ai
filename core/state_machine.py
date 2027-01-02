@@ -73,6 +73,9 @@ class WaiterRobotController:
         self.navigator = MarkerNavigator(self.cfg.navigation, self.motors, self.ultrasonic)
         self.calibrator = ChessboardCalibrator()
         self.orders = OrderManager()
+        from core.teaching_manager import RobotTeachingManager
+
+        self.teachings = RobotTeachingManager()
         self.local_tts = LocalSpeakerTTS()
 
         self.state: RobotState = RobotState.IDLE
@@ -720,9 +723,29 @@ class WaiterRobotController:
         cart_add: List[Dict[str, object]] = []
         cart_remove: List[str] = []
 
+        taught_match = self.teachings.match_taught_rule(transcript) if transcript else None
+        if taught_match is not None and intent != "EMERGENCY_STOP":
+            intent = "TAUGHT_RULE"
+
         self._log_event(f"🎙️ [{surface}] '{transcript}' -> {intent}")
 
-        if intent == "AUTONOMY_CONTROL":
+        if intent == "TAUGHT_RULE" and taught_match is not None:
+            reply = str(taught_match.get("answer_si") or reply)
+            t_act = str(taught_match.get("action") or "NONE").upper()
+            t_tbl = taught_match.get("target_table")
+            if t_act == "OPEN_MENU":
+                ui_action = "OPEN_MENU_AND_NARRATE"
+                filter_query = ""
+            elif t_act == "GOTO_TABLE" and t_tbl is not None:
+                self.dispatch_to_destination(int(t_tbl), announce=False)
+            elif t_act == "REPLAY_ROUTE" and t_tbl is not None:
+                self.teachings.replay_route_async(
+                    int(t_tbl),
+                    lambda d, spd: self.manual_drive(d, spd, cancel_timer=False),
+                    lambda: self.state == RobotState.EMERGENCY_STOP,
+                )
+
+        elif intent == "AUTONOMY_CONTROL":
             auto_act = str(ai.get("autonomy_action") or det_fallback.get("autonomy_action") or "AUTONOMY_ON").upper()
             if auto_act == "AUTONOMY_OFF":
                 self.set_autonomous_mode(False)
