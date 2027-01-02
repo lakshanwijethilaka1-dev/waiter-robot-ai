@@ -46,11 +46,13 @@ window.WaiterVoiceController = (function () {
   let fallbackSpeechRec = null;
 
   const GAIN_PRESETS = [
-    { gain: 3.6, label: '3.6× (දුර සවන්දීම)' },
-    { gain: 5.0, label: '5.0× (උපරිම මයික් බලය)' },
-    { gain: 2.0, label: '2.0× (සාමාන්‍ය)' },
+    { gain: 1.85, label: '1.8× (පැහැදිලි සවන්දීම)' },
+    { gain: 2.8, label: '2.8× (දුර සවන්දීම)' },
+    { gain: 1.3, label: '1.3× (සාමාන්‍ය)' },
   ];
   let gainIdx = 0;
+  let utterancePeakRms = 0;
+  let vadWarmupUntil = 0;
 
   let cfg = {
     autoStart: true,
@@ -286,27 +288,19 @@ window.WaiterVoiceController = (function () {
       const src = micCtx.createMediaStreamSource(rawStream);
       const hp = micCtx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 85;
+      hp.frequency.value = 95;
 
       preAmpNode = micCtx.createGain();
       preAmpNode.gain.value = GAIN_PRESETS[gainIdx].gain;
 
-      const comp = micCtx.createDynamicsCompressor();
-      comp.threshold.value = -12;
-      comp.knee.value = 10;
-      comp.ratio.value = 3.5;
-      comp.attack.value = 0.003;
-      comp.release.value = 0.15;
-
       analyser = micCtx.createAnalyser();
       analyser.fftSize = 256;
 
-      // Connect ONLY to analyser for VAD — NEVER route MediaRecorder through createMediaStreamDestination()
-      // (Android Chrome / MIUI WebAudio destination streams produce silent MediaRecorder chunks!)
+      // Linear high-pass -> preAmp -> analyser keeps full dynamic contrast between human voice and room hum!
       src.connect(hp);
       hp.connect(preAmpNode);
-      preAmpNode.connect(comp);
-      comp.connect(analyser);
+      preAmpNode.connect(analyser);
+      vadWarmupUntil = Date.now() + 320;
     } catch (_) {}
     startVadLoop();
   }
@@ -628,11 +622,20 @@ window.WaiterVoiceController = (function () {
     recorder.onstop = async () => {
       recording = false;
       const wasManual = manualTapActive;
+      const peakSeen = utterancePeakRms;
       manualTapActive = false;
+      utterancePeakRms = 0;
       const dur = Date.now() - recStartTs;
       const totalBytes = chunks.reduce((acc, b) => acc + (b.size || 0), 0);
 
-      if (!chunks.length || dur < 260 || totalBytes < 380) {
+      if (!chunks.length || dur < 220 || totalBytes < 320) {
+        setStatus('🎙️ ස්වයංක්‍රීයව අසාගෙන සිටී — කෙලින්ම කතා කරන්න...', 'listening');
+        return;
+      }
+
+      // If no real speech peak occurred above steady background hum, recalibrate noise floor in 0ms instead of uploading room noise!
+      if (!wasManual && peakSeen > 0 && peakSeen < ambientNoiseFloor * 1.38 + 0.0032) {
+        ambientNoiseFloor = Math.max(0.0035, Math.min(0.055, ambientNoiseFloor * 0.65 + peakSeen * 0.35));
         setStatus('🎙️ ස්වයංක්‍රීයව අසාගෙන සිටී — කෙලින්ම කතා කරන්න...', 'listening');
         return;
       }
@@ -652,12 +655,15 @@ window.WaiterVoiceController = (function () {
           retryFd.append('table_id', String(cfg.getTableId() || 1));
           retryFd.append('cart', JSON.stringify(cfg.getCart() || []));
           const res = await fetch('/api/voice_audio', { method: 'POST', body: retryFd });
+          if (!res.ok) {
+            break;
+          }
           data = await res.json();
           break;
         } catch (_) {
           if (attempt < 2) {
             setStatus('🔄 Wi-Fi නැවත සම්බන්ධ වෙමින්...', 'thinking');
-            await new Promise((r) => setTimeout(r, 750 * (attempt + 1)));
+            await new Promise((r) => setTimeout(r, 650 * (attempt + 1)));
           }
         }
       }
@@ -665,7 +671,7 @@ window.WaiterVoiceController = (function () {
       // Release busy BEFORE queued sentence playback so real-time voice Barge-In stays active while speaking!
       busy = false;
       if (data && !data.ignore) {
-        const hasAudio = (Array.isArray(data.speech_segments) && data.speech_segments.length) || Boolean(data.audio_b64);
+        const hasAudio = (Array.isArray(data.speech_segments) && data.speech_segments.length) || Boolean(data.audio_b64 || data.reply);
         const speechPromise = hasAudio
           ? playSpeechSegments(data.speech_segments, data.audio_b64, data.reply, data.audio_mime)
           : Promise.resolve();
@@ -673,7 +679,7 @@ window.WaiterVoiceController = (function () {
         if (hasAudio) return;
       }
 
-      postSpeakMuteUntil = Math.max(postSpeakMuteUntil, Date.now() + 250);
+      postSpeakMuteUntil = Math.max(postSpeakMuteUntil, Date.now() + 220);
       setStatus(
         handsFree ? '🎙️ ස්වයංක්‍රීයව අසාගෙන සිටී — කෙලින්ම කතා කරන්න...' : '🎤 ස්වයංක්‍රීය හඬ OFF',
         handsFree ? 'listening' : ''
@@ -682,6 +688,7 @@ window.WaiterVoiceController = (function () {
 
     recStartTs = Date.now();
     lastLoudTs = Date.now();
+    utterancePeakRms = 0;
     recording = true;
     recorder.start(100);
     setStatus('🔴 ඔබ කතා කරනවා ඇසේ...', 'recording');
@@ -705,13 +712,13 @@ window.WaiterVoiceController = (function () {
         sumSq += v * v;
       }
       const rms = Math.sqrt(sumSq / timeBuf.length);
-      const pct = Math.max(4, Math.min(100, Math.round(rms * 580)));
+      const pct = Math.max(4, Math.min(100, Math.round(rms * 620)));
       cfg.onMicLevel(pct);
       if (cfg.meterBarId) {
         const bar = document.getElementById(cfg.meterBarId);
         if (bar) {
           bar.style.width = pct + '%';
-          bar.style.background = recording ? '#ef4444' : (pct > 16 ? '#22c55e' : '#00e5ff');
+          bar.style.background = recording ? '#ef4444' : (pct > 15 ? '#22c55e' : '#00e5ff');
         }
       }
 
@@ -720,11 +727,17 @@ window.WaiterVoiceController = (function () {
         micCtx.resume().catch(() => {});
         return;
       }
+
+      // Fast 320ms room noise auto-calibration right after mic starts so room fan/AC hum never locks recording on!
+      if (now < vadWarmupUntil && !recording) {
+        ambientNoiseFloor = Math.max(0.0035, Math.min(0.055, ambientNoiseFloor * 0.72 + rms * 0.28));
+        return;
+      }
       if (busy) return;
 
       // Real-Time Voice Barge-In: if Robot Siri is currently speaking and customer speaks loudly, stop immediately & listen!
       if (isPlayingSpeech) {
-        const bargeThreshold = Math.max(0.078, ambientNoiseFloor * 4.4 + 0.036);
+        const bargeThreshold = Math.max(0.068, ambientNoiseFloor * 4.0 + 0.032);
         if (handsFree && rms > bargeThreshold) {
           bargeInLoudFrames += 1;
           if (bargeInLoudFrames >= 3) {
@@ -740,21 +753,36 @@ window.WaiterVoiceController = (function () {
       if (now < postSpeakMuteUntil) return;
       if (!handsFree && !recording) return;
 
-      if (!recording && rms < ambientNoiseFloor * 1.9) {
-        ambientNoiseFloor = Math.max(0.0035, ambientNoiseFloor * 0.96 + rms * 0.04);
-      }
-      const dynamicThreshold = Math.max(0.0085, Math.min(0.048, ambientNoiseFloor * 1.65 + 0.0038));
-
-      if (rms > dynamicThreshold) {
-        lastLoudTs = now;
-        if (!recording && handsFree) startRecordingPhrase(false);
-      } else if (recording) {
-        const silenceWait = (manualTapActive && (now - recStartTs < 2200)) ? 1400 : 560;
-        if (now - lastLoudTs > silenceWait || now - recStartTs > 8500) {
-          stopRecordingPhrase();
+      if (!recording) {
+        // Bidirectional ambient tracking: fast downward, gentle upward so room noise floor is ALWAYS accurate
+        if (rms <= ambientNoiseFloor * 1.45) {
+          ambientNoiseFloor = Math.max(0.0035, ambientNoiseFloor * 0.92 + rms * 0.08);
+        } else {
+          ambientNoiseFloor = Math.min(0.055, ambientNoiseFloor * 0.985 + rms * 0.015);
         }
       }
-    }, 45);
+
+      const dynamicThreshold = Math.max(0.0085, Math.min(0.068, ambientNoiseFloor * 1.65 + 0.0042));
+
+      if (!recording) {
+        if (rms > dynamicThreshold && handsFree) {
+          startRecordingPhrase(false);
+          utterancePeakRms = rms;
+        }
+      } else {
+        if (rms > utterancePeakRms) utterancePeakRms = rms;
+        // Speech stays active only while energy remains above threshold AND above 36% of the speaker's peak voice level!
+        const activeSpeechLevel = Math.max(dynamicThreshold * 0.92, utterancePeakRms * 0.36);
+        if (rms > activeSpeechLevel) {
+          lastLoudTs = now;
+        } else {
+          const silenceWait = (manualTapActive && (now - recStartTs < 2000)) ? 1200 : 460;
+          if (now - lastLoudTs > silenceWait || now - recStartTs > 5200) {
+            stopRecordingPhrase();
+          }
+        }
+      }
+    }, 40);
   }
 
   async function sendTextTurn(text) {

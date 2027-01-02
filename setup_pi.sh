@@ -198,11 +198,12 @@ EOF
   sudo usermod -aG dialout "$RUN_USER" 2>/dev/null || true
   sudo systemctl stop waiter-robot.service robot-siri-live.service siri-live.service 2>/dev/null || true
   sudo systemctl disable robot-siri-live.service siri-live.service 2>/dev/null || true
-  pkill -f "waiter-robot-ai/app.py" 2>/dev/null || true
-  pkill -f "siri_live_server.py" 2>/dev/null || true
+  pkill -9 -f "(^|/)[a]pp\.py(\s|$)" 2>/dev/null || true
+  pkill -9 -f "[s]iri_live_server\.py" 2>/dev/null || true
   if command -v fuser >/dev/null 2>&1; then
     sudo fuser -k 8443/tcp 8080/tcp 5480/tcp >/dev/null 2>&1 || true
   fi
+  sleep 0.6
 
   SERVICE_FILE="/etc/systemd/system/waiter-robot.service"
   sudo tee "$SERVICE_FILE" >/dev/null <<EOF

@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 from typing import Dict, List, Optional, Tuple
 import wave
 
@@ -1327,7 +1328,7 @@ def understand_voice_turn(
     ]
 
     api_key = load_gemini_api_key()
-    if api_key and (wav_bytes or stt_transcript):
+    if api_key and (wav_bytes or stt_transcript) and time.monotonic() >= _GEMINI_BRAIN_COOLDOWN_UNTIL:
         try:
             from google.genai import types as gtypes
 
@@ -1371,6 +1372,7 @@ def understand_voice_turn(
                 gen_cfg_kwargs["thinking_config"] = gtypes.ThinkingConfig(thinking_budget=0)
 
             vertex_modes = (True, False) if api_key.startswith("AQ.") else ((False,) if api_key.startswith("AIza") else (False, True))
+            any_succeeded = False
             for use_vertex in vertex_modes:
                 try:
                     client = _get_genai_client(api_key, vertex=use_vertex)
@@ -1379,6 +1381,7 @@ def understand_voice_turn(
                         contents=parts,
                         config=gtypes.GenerateContentConfig(**gen_cfg_kwargs),
                     )
+                    any_succeeded = True
                     parsed = _extract_json_dict(resp.text or "")
                     if parsed is not None:
                         if parsed.get("ignore") and stt_transcript:
@@ -1388,6 +1391,8 @@ def understand_voice_turn(
                 except Exception as inner_exc:
                     logger.debug("Gemini (vertex=%s) failed: %s", use_vertex, inner_exc)
                     continue
+            if not any_succeeded:
+                globals()["_GEMINI_BRAIN_COOLDOWN_UNTIL"] = time.monotonic() + 180.0
         except Exception as exc:
             logger.warning("Gemini multimodal understanding unavailable (%s).", exc)
 
@@ -1432,6 +1437,7 @@ def format_sinhala_number_list(nums: List[int]) -> str:
     return ", ".join(strs[:-1]) + f" සහ {strs[-1]}"
 
 
+_GEMINI_BRAIN_COOLDOWN_UNTIL: float = 0.0
 _GEMINI_TTS_COOLDOWN_UNTIL: float = 0.0
 
 
@@ -1509,7 +1515,8 @@ def _gemini_native_male_tts(clean_text: str, lang: str, out_wav: Path) -> bytes:
     if time.monotonic() < _GEMINI_TTS_COOLDOWN_UNTIL:
         return b""
     api_key = load_gemini_api_key()
-    if not api_key:
+    # gemini-2.5-flash-preview-tts is an AI Studio (AIza...) endpoint; skip on AQ. Vertex Express keys so SameeraNeural runs with 0ms delay!
+    if not api_key or api_key.startswith("AQ."):
         return b""
     try:
         import base64 as _b64
@@ -1518,51 +1525,47 @@ def _gemini_native_male_tts(clean_text: str, lang: str, out_wav: Path) -> bytes:
         if not hasattr(gtypes, "SpeechConfig"):
             return b""
 
-        use_vertex_modes = (True, False) if api_key.startswith("AQ.") else ((False,) if api_key.startswith("AIza") else (False, True))
-        for use_vertex in use_vertex_modes:
-            try:
-                client = _get_genai_client(api_key, vertex=use_vertex)
-                # CRITICAL: Pass ONLY clean_text as contents so Gemini TTS NEVER speaks prompt instructions!
-                resp = client.models.generate_content(
-                    model="gemini-2.5-flash-preview-tts",
-                    contents=clean_text,
-                    config=gtypes.GenerateContentConfig(
-                        response_modalities=["AUDIO"],
-                        speech_config=gtypes.SpeechConfig(
-                            voice_config=gtypes.VoiceConfig(
-                                prebuilt_voice_config=gtypes.PrebuiltVoiceConfig(voice_name="Orus")
-                            )
-                        ),
+        try:
+            client = _get_genai_client(api_key, vertex=False)
+            # CRITICAL: Pass ONLY clean_text as contents so Gemini TTS NEVER speaks prompt instructions!
+            resp = client.models.generate_content(
+                model="gemini-2.5-flash-preview-tts",
+                contents=clean_text,
+                config=gtypes.GenerateContentConfig(
+                    response_modalities=["AUDIO"],
+                    speech_config=gtypes.SpeechConfig(
+                        voice_config=gtypes.VoiceConfig(
+                            prebuilt_voice_config=gtypes.PrebuiltVoiceConfig(voice_name="Orus")
+                        )
                     ),
-                )
-                for cand in getattr(resp, "candidates", None) or []:
-                    for part in getattr(getattr(cand, "content", None), "parts", None) or []:
-                        inline = getattr(part, "inline_data", None)
-                        if inline and getattr(inline, "data", None):
-                            raw = inline.data
-                            if isinstance(raw, str):
-                                raw = _b64.b64decode(raw)
-                            if raw[:4] == b"RIFF":
-                                wav_bytes = raw
-                            else:
-                                buf = io.BytesIO()
-                                with wave.open(buf, "wb") as wf:
-                                    wf.setnchannels(1)
-                                    wf.setsampwidth(2)
-                                    wf.setframerate(24000)
-                                    wf.writeframes(raw)
-                                wav_bytes = buf.getvalue()
-                            if len(wav_bytes) > 200:
-                                out_wav.write_bytes(wav_bytes)
-                                return wav_bytes
-            except Exception as inner_exc:
-                err_s = str(inner_exc)
-                if "429" in err_s or "RESOURCE_EXHAUSTED" in err_s:
-                    _GEMINI_TTS_COOLDOWN_UNTIL = time.monotonic() + 45.0
-                    break
-                continue
+                ),
+            )
+            for cand in getattr(resp, "candidates", None) or []:
+                for part in getattr(getattr(cand, "content", None), "parts", None) or []:
+                    inline = getattr(part, "inline_data", None)
+                    if inline and getattr(inline, "data", None):
+                        raw = inline.data
+                        if isinstance(raw, str):
+                            raw = _b64.b64decode(raw)
+                        if raw[:4] == b"RIFF":
+                            wav_bytes = raw
+                        else:
+                            buf = io.BytesIO()
+                            with wave.open(buf, "wb") as wf:
+                                wf.setnchannels(1)
+                                wf.setsampwidth(2)
+                                wf.setframerate(24000)
+                                wf.writeframes(raw)
+                            wav_bytes = buf.getvalue()
+                        if len(wav_bytes) > 200:
+                            out_wav.write_bytes(wav_bytes)
+                            return wav_bytes
+        except Exception as inner_exc:
+            logger.debug("Gemini TTS unavailable (%s); cooling down to instant SameeraNeural.", inner_exc)
+            _GEMINI_TTS_COOLDOWN_UNTIL = time.monotonic() + 300.0
     except Exception as exc:
         logger.debug("Gemini native TTS error: %s", exc)
+        _GEMINI_TTS_COOLDOWN_UNTIL = time.monotonic() + 300.0
     return b""
 
 

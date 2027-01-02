@@ -804,6 +804,25 @@ def test_admin_teaching_mode_menu_crud_photo_upload_and_pure_pronunciation(tmp_p
 
             r_del = client.delete(f"/api/admin/menu/item/{r_new['item']['id']}").json()
             assert r_del["ok"] is True and r_del["count"] == 56
+
+            # 4. Verify HD face pupils/brows/mouth-bars AND active AQ. Gemini Voice Key path (zero NameError, zero crash!)
+            assert "leftPupil" in face_html and "foreheadCore" in face_html and "mouth-bar" in face_html
+            import os as _os
+            prev_env_key = _os.environ.get("GEMINI_API_KEY")
+            try:
+                _os.environ["GEMINI_API_KEY"] = "AQ.Ab8RN_pi_active_key_regression_test"
+                r_aq_wel = client.post("/api/voice_welcome").json()
+                assert r_aq_wel["ok"] is True and len(r_aq_wel["reply"]) > 5
+                r_aq_qa = client.post(
+                    "/api/voice_audio",
+                    data={"text_hint": "ඔයාගේ නම මොකක්ද?", "surface": "robot_head"},
+                ).json()
+                assert r_aq_qa["ok"] is True and "සිරි" in r_aq_qa["reply"]
+            finally:
+                if prev_env_key is None:
+                    _os.environ.pop("GEMINI_API_KEY", None)
+                else:
+                    _os.environ["GEMINI_API_KEY"] = prev_env_key
     finally:
         if uploaded_disk_path and uploaded_disk_path.exists():
             uploaded_disk_path.unlink(missing_ok=True)

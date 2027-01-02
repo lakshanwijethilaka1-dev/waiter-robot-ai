@@ -1059,7 +1059,11 @@ class WaiterRobotController:
                 for g in groups
             ]
 
-        speech_segments, audio_out, out_mime, tts_engine = speech_queue.synthesize_sentences(reply, lang=lang)
+        try:
+            speech_segments, audio_out, out_mime, tts_engine = speech_queue.synthesize_sentences(reply, lang=lang)
+        except Exception as tts_exc:
+            logger.warning("TTS synthesis fallback to text-only (%s)", tts_exc)
+            speech_segments, audio_out, out_mime, tts_engine = ([], b"", "audio/mpeg", "browser_fallback")
         audio_b64 = base64.b64encode(audio_out).decode("ascii") if audio_out else ""
         if audio_out:
             self.local_tts.play_bytes_async(audio_out, out_mime)

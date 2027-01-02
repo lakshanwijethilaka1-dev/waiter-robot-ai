@@ -89,13 +89,13 @@ async def lifespan(_app: FastAPI):
     import threading as _th
 
     if "pytest" not in sys.modules:
-        _th.Thread(
-            target=lambda: speech_queue.synthesize_sentences(
-                "ආයුබෝවන්, සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා. මම සිරි. කෑම ඇණවුම් කරන්න වගේම, ඔබ කැමති ඕනෑම දෙයක් ගැන මාත් එක්ක නිදහසේ කතා කරන්න පුළුවන්.",
-                "si",
-            ),
-            daemon=True,
-        ).start()
+        def _safe_warmup() -> None:
+            try:
+                speech_queue.synthesize_sentences(robot.teachings.welcome_si, "si")
+            except Exception as exc:
+                logger.debug("Welcome TTS warmup skipped: %s", exc)
+
+        _th.Thread(target=_safe_warmup, daemon=True).start()
     yield
     robot.stop()
 
@@ -932,8 +932,53 @@ def ensure_self_signed_ssl(cert_path: Path = SSL_CERT_FILE, key_path: Path = SSL
     return False
 
 
+def _free_occupied_ports(ports: list[int]) -> None:
+    """If an older app.py or systemd service is still holding 8443/8080/5480, free it cleanly before uvicorn binds."""
+    import signal as _sig
+    import time as _time
+
+    my_pid = os.getpid()
+    in_use: list[int] = []
+    for p in ports:
+        if not p:
+            continue
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(0.25)
+            if s.connect_ex(("127.0.0.1", int(p))) == 0:
+                in_use.append(int(p))
+    if not in_use:
+        return
+
+    logger.info("♻️ Releasing previously running server on ports %s so fresh Robot Siri takes over...", in_use)
+    if not os.environ.get("INVOCATION_ID"):
+        subprocess.run(
+            ["sudo", "-n", "systemctl", "stop", "waiter-robot.service", "robot-siri-live.service"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    for p in in_use:
+        try:
+            res = subprocess.run(
+                ["fuser", f"{p}/tcp"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+            )
+            raw_pids = (res.stdout or "") + " " + (res.stderr or "")
+            for tok in raw_pids.replace(":", " ").split():
+                if tok.isdigit() and int(tok) != my_pid:
+                    try:
+                        os.kill(int(tok), _sig.SIGKILL)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+    _time.sleep(0.55)
+
+
 def main() -> None:
     cfg = robot.cfg
+    _free_occupied_ports([cfg.https_port, cfg.http_port, cfg.esp32_mirror_port])
     ip = get_local_ip()
     has_ssl = ensure_self_signed_ssl()
 
