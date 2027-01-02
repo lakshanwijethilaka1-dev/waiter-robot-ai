@@ -190,8 +190,10 @@ def configure_phone_hotspot(ssid: str, password: str = "", iface: str = "wlan0")
     output_msg = ""
     if shutil.which("nmcli"):
         try:
-            _run_cmd(["sudo", "-n", "iw", "dev", iface, "set", "power_save", "off"], timeout=2.0)
-            _run_cmd(["sudo", "-n", "nmcli", "device", "wifi", "rescan", "ifname", iface], timeout=4.0)
+            if shutil.which("iw"):
+                _run_cmd(["sudo", "-n", "iw", "reg", "set", "LK"], timeout=2.0)
+                _run_cmd(["sudo", "-n", "iw", "dev", iface, "set", "power_save", "off"], timeout=2.0)
+            _run_cmd(["sudo", "-n", "nmcli", "device", "wifi", "rescan", "ifname", iface, "ssid", clean_ssid], timeout=4.0)
 
             # Resolve exact case of SSID if currently broadcasting
             target_ssid = clean_ssid
@@ -200,10 +202,10 @@ def configure_phone_hotspot(ssid: str, password: str = "", iface: str = "wlan0")
                     target_ssid = str(net["ssid"])
                     break
 
-            cmd = ["sudo", "-n", "nmcli", "--wait", "10", "device", "wifi", "connect", target_ssid, "ifname", iface]
+            cmd = ["sudo", "-n", "nmcli", "--wait", "12", "device", "wifi", "connect", target_ssid, "ifname", iface]
             if clean_pass:
                 cmd.extend(["password", clean_pass])
-            r_con = _run_cmd(cmd, timeout=12.0)
+            r_con = _run_cmd(cmd, timeout=14.0)
             output_msg = ((r_con.stdout or "") + " " + (r_con.stderr or "")).strip()
             connected_ok = r_con.returncode == 0
 
@@ -223,10 +225,12 @@ def configure_phone_hotspot(ssid: str, password: str = "", iface: str = "wlan0")
                 [
                     "sudo", "-n", "nmcli", "connection", "modify", target_ssid,
                     "connection.autoconnect", "yes",
-                    "connection.autoconnect-priority", "200",
+                    "connection.autoconnect-priority", "250",
                     "connection.autoconnect-retries", "0",
+                    "802-11-wireless.bssid", "",
                     "802-11-wireless.powersave", "2",
-                    "ipv4.dhcp-timeout", "8",
+                    "802-11-wireless-security.pmf", "1",
+                    "ipv4.dhcp-timeout", "10",
                 ],
                 timeout=4.0,
             )
@@ -244,12 +248,14 @@ def configure_phone_hotspot(ssid: str, password: str = "", iface: str = "wlan0")
 
 
 def trigger_fast_reconnect(iface: str = "wlan0") -> Dict[str, object]:
-    """Trigger immediate Wi-Fi power-save disable + rescan + reconnect."""
+    """Trigger immediate Wi-Fi power-save disable + regdomain LK + rescan + reconnect."""
     if shutil.which("iw"):
+        _run_cmd(["sudo", "-n", "iw", "reg", "set", "LK"], timeout=2.0)
         _run_cmd(["sudo", "-n", "iw", "dev", iface, "set", "power_save", "off"], timeout=2.0)
     if shutil.which("systemctl"):
         _run_cmd(["sudo", "-n", "systemctl", "restart", "robot-wifi-watchdog.service"], timeout=4.0)
     if shutil.which("nmcli"):
         _run_cmd(["sudo", "-n", "nmcli", "device", "wifi", "rescan", "ifname", iface], timeout=4.0)
-        _run_cmd(["sudo", "-n", "nmcli", "--wait", "6", "device", "connect", iface], timeout=7.0)
+        _run_cmd(["sudo", "-n", "nmcli", "--wait", "8", "device", "connect", iface], timeout=9.0)
     return get_wifi_status(iface)
+

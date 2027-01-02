@@ -120,18 +120,50 @@ fi
 if [ "$NO_SERVICE" != "1" ]; then
   echo "[4/5] Configuring Ultra-Fast 24/7 Phone Wi-Fi Hotspot Auto-Reconnect (<2s)..."
   sudo rfkill unblock wifi >/dev/null 2>&1 || true
-  sudo iw dev wlan0 set power_save off >/dev/null 2>&1 || true
+  if command -v raspi-config >/dev/null 2>&1; then
+    sudo raspi-config nonint do_wifi_country LK >/dev/null 2>&1 || true
+  fi
+  if command -v iw >/dev/null 2>&1; then
+    sudo iw reg set LK >/dev/null 2>&1 || true
+    sudo iw dev wlan0 set power_save off >/dev/null 2>&1 || true
+  fi
 
   if [ -d /etc/NetworkManager ]; then
-    sudo mkdir -p /etc/NetworkManager/conf.d
+    sudo mkdir -p /etc/NetworkManager/conf.d /etc/NetworkManager/dispatcher.d
     sudo tee /etc/NetworkManager/conf.d/00-robot-wifi-fast.conf >/dev/null <<'NMEOF'
 [connection]
 wifi.powersave = 2
 connection.autoconnect-retries = 0
+connection.auth-retries = 0
 
 [device]
 wifi.scan-rand-mac-address = no
 NMEOF
+
+    # Instant 10ms NetworkManager event hook on link drop or new Hotspot DHCP IP!
+    sudo tee /etc/NetworkManager/dispatcher.d/99-robot-hotspot-instant >/dev/null <<'DEOF'
+#!/usr/bin/env bash
+IFACE="${1:-}"
+ACTION="${2:-}"
+[ "$IFACE" = "wlan0" ] || exit 0
+case "$ACTION" in
+  down)
+    iw dev wlan0 set power_save off >/dev/null 2>&1 || true
+    wpa_cli -i wlan0 scan >/dev/null 2>&1 || true
+    nmcli device wifi rescan ifname wlan0 >/dev/null 2>&1 || true
+    ;;
+  up|dhcp4-change)
+    iw dev wlan0 set power_save off >/dev/null 2>&1 || true
+    systemctl reload-or-restart avahi-daemon >/dev/null 2>&1 || true
+    curl -4 -sS -m 2 -X POST "http://127.0.0.1:8080/api/esp32" \
+      -H "Content-Type: application/json" -d '{"esp32_ip":"scan"}' >/dev/null 2>&1 &
+    ;;
+esac
+exit 0
+DEOF
+    sudo chown root:root /etc/NetworkManager/dispatcher.d/99-robot-hotspot-instant
+    sudo chmod 755 /etc/NetworkManager/dispatcher.d/99-robot-hotspot-instant
+    sudo systemctl enable --now NetworkManager-dispatcher.service >/dev/null 2>&1 || true
   fi
 
   # Detect currently connected Phone Hotspot SSID if WIFI_SSID was not explicitly passed
@@ -141,10 +173,12 @@ NMEOF
     while IFS= read -r prof; do
       [ -n "$prof" ] && sudo nmcli connection modify "$prof" \
         connection.autoconnect yes \
-        connection.autoconnect-priority 150 \
+        connection.autoconnect-priority 200 \
         connection.autoconnect-retries 0 \
+        802-11-wireless.bssid "" \
         802-11-wireless.powersave 2 \
-        ipv4.dhcp-timeout 8 >/dev/null 2>&1 || true
+        802-11-wireless-security.pmf 1 \
+        ipv4.dhcp-timeout 10 >/dev/null 2>&1 || true
     done < <(nmcli -t -f NAME,TYPE connection show 2>/dev/null | grep -F ":802-11-wireless" | cut -d: -f1)
   fi
 
@@ -154,6 +188,24 @@ HOTSPOT_SSID="$WIFI_SSID"
 HOTSPOT_PASS="$WIFI_PASS"
 WEOF
     sudo chmod 600 /etc/default/robot-wifi-hotspot
+    if command -v nmcli >/dev/null 2>&1 && [ -n "$WIFI_PASS" ]; then
+      sudo nmcli device wifi rescan ifname wlan0 ssid "$WIFI_SSID" >/dev/null 2>&1 || \
+        sudo nmcli device wifi rescan ifname wlan0 >/dev/null 2>&1 || true
+      sleep 1.5
+      if ! sudo nmcli --wait 10 device wifi connect "$WIFI_SSID" password "$WIFI_PASS" ifname wlan0 >/dev/null 2>&1; then
+        sudo nmcli connection delete "$WIFI_SSID" >/dev/null 2>&1 || true
+        sudo nmcli connection add type wifi ifname wlan0 con-name "$WIFI_SSID" ssid "$WIFI_SSID" \
+          wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$WIFI_PASS" >/dev/null 2>&1 || true
+      fi
+      sudo nmcli connection modify "$WIFI_SSID" \
+        connection.autoconnect yes \
+        connection.autoconnect-priority 250 \
+        connection.autoconnect-retries 0 \
+        802-11-wireless.bssid "" \
+        802-11-wireless.powersave 2 \
+        802-11-wireless-security.pmf 1 \
+        ipv4.dhcp-timeout 10 >/dev/null 2>&1 || true
+    fi
     echo "   📱 Phone Hotspot target saved: SSID='$WIFI_SSID' (Infinite instant auto-reconnect ON)"
   elif [ -n "$ACTIVE_SSID" ] && [ ! -f /etc/default/robot-wifi-hotspot ]; then
     sudo tee /etc/default/robot-wifi-hotspot >/dev/null <<WEOF

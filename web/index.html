@@ -1942,15 +1942,16 @@
           ws.onclose = () => {
             clearTimeout(wsTimeout);
             if (camWs === ws) camWs = null;
-            if (camStream) setTimeout(openCameraWs, 2500);
+            if (camStream) setTimeout(openCameraWs, 1000);
           };
           ws.onerror = () => { clearTimeout(wsTimeout); try { ws.close(); } catch (_) {} };
           camWs = ws;
         } catch (_) {
           camWs = null;
-          if (camStream) setTimeout(openCameraWs, 2500);
+          if (camStream) setTimeout(openCameraWs, 1000);
         }
       }
+      window._reopenCamWs = openCameraWs;
       openCameraWs();
       window.addEventListener('online', () => { openCameraWs(); pollRobotFaceTelemetry(); });
 
