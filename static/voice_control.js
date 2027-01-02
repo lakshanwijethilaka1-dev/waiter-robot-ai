@@ -642,18 +642,25 @@ window.WaiterVoiceController = (function () {
       busy = true;
       setStatus('🧠 ඔබ කියූ දේ හඳුනාගනිමින්...', 'thinking');
       const blob = new Blob(chunks, { type: recorder.mimeType || mime || 'audio/webm' });
-      const fd = new FormData();
-      fd.append('audio', blob, 'voice.webm');
-      if (wasManual) fd.append('manual_tap', '1');
-      fd.append('surface', cfg.surface);
-      fd.append('table_id', String(cfg.getTableId() || 1));
-      fd.append('cart', JSON.stringify(cfg.getCart() || []));
-
       let data = null;
-      try {
-        const res = await fetch('/api/voice_audio', { method: 'POST', body: fd });
-        data = await res.json();
-      } catch (_) {}
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const retryFd = new FormData();
+          retryFd.append('audio', blob, 'voice.webm');
+          if (wasManual) retryFd.append('manual_tap', '1');
+          retryFd.append('surface', cfg.surface);
+          retryFd.append('table_id', String(cfg.getTableId() || 1));
+          retryFd.append('cart', JSON.stringify(cfg.getCart() || []));
+          const res = await fetch('/api/voice_audio', { method: 'POST', body: retryFd });
+          data = await res.json();
+          break;
+        } catch (_) {
+          if (attempt < 2) {
+            setStatus('🔄 Wi-Fi නැවත සම්බන්ධ වෙමින්...', 'thinking');
+            await new Promise((r) => setTimeout(r, 750 * (attempt + 1)));
+          }
+        }
+      }
 
       // Release busy BEFORE queued sentence playback so real-time voice Barge-In stays active while speaking!
       busy = false;

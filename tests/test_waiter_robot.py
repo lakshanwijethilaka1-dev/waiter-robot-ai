@@ -604,7 +604,13 @@ def test_fullscreen_face_admin_page_categorized_menu_and_camera_obstacle_stop(tm
         assert "EMERGENCY STOP" not in face_html
         assert "Save ESP32" not in face_html
         assert "EMERGENCY STOP" in admin_html and "Save ESP32" in admin_html
+        assert "wifiSsidInput" in admin_html
         assert "/admin" in kitchen_html
+
+        wifi_st = client.get("/api/wifi/status").json()
+        wifi_sc = client.get("/api/wifi/scan").json()
+        assert wifi_st["ok"] is True and "mdns_url" in wifi_st
+        assert wifi_sc["ok"] is True and isinstance(wifi_sc["networks"], list)
 
         # 2. Categorized menu + full spoken narration
         menu_res = client.get("/api/menu").json()

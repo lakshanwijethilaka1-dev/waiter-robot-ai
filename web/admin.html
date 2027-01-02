@@ -325,6 +325,28 @@
           <button class="btn success" onclick="triggerSelfUpdate()">🔄 GitHub Update (Pi)</button>
         </div>
 
+        <div style="margin-top:12px; padding:12px; border-radius:14px; background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.3);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <strong style="font-size:0.88rem; color:#86efac;">📱 Phone Wi-Fi Hotspot — Ultra-Fast Auto-Reconnect (1.5s)</strong>
+            <span id="wifiLiveBadge" class="badge ok">Wi-Fi: Checking...</span>
+          </div>
+          <div id="wifiInfoLine" style="font-size:0.78rem; color:#cbd5e1; margin-bottom:8px;">
+            ස්ථිර ලිපිනය: <b>https://waiter-robot.local:8443</b>
+          </div>
+          <div class="input-group" style="margin-top:4px;">
+            <input type="text" id="wifiSsidInput" placeholder="Phone Hotspot නම (SSID)" />
+            <select id="wifiScanSelect" onchange="if(this.value)document.getElementById('wifiSsidInput').value=this.value" style="padding:8px;border-radius:10px;background:#091022;color:#7ef4ff;border:1px solid var(--border);">
+              <option value="">🔍 අවට Wi-Fi තෝරන්න...</option>
+            </select>
+            <button class="btn" style="flex:0 0 auto;" onclick="scanPhoneHotspots()">🔍 Scan</button>
+          </div>
+          <div class="input-group">
+            <input type="password" id="wifiPassInput" placeholder="Hotspot Password (අවම අකුරු/ඉලක්කම් 8)" />
+            <button class="btn success" style="flex:0 0 auto;" onclick="saveAndConnectHotspot()">⚡ Save &amp; Auto-Connect</button>
+            <button class="btn primary" style="flex:0 0 auto;" onclick="reconnectWifiNow()">🔄 Reconnect</button>
+          </div>
+        </div>
+
         <div style="margin-top:12px; padding:10px 12px; border-radius:12px; background:rgba(34,238,252,0.08); border:1px solid rgba(34,238,252,0.22);">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <span id="adminVoiceStatus" style="font-size:0.82rem; color:#86efac;">🎙️ පරිපාලක කටහඬ විධාන ("මේස 2ට යන්න", "නවතින්න")</span>
@@ -342,7 +364,7 @@
   </main>
 
   <audio id="ttsAudio" preload="auto"></audio>
-  <script src="/static/voice_control.js?v=20270102_v8"></script>
+  <script src="/static/voice_control.js?v=20270102_v9"></script>
   <script>
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
@@ -616,6 +638,66 @@
       } catch (_) {}
     }
 
+    async function refreshWifiStatus() {
+      try {
+        const res = await fetch('/api/wifi/status');
+        const w = await res.json();
+        const badge = document.getElementById('wifiLiveBadge');
+        const info = document.getElementById('wifiInfoLine');
+        const ssidInp = document.getElementById('wifiSsidInput');
+        if (ssidInp && document.activeElement !== ssidInp && !ssidInp.value && (w.configured_ssid || w.ssid)) {
+          ssidInp.value = w.configured_ssid || w.ssid;
+        }
+        if (badge) {
+          const sig = w.signal_pct != null ? ` (${w.signal_pct}%)` : '';
+          badge.textContent = w.connected
+            ? `🟢 ${w.ssid || 'Connected'}${sig}`
+            : '🔄 Wi-Fi Reconnecting...';
+          badge.className = 'badge ' + (w.connected ? 'ok' : 'stop');
+        }
+        if (info) {
+          info.innerHTML =
+            `IP: <b>${escapeHtml(w.ip || '--')}</b> • ස්ථිර ලිපිනය: <b>${escapeHtml(w.mdns_url || 'https://waiter-robot.local:8443')}</b> • Watchdog: <b>${w.watchdog_active ? '1.5s ON ✓' : 'Ready'}</b>`;
+        }
+      } catch (_) {}
+    }
+
+    async function scanPhoneHotspots() {
+      const sel = document.getElementById('wifiScanSelect');
+      if (sel) sel.innerHTML = '<option value="">🔍 සොයමින්...</option>';
+      try {
+        const res = await fetch('/api/wifi/scan');
+        const d = await res.json();
+        const nets = d.networks || [];
+        if (sel) {
+          sel.innerHTML = '<option value="">🔍 අවට Wi-Fi තෝරන්න (' + nets.length + ')...</option>' +
+            nets.map((n) => `<option value="${escapeHtml(n.ssid)}">${n.in_use ? '🟢 ' : ''}${escapeHtml(n.ssid)} (${n.signal_pct}%)</option>`).join('');
+        }
+      } catch (_) {}
+    }
+
+    async function saveAndConnectHotspot() {
+      const ssid = (document.getElementById('wifiSsidInput').value || '').trim();
+      const password = (document.getElementById('wifiPassInput').value || '').trim();
+      if (!ssid) return alert('කරුණාකර ඔබගේ Phone Wi-Fi Hotspot නම (SSID) ඇතුළත් කරන්න.');
+      if (password && password.length < 8) return alert('Wi-Fi Password එක අවම වශයෙන් අකුරු/ඉලක්කම් 8ක් විය යුතුය.');
+      const badge = document.getElementById('wifiLiveBadge');
+      if (badge) badge.textContent = `⚡ Connecting to ${ssid}...`;
+      const res = await apiPost('/api/wifi/connect', { ssid, password });
+      if (res && res.ok) {
+        document.getElementById('wifiPassInput').value = '';
+        alert(`✅ Phone Hotspot "${ssid}" සුරැකුවා! සම්බන්ධතාව විසන්ධි වූ සැණින් තත්පර 1.5ක් ඇතුළත ස්වයංක්‍රීයව නැවත සම්බන්ධ වේ.`);
+      } else {
+        alert((res && res.error) || 'Wi-Fi සැකසීම අසාර්ථක විය.');
+      }
+      refreshWifiStatus();
+    }
+
+    async function reconnectWifiNow() {
+      await apiPost('/api/wifi/reconnect', {});
+      setTimeout(refreshWifiStatus, 1000);
+    }
+
     WaiterVoiceController.init({
       autoStart: false,
       buttonId: 'adminAutoVoiceBtn',
@@ -629,7 +711,9 @@
     });
 
     setInterval(refreshAdmin, 1100);
+    setInterval(refreshWifiStatus, 3500);
     refreshAdmin();
+    refreshWifiStatus();
   </script>
 </body>
 </html>

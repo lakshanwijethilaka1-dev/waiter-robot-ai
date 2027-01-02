@@ -344,14 +344,22 @@ void loop() {
     setDifferentialMotors(0, 0, "stop");
   }
 
-  // 2) 24/7 Wi-Fi Self-Healing Auto-Reconnect
-  if (now - lastWifiCheckMs >= 3500) {
+  // 2) 24/7 Ultra-Fast 1-Second Phone Hotspot Wi-Fi Self-Healing Auto-Reconnect
+  if (now - lastWifiCheckMs >= 1000) {
     lastWifiCheckMs = now;
     if (WiFi.status() != WL_CONNECTED) {
-      digitalWrite(PIN_LED, LOW);
+      digitalWrite(PIN_LED, !digitalRead(PIN_LED));
+      WiFi.setSleep(false);
       WiFi.reconnect();
     } else {
       digitalWrite(PIN_LED, HIGH);
+      // Auto-resolve waiter-robot.local via mDNS if Phone Hotspot assigned a new subnet IP!
+      if (WiFi.localIP()[0] != 0 && !piHostIp.startsWith(String(WiFi.localIP()[0]) + "." + String(WiFi.localIP()[1]) + "." + String(WiFi.localIP()[2]) + ".")) {
+        IPAddress mdnsPi = MDNS.queryHost("waiter-robot", 450);
+        if (mdnsPi != INADDR_NONE && mdnsPi[0] != 0) {
+          piHostIp = mdnsPi.toString();
+        }
+      }
     }
   }
 

@@ -721,6 +721,38 @@ async def api_esp32_command(request: Request):
     return {**res, "esp32": robot.motors.esp32.status()}
 
 
+@app.get("/api/wifi/status")
+async def api_wifi_status():
+    from hardware.wifi_manager import get_wifi_status
+
+    return await asyncio.to_thread(get_wifi_status)
+
+
+@app.get("/api/wifi/scan")
+async def api_wifi_scan():
+    from hardware.wifi_manager import scan_wifi_networks
+
+    nets = await asyncio.to_thread(scan_wifi_networks)
+    return {"ok": True, "networks": nets}
+
+
+@app.post("/api/wifi/connect")
+async def api_wifi_connect(request: Request):
+    from hardware.wifi_manager import configure_phone_hotspot
+
+    body = await request.json()
+    ssid = str(body.get("ssid") or "").strip()
+    password = str(body.get("password") or "").strip()
+    return await asyncio.to_thread(configure_phone_hotspot, ssid, password)
+
+
+@app.post("/api/wifi/reconnect")
+async def api_wifi_reconnect():
+    from hardware.wifi_manager import trigger_fast_reconnect
+
+    return await asyncio.to_thread(trigger_fast_reconnect)
+
+
 def ensure_self_signed_ssl(cert_path: Path = SSL_CERT_FILE, key_path: Path = SSL_KEY_FILE) -> bool:
     if cert_path.is_file() and key_path.is_file() and os.access(cert_path, os.R_OK) and os.access(key_path, os.R_OK):
         return True

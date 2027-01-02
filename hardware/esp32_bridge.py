@@ -669,10 +669,20 @@ class ESP32BridgeService:
         return None
 
     def _watchdog_loop(self) -> None:
-        """24/7 continuous loop: refreshes active motion commands, checks ESP32 health, and auto-reconnects."""
+        """24/7 continuous loop: refreshes active motion commands, detects Phone Hotspot IP changes, and auto-reconnects in <2s."""
         last_status_poll = 0.0
+        last_pi_ip = _get_pi_lan_ip()
         while self._running:
             now = time.monotonic()
+            cur_pi_ip = _get_pi_lan_ip()
+
+            # 0. Instant recovery if Phone Wi-Fi Hotspot restarted and assigned a new subnet/IP!
+            if cur_pi_ip != last_pi_ip:
+                logger.info("📡 Phone Hotspot IP changed (%s -> %s) — broadcasting & re-linking ESP32 immediately!", last_pi_ip, cur_pi_ip)
+                last_pi_ip = cur_pi_ip
+                self._last_subnet_scan_mono = now
+                self.discover_on_wifi_now(full_subnet=True)
+
             with self._lock:
                 ip = self.esp32_ip
                 active_cmd = self.last_cmd
@@ -688,32 +698,32 @@ class ESP32BridgeService:
                 else:
                     self._blast_udp_packet(f"{active_cmd}:{active_spd}", repeats=1)
 
-            # 2. Poll /api/v1/status every 2.0s when IP is known, or auto-discover on same Wi-Fi
-            if ip and (now - last_status_poll) >= 2.0:
+            # 2. Poll /api/v1/status every 1.4s when IP is known, or fast auto-discover on same Phone Hotspot Wi-Fi
+            if ip and (now - last_status_poll) >= 1.4:
                 last_status_poll = now
-                st = self._http_request("/api/v1/status", method="GET", timeout=0.75)
+                st = self._http_request("/api/v1/status", method="GET", timeout=0.65)
                 if isinstance(st, dict) and st.get("ok"):
                     self.ingest_telemetry(st, source_ip=ip)
                 else:
                     with self._lock:
                         self.consecutive_failures += 1
                         fails = self.consecutive_failures
-                        if (now - self.last_seen_mono) > 8.0:
+                        if (now - self.last_seen_mono) > 4.0:
                             self.connected = False
                             self.transport_mode = "wifi_reconnecting"
-                    # If ESP32 rebooted and router assigned a new DHCP IP on the same Wi-Fi, re-scan!
-                    if fails >= 4 and (now - self._last_subnet_scan_mono) >= 18.0:
+                    # Fast re-discovery within ~2.8s if Phone Hotspot dropped & reassigned ESP32 DHCP IP!
+                    if fails >= 2 and (now - self._last_subnet_scan_mono) >= 4.0:
                         self._last_subnet_scan_mono = now
                         self.discover_on_wifi_now(full_subnet=True)
             elif not ip:
-                full = (now - self._last_subnet_scan_mono) >= 20.0
+                full = (now - self._last_subnet_scan_mono) >= 5.0
                 if full:
                     self._last_subnet_scan_mono = now
                 self.discover_on_wifi_now(full_subnet=full)
-                time.sleep(2.0)
+                time.sleep(1.2)
                 continue
 
-            time.sleep(0.45)
+            time.sleep(0.40)
 
     def status(self) -> Dict[str, object]:
         with self._lock:

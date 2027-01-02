@@ -894,7 +894,7 @@
   <input type="hidden" id="camFacing" value="user" />
   <audio id="ttsAudio" preload="auto"></audio>
 
-  <script src="/static/voice_control.js?v=20270102_v8"></script>
+  <script src="/static/voice_control.js?v=20270102_v9"></script>
   <script>
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);
@@ -1282,11 +1282,26 @@
 
       apiPost('/api/camera_source', { source: 'phone_browser' }).catch(() => {});
 
-      try {
-        const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-        camWs = new WebSocket(`${wsProto}//${location.host}/ws/camera`);
-        camWs.binaryType = 'arraybuffer';
-      } catch (_) { camWs = null; }
+      function openCameraWs() {
+        if (!camStream) return;
+        try {
+          if (camWs && (camWs.readyState === WebSocket.OPEN || camWs.readyState === WebSocket.CONNECTING)) return;
+          const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+          const ws = new WebSocket(`${wsProto}//${location.host}/ws/camera`);
+          ws.binaryType = 'arraybuffer';
+          ws.onclose = () => {
+            if (camWs === ws) camWs = null;
+            if (camStream) setTimeout(openCameraWs, 1200);
+          };
+          ws.onerror = () => { try { ws.close(); } catch (_) {} };
+          camWs = ws;
+        } catch (_) {
+          camWs = null;
+          if (camStream) setTimeout(openCameraWs, 1500);
+        }
+      }
+      openCameraWs();
+      window.addEventListener('online', () => { openCameraWs(); pollRobotFaceTelemetry(); });
 
       const canvas = document.getElementById('captureCanvas');
       const ctx = canvas.getContext('2d');
@@ -1736,7 +1751,10 @@
           }
           lastSpeechSeq = t.speech.seq;
         }
-      } catch (_) {}
+      } catch (_) {
+        const amb = document.getElementById('ambientStatusText');
+        if (amb) amb.textContent = '🔄 Phone Wi-Fi නැවත සම්බන්ධ වෙමින්...';
+      }
     }
 
     loadCategorizedMenu();
