@@ -372,6 +372,12 @@ async def api_camera_frame(request: Request):
         "ok": True,
         "detections": robot.latest_detections,
         "fps": robot.fps,
+        "guest_detected": robot.guest_detected,
+        "guest_count": robot.guest_count if robot.guest_detected else 0,
+        "guest_x": robot.guest_x_norm,
+        "guest_y": robot.guest_y_norm,
+        "guest_box": robot.guest_box if robot.guest_detected else None,
+        "guest_shirt_color_si": robot.guest_shirt_color_si if robot.guest_detected else "",
         "recommend_torch": bool(robot.latest_scene_info.get("low_light", False)),
     }
 
@@ -575,7 +581,19 @@ async def ws_camera(ws: WebSocket):
         while True:
             data = await ws.receive_bytes()
             await asyncio.to_thread(robot.ingest_jpeg_frame, data)
-            await ws.send_json({"ok": True, "detections": len(robot.latest_detections)})
+            await ws.send_json(
+                {
+                    "ok": True,
+                    "detections": len(robot.latest_detections),
+                    "guest_detected": robot.guest_detected,
+                    "guest_count": robot.guest_count if robot.guest_detected else 0,
+                    "guest_x": robot.guest_x_norm,
+                    "guest_y": robot.guest_y_norm,
+                    "guest_box": robot.guest_box if robot.guest_detected else None,
+                    "guest_shirt_color_si": robot.guest_shirt_color_si if robot.guest_detected else "",
+                    "recommend_torch": bool(robot.latest_scene_info.get("low_light", False)),
+                }
+            )
     except WebSocketDisconnect:
         pass
     except Exception:

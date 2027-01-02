@@ -823,6 +823,37 @@ def test_admin_teaching_mode_menu_crud_photo_upload_and_pure_pronunciation(tmp_p
                     _os.environ.pop("GEMINI_API_KEY", None)
                 else:
                     _os.environ["GEMINI_API_KEY"] = prev_env_key
+
+            # 5. Live Camera Customer Vision Q&A + Multi-Turn Waiter Dialogue ("චිකන් කොත්තු තියෙනවද?" -> "හරි දෙකක් දාන්න")
+            assert "eyesBoxCanvas" in face_html
+            with robot._lock:
+                robot._last_real_frame_ts = _time.monotonic()
+                robot._last_guest_seen_ts = _time.monotonic()
+                robot.guest_detected = True
+                robot.guest_count = 2
+                robot.guest_x_norm = 0.0
+                robot.guest_shirt_color_si = "නිල්"
+
+            r_see = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "මාව පේනවද?", "surface": "robot_head"},
+            ).json()
+            assert "කැමරා ඇස්වලින්" in r_see["reply"] and "නිල්" in r_see["reply"]
+
+            r_q_food = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "චිකන් කොත්තු තියෙනවද?", "surface": "robot_head"},
+            ).json()
+            assert r_q_food["intent"] == "ASK_FOOD_INFO"
+            assert not r_q_food["cart_add"]
+
+            r_follow = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "හරි දෙකක් දාන්න", "surface": "robot_head"},
+            ).json()
+            assert r_follow["intent"] == "ADD_TO_CART"
+            assert r_follow["cart_add"][0]["id"] == "chicken_kottu"
+            assert r_follow["cart_add"][0]["qty"] == 2
     finally:
         if uploaded_disk_path and uploaded_disk_path.exists():
             uploaded_disk_path.unlink(missing_ok=True)

@@ -140,9 +140,15 @@ window.WaiterVoiceController = (function () {
       }
     } catch (_) {}
 
-    if (micCtx && micCtx.state === 'suspended') {
-      micCtx.resume().catch(() => {});
-    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!micCtx && AC) {
+        micCtx = new AC();
+      }
+      if (micCtx && micCtx.state === 'suspended') {
+        micCtx.resume().catch(() => {});
+      }
+    } catch (_) {}
   }
 
   function adjustVolume(delta) {
@@ -305,18 +311,19 @@ window.WaiterVoiceController = (function () {
     startVadLoop();
   }
 
-  async function attachExistingAudioStream(rawStream) {
-    if (!rawStream || !rawStream.getAudioTracks().length) return false;
+  async function attachExistingAudioStream(inputStream) {
+    if (!inputStream || !inputStream.getAudioTracks().length) return false;
+    const audioOnlyStream = new MediaStream(inputStream.getAudioTracks());
     stopFallbackWebSpeech();
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!micCtx && AC) micCtx = new AC();
     if (micCtx && micCtx.state === 'suspended') {
       try { await micCtx.resume(); } catch (_) {}
     }
-    buildBoostedMicGraph(rawStream);
+    buildBoostedMicGraph(audioOnlyStream);
     handsFree = true;
-    postSpeakMuteUntil = Date.now() + 500;
-    setStatus('🎙️ දුරකථන මයික් එක සජීවීව සක්‍රීයයි — ඕනෑම විධානයක් කෙලින්ම කතා කරන්න!', 'listening');
+    postSpeakMuteUntil = Date.now() + 260;
+    setStatus('🟢 සජීවී සංවාදය සක්‍රීයයි — කෙලින්ම කතා කරන්න!', 'listening');
     return true;
   }
 

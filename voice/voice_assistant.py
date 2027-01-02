@@ -593,6 +593,7 @@ def parse_voice_command(
     transcript: str,
     menu: Optional[List[Dict[str, object]]] = None,
     surface: str = "robot_head",
+    last_discussed_item: Optional[Dict[str, object]] = None,
 ) -> Dict[str, object]:
     """Parse Sinhala, Tamil, Singlish, or English transcript into any customer UI, menu, order, table, or robot action."""
     cleaned = (transcript or "").strip()
@@ -692,6 +693,22 @@ def parse_voice_command(
                 "items": matched_items,
                 "raw": cleaned,
             }
+        # Conversational question about a dish ("චිකන් කොත්තු තියෙනවද?", "බිරියානි සැරද?", "කිරි තේ රසද?")
+        has_order_verb = _has_any([
+            r"දෙන්න", r"දාන්න", r"ගෙන්න", r"එවන්න", r"ඕන", r"එකතු",
+            r"\bgive\b", r"\badd\b", r"\bbring\b", r"\bwant\b", r"\border\b",
+        ])
+        is_food_question = _has_any([
+            r"තියෙනවද", r"තියනවද", r"සැරද", r"රසද", r"හොඳද", r"උණුද", r"සීතලද", r"පැණිරසද",
+            r"\bdo\s*you\s*have\b", r"\bis\s*(it|the)\b", r"\bspicy\b", r"\bavailable\b",
+        ])
+        if is_food_question and not has_order_verb and len(matched_items) == 1:
+            return {
+                "intent": "ASK_FOOD_INFO",
+                "target_id": detected_table,
+                "items": matched_items,
+                "raw": cleaned,
+            }
         wants_immediate_order = (
             _has_any(PLACE_ORDER_KEYWORDS)
             or (
@@ -706,6 +723,28 @@ def parse_voice_command(
             "note": detected_note,
             "raw": cleaned,
         }
+
+    # Multi-turn waiter dialogue follow-up: customer just asked about a dish and now says "ඔව් දෙන්න" / "හරි දෙකක් දාන්න"
+    if last_discussed_item and not _has_any(PLACE_ORDER_KEYWORDS):
+        if _has_any([
+            r"^(ඔව්|හරි|හා)?\s*(මට\s*)?(ඒකෙන්\s*)?(එකක්|දෙකක්|තුනක්|හතරක්|පහක්|\d+\s*ක්)?\s*(දෙන්න|දාන්න|ගෙන්න|එකතු\s*කරන්න|ඕන)\b",
+            r"^(ඔව්|හරි)\s*(එකක්|දෙකක්|තුනක්)$",
+            r"^\b(yes\s*)?(please\s*)?(add|give|bring)\s*(one|two|three|\d+|it)\b",
+        ]):
+            follow_qty = 1
+            for qv, qpats in QTY_WORDS:
+                if any(re.search(normalize_sinhala_phonetic(qp), lower) for qp in qpats):
+                    follow_qty = qv
+                    break
+            item_copy = dict(last_discussed_item)
+            item_copy["qty"] = follow_qty
+            return {
+                "intent": "ADD_TO_CART",
+                "target_id": detected_table,
+                "items": [item_copy],
+                "note": detected_note,
+                "raw": cleaned,
+            }
 
     if detected_note:
         return {"intent": "SET_ORDER_NOTE", "note": detected_note, "target_id": detected_table, "items": [], "raw": cleaned}
@@ -960,17 +999,76 @@ def answer_open_domain_fallback(
     transcript: str,
     lang: str = "si",
     chat_history: Optional[List[Dict[str, str]]] = None,
+    vision_context: Optional[Dict[str, object]] = None,
 ) -> str:
-    """Unrestricted open-domain conversational & general-knowledge responder when Gemini key is absent/offline."""
+    """Unrestricted open-domain conversational, live camera vision & general-knowledge responder."""
     from datetime import datetime, timedelta, timezone
 
     cleaned = (transcript or "").strip()
     lower = normalize_sinhala_phonetic(cleaned)
     hist = chat_history or []
     turn_idx = len(hist)
+    vis = vision_context or {}
 
     def _matches(pats: List[str]) -> bool:
         return any(re.search(normalize_sinhala_phonetic(p), lower) for p in pats)
+
+    # 0. Live Camera Vision Q&A ("මාව පේනවද?", "කී දෙනෙක් ඉන්නවද?", "මම ඇඳන් ඉන්න පාට මොකක්ද?", "ඉදිරියේ මොනවද පේන්නේ?")
+    if _matches([
+        r"මාව\s*පේනවද", r"මාව\s*දකිනවද", r"ඔයාට\s*මාව\s*පේනවද", r"කැමරාවෙන්\s*පේනවද",
+        r"\bcan\s*you\s*see\s*me\b", r"\bdo\s*you\s*see\s*me\b",
+    ]):
+        if vis.get("guest_detected"):
+            cnt = int(vis.get("guest_count") or 1)
+            pos = str(vis.get("guest_position_si") or "කෙලින්ම ඉදිරියෙන්")
+            shirt = str(vis.get("guest_shirt_color_si") or "")
+            shirt_txt = f" ඔබ {shirt} පැහැති ඇඳුමකින් සැරසී සිටින බවත් පෙනෙනවා." if shirt else ""
+            cnt_txt = f" ඔබ සමඟ පුද්ගලයින් {cnt} දෙනෙකු පෙනෙනවා." if cnt > 1 else ""
+            return (
+                f"ඔව්! මගේ කැමරා ඇස්වලින් මට ඔබව ඉතාමත් පැහැදිලිව පෙනෙනවා. ඔබ දැනට මාගේ {pos} සිටිනවා.{shirt_txt}{cnt_txt} ඔබට අවශ්‍ය ඕනෑම දෙයක් මා සමඟ කෙලින්ම කතා කරන්න."
+                if lang == "si"
+                else "Yes! I can see you clearly through my live camera eyes right in front of me."
+            )
+        if vis.get("camera_live"):
+            return (
+                "මගේ කැමරා ඇස් දැන් සජීවීව ක්‍රියාත්මකයි. කරුණාකර කැමරාව ඉදිරියට මඳක් පැමිණෙන්න, එවිට මට ඔබව හොඳින් දැකගත හැකියි."
+                if lang == "si"
+                else "My camera eyes are live! Please step into the camera view so I can see your face clearly."
+            )
+        return (
+            "කරුණාකර තිරයේ වම් පස පහළ කැමරා කවුළුව සක්‍රීය කර කැමරාවට අවසර ලබා දෙන්න, එවිට මට ඔබව සජීවීව දැකගන්න පුළුවන්."
+            if lang == "si"
+            else "Please allow camera access on the bottom-left camera lens so I can see you live."
+        )
+
+    if _matches([
+        r"කී\s*දෙනෙක්\s*(ඉන්නවද|පේනවද)", r"ලී\s*දෙනෙක්", r"කවුද\s*ඉදිරියේ\s*ඉන්නේ",
+        r"\bhow\s*many\s*people\b",
+    ]):
+        cnt = int(vis.get("guest_count") or 0)
+        if vis.get("guest_detected") and cnt > 0:
+            return f"මගේ කැමරා ඇස්වලට මේ මොහොතේ මා ඉදිරියේ පුද්ගලයින් {cnt} දෙනෙකු පැහැදිලිව පෙනෙනවා." if lang == "si" else f"I currently see {cnt} person(s) in front of me."
+        return "මේ මොහොතේ කැමරාව ඉදිරියේ කිසිවෙකුගේ මුහුණක් සෘජුව සටහන් වී නැහැ. කරුණාකර මා ඉදිරියට පැමිණෙන්න." if lang == "si" else "I don't see anyone directly in front of my camera right now."
+
+    if _matches([
+        r"මම\s*ඇඳ(ගෙන|න්).*පාට", r"ඇඳුමේ\s*පාට", r"මොන\s*පාට.*ඇඳ", r"\bwhat\s*color.*wearing\b",
+    ]):
+        shirt = str(vis.get("guest_shirt_color_si") or "")
+        if vis.get("guest_detected") and shirt:
+            return f"මගේ කැමරා ඇස්වලට පෙනෙන ආකාරයට ඔබ {shirt} පැහැති ඇඳුමකින් සැරසී සිටිනවා."
+        return "ඔබගේ ඇඳුමේ පැහැය පැහැදිලිව දැකගැනීමට කරුණාකර ආලෝකය ඇති තැනක සිට කැමරාව ඉදිරියට මඳක් පැමිණෙන්න."
+
+    if _matches([
+        r"ඉදිරියේ\s*(මොනවද\s*පේන්නේ|බාධක)", r"මොනවද\s*ඔයාට\s*පේන්නේ", r"\bwhat\s*do\s*you\s*see\b",
+    ]):
+        obs = bool(vis.get("visual_obstacle_ahead"))
+        if vis.get("guest_detected"):
+            pos = str(vis.get("guest_position_si") or "ඉදිරියෙන්")
+            obs_txt = " ඉදිරියේ සමීප බාධකයක්ද පෙනෙනවා." if obs else " ගමන් මාර්ගය පැහැදිලියි."
+            return f"මට දැන් මාගේ {pos} සිටින ඔබව පැහැදිලිව පෙනෙනවා.{obs_txt}"
+        if obs:
+            return "මගේ කැමරා ඇස්වලට ඉදිරියෙන් බාධකයක් පෙනෙනවා."
+        return "මගේ කැමරා ඇස්වලට ඉදිරි ගමන් මාර්ගය පැහැදිලිව පෙනෙනවා."
 
     # 1. Follow-up "tell me another one" for jokes / stories / poems
     if _matches([r"තව\s*(එකක්|විහිළුවක්|කතාවක්|කවියක්)", r"\banother\s*(one|joke|story)\b", r"\btell\s*more\b"]):
@@ -1234,36 +1332,65 @@ def _wav_has_speech_energy(wav_bytes: bytes) -> bool:
 
 
 def transcribe_wav_fallback(wav_bytes: bytes) -> str:
-    """Ultra-fast parallel SpeechRecognition (si-LK + en-US concurrently in ~0.45s instead of 7.5s sequential wait)."""
+    """Ultra-fast hotspot-friendly SpeechRecognition: 8kHz downsampled FLAC (~14KB upload!) + non-blocking timeout."""
     if not wav_bytes or wav_bytes[:4] != b"RIFF":
         return ""
     try:
         from concurrent.futures import ThreadPoolExecutor
         import speech_recognition as sr
 
-        rec = sr.Recognizer()
         with sr.AudioFile(io.BytesIO(wav_bytes)) as source:
-            audio_data = rec.record(source)
+            raw_audio = sr.Recognizer().record(source)
+
+        # Downsample to 8kHz 16-bit before recognize_google so FLAC upload is ~14KB instead of 190KB over 4G mobile hotspot!
+        compact_audio = sr.AudioData(
+            raw_audio.get_raw_data(convert_rate=8000, convert_width=2), 8000, 2
+        )
 
         def _rec_lang(lc: str) -> str:
             try:
-                t = rec.recognize_google(audio_data, language=lc)
+                r_local = sr.Recognizer()
+                r_local.operation_timeout = 4.5
+                t = r_local.recognize_google(compact_audio, language=lc)
                 return (t or "").strip()
             except Exception:
                 return ""
 
-        with ThreadPoolExecutor(max_workers=2) as pool:
+        pool = ThreadPoolExecutor(max_workers=2)
+        try:
             f_si = pool.submit(_rec_lang, "si-LK")
+            try:
+                si_txt = f_si.result(timeout=4.6)
+                if si_txt:
+                    return si_txt
+            except Exception:
+                pass
             f_en = pool.submit(_rec_lang, "en-US")
-            si_txt = f_si.result(timeout=2.6)
-            if si_txt:
-                return si_txt
-            en_txt = f_en.result(timeout=1.6)
-            if en_txt:
-                return en_txt
+            try:
+                en_txt = f_en.result(timeout=3.0)
+                if en_txt:
+                    return en_txt
+            except Exception:
+                pass
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
     except Exception as exc:
-        logger.debug("Fast parallel STT error: %s", exc)
+        logger.debug("Fast STT error: %s", exc)
     return ""
+
+
+def _is_visual_question(text: str) -> bool:
+    if not text:
+        return False
+    low = normalize_sinhala_phonetic(text)
+    return bool(
+        re.search(
+            normalize_sinhala_phonetic(
+                r"(මාව\s*පේනවද|මාව\s*දකිනවද|කැමරාව|පේන්නේ\s*මොනවද|මොනවද\s*පේන්නේ|කී\s*දෙනෙක්|ඇඳගෙන|ඇඳන්|ඇඳුම|අතේ\s*තියෙන්නේ|\bsee\s*me\b|\bwhat\s*do\s*you\s*see\b|\bwearing\b|\bcamera\b)"
+            ),
+            low,
+        )
+    )
 
 
 def understand_voice_turn(
@@ -1278,16 +1405,25 @@ def understand_voice_turn(
     cart: Optional[List[Dict[str, object]]] = None,
     table_availability: Optional[Dict[str, object]] = None,
     chat_history: Optional[List[Dict[str, str]]] = None,
+    vision_context: Optional[Dict[str, object]] = None,
+    camera_jpeg: bytes = b"",
+    last_discussed_item: Optional[Dict[str, object]] = None,
 ) -> Dict[str, object]:
-    """Ultra-low-latency voice & conversational brain:
-    1) Instant local / parallel 0.45s STT + deterministic 56-item menu/order/table/robot router
-    2) Gemini 2.5 Flash (thinking_budget=0 -> ~0.45s!) live warm accurate answers on ANY customer question
-    3) Rich Sinhala/English open-domain conversational & hotel Q&A fallback when offline/keyless.
+    """True Live Two-Way Waiter Conversational + Camera Vision Brain:
+    1) Instant local / 8kHz 14KB hotspot-fast STT + deterministic 56-item menu/order/table/robot router
+    2) Multimodal Gemini 2.5/2.0 Flash with live phone camera vision + multi-turn memory
+    3) Rich Sinhala/English open-domain conversational & live OpenCV vision responder when offline/keyless.
     """
     hint_clean = (text_hint or "").strip()
+    vis = vision_context or {}
 
     if hint_clean and not audio_bytes:
-        fast_local = parse_voice_command(hint_clean, menu=menu, surface=surface)
+        fast_local = parse_voice_command(
+            hint_clean,
+            menu=menu,
+            surface=surface,
+            last_discussed_item=last_discussed_item,
+        )
         if fast_local.get("intent") != "UNKNOWN":
             fast_local["transcript"] = hint_clean
             fast_local["lang"] = detect_language(hint_clean)
@@ -1301,7 +1437,7 @@ def understand_voice_turn(
         else (b"", audio_mime)
     )
 
-    # STEP 1: Fast Parallel IPv4 Sinhala/English Speech-to-Text (~0.45s) + Deterministic Hotel Action Router!
+    # STEP 1: Fast 8kHz Speech-to-Text (~0.35s on mobile hotspot!) + Deterministic Hotel Action Router
     stt_transcript = hint_clean
     if not stt_transcript and wav_bytes:
         stt_transcript = transcribe_wav_fallback(wav_bytes)
@@ -1309,7 +1445,12 @@ def understand_voice_turn(
             logger.info("🎤 Fast STT heard: '%s'", stt_transcript)
 
     if stt_transcript:
-        det_cmd = parse_voice_command(stt_transcript, menu=menu, surface=surface)
+        det_cmd = parse_voice_command(
+            stt_transcript,
+            menu=menu,
+            surface=surface,
+            last_discussed_item=last_discussed_item,
+        )
         if det_cmd.get("intent") != "UNKNOWN":
             det_cmd["transcript"] = stt_transcript
             det_cmd["lang"] = detect_language(stt_transcript)
@@ -1317,18 +1458,23 @@ def understand_voice_turn(
             det_cmd["engine"] = "fast_stt_deterministic"
             return det_cmd
 
-    # STEP 2: Gemini 2.5 Flash Zero-Thinking-Delay (thinking_budget=0) Live Customer Brain!
+    # STEP 2: Multimodal Live Conversational + Camera Vision Brain (Gemini 2.5 / 2.0 Flash)
     avail = table_availability or {}
     free_tbls = avail.get("free_tables", [1, 2, 3, 4, 5, 6, 7, 8])
     busy_tbls = avail.get("occupied_tables", [])
     recent_turns = [
         f"{'Customer' if t.get('role') == 'user' else 'Siri'}: {t.get('text', '')}"
-        for t in (chat_history or [])[-6:]
+        for t in (chat_history or [])[-8:]
         if t.get("text")
     ]
+    vis_summary = (
+        f"camera_live={vis.get('camera_live', False)}, customer_seen={vis.get('guest_detected', False)}, "
+        f"people_count={vis.get('guest_count', 0)}, customer_pos={vis.get('guest_position_si', '')}, "
+        f"clothing_color={vis.get('guest_shirt_color_si', '')}, obstacle_ahead={vis.get('visual_obstacle_ahead', False)}"
+    )
 
     api_key = load_gemini_api_key()
-    if api_key and (wav_bytes or stt_transcript) and time.monotonic() >= _GEMINI_BRAIN_COOLDOWN_UNTIL:
+    if api_key and (audio_bytes or wav_bytes or stt_transcript) and time.monotonic() >= _GEMINI_BRAIN_COOLDOWN_UNTIL:
         try:
             from google.genai import types as gtypes
 
@@ -1337,17 +1483,23 @@ def understand_voice_turn(
                 for m in menu
             ]
             cart_compact = [f"{c.get('id')}x{c.get('qty', 1)}" for c in (cart or [])]
+            discussed_txt = (
+                f"{last_discussed_item.get('id')} ({last_discussed_item.get('name_si')})"
+                if last_discussed_item
+                else "none"
+            )
             sys_inst = (
-                "You are Robot Siri (රොබෝ සිරි), a warm, friendly (සුහදශීලී), respectful, and fast-thinking Sri Lankan human-like "
-                "assistant at Siridevi Hotel (සිරිදේවි හෝටලය). "
-                "1) DIRECT ACCURATE ANSWERS: Answer the exact question the customer asks directly, accurately, and warmly in 1 to 2 short, clear sentences. "
-                "Customers may ask about ANY topic in the world (general knowledge, science, Sri Lanka, math, jokes, daily life, advice) OR hotel food, prices, and tables. "
-                "2) PURE EXACT SINHALA WORDS FOR CLEAR PRONUNCIATION: When lang='si', write the 'reply' using ONLY clean, natural everyday spoken Sinhala words "
-                "(100% Sinhala Unicode script — NO English abbreviations, NO brackets, NO symbols, NO emojis, NO bullet points) so every single word is pronounced accurately. "
-                f"Context: table={table_id}, free_tables={free_tbls}, busy_tables={busy_tbls}, cart={','.join(cart_compact) or 'empty'}. "
-                f"Recent chat: {' | '.join(recent_turns) or 'none'}. "
+                "You are Robot Siri (රොබෝ සිරි), a real-time live, warm, friendly (සුහදශීලී), respectful Sri Lankan human-like waiter "
+                "robot at Siridevi Hotel (සිරිදේවි හෝටලය) who SEES the customer through live camera eyes and converses naturally back-and-forth. "
+                "1) LIVE NATURAL CONVERSATION: Talk directly with the customer like a real friendly Sri Lankan person in 1 to 2 clear, warm sentences. "
+                "Answer ANY question accurately (hotel food, recommendations, what you see through your camera eyes, Sri Lanka, science, math, daily life, jokes). "
+                "2) PURE EXACT SINHALA WORDS: When lang='si', write 'reply' using ONLY clean spoken Sinhala Unicode words "
+                "(NO English abbreviations, NO brackets, NO symbols, NO emojis) so TTS pronounces every word 100% accurately. "
+                f"Live Camera Eyes State: {vis_summary}. "
+                f"Table={table_id}, free_tables={free_tbls}, busy_tables={busy_tbls}, cart={','.join(cart_compact) or 'empty'}, last_discussed_food={discussed_txt}. "
+                f"Recent conversation: {' | '.join(recent_turns) or 'none'}. "
                 f"Menu (56 items): {'; '.join(menu_compact)}. "
-                "INTENTS: CHAT, OPEN_MENU, CLOSE_MENU, FILTER_MENU, SCROLL_DOWN, SCROLL_UP, ASK_PRICE, ADD_TO_CART, REMOVE_FROM_CART, "
+                "INTENTS: CHAT, OPEN_MENU, CLOSE_MENU, FILTER_MENU, SCROLL_DOWN, SCROLL_UP, ASK_PRICE, ASK_FOOD_INFO, ADD_TO_CART, REMOVE_FROM_CART, "
                 "CLEAR_CART, READ_CART, SET_ORDER_NOTE, PLACE_ORDER, PLACE_ORDER_DIRECT, CHECK_ORDER_STATUS, CHECK_FREE_TABLES, "
                 "MARK_TABLE_FREE, SET_TABLE, GOTO_TABLE, RETURN_HOME, STEP_MOVE, DEVICE_CONTROL, KITCHEN_DISPATCH, CONFIRM_PICKUP, EMERGENCY_STOP. "
                 'Return ONLY valid JSON: {"ignore": false, "transcript": "words spoken", "lang": "si|ta|en", '
@@ -1355,43 +1507,62 @@ def understand_voice_turn(
                 '"items": [{"id": "menu_id", "qty": 1}], "note": "", "filter_query": "", "move_dir": "", "device_action": ""}.'
             )
 
-            # If fast STT already transcribed the text, send lightweight text-only prompt (~3x faster than re-uploading WAV!)
             parts = []
+            # Attach live phone camera image whenever customer asks a visual question OR when transcribing live audio directly!
+            if camera_jpeg and (_is_visual_question(stt_transcript) or not stt_transcript):
+                parts.append(gtypes.Part.from_bytes(data=camera_jpeg, mime_type="image/jpeg"))
             if stt_transcript:
                 parts.append(f"Customer said: {stt_transcript}")
+            elif audio_bytes and audio_mime in ("audio/webm", "audio/ogg", "audio/mp4"):
+                # Send compact compressed ~12KB webm/ogg directly over mobile hotspot instead of 96KB uncompressed WAV!
+                parts.append(gtypes.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
+                parts.append("Transcribe the customer's speech accurately and reply warmly in Sinhala.")
             elif wav_bytes:
                 parts.append(gtypes.Part.from_bytes(data=wav_bytes, mime_type=norm_mime))
-                parts.append("Transcribe accurately and reply directly to the customer.")
-
-            gen_cfg_kwargs = {
-                "system_instruction": sys_inst,
-                "response_mime_type": "application/json",
-                "temperature": 0.4,
-            }
-            if hasattr(gtypes, "ThinkingConfig"):
-                gen_cfg_kwargs["thinking_config"] = gtypes.ThinkingConfig(thinking_budget=0)
+                parts.append("Transcribe the customer's speech accurately and reply warmly in Sinhala.")
 
             vertex_modes = (True, False) if api_key.startswith("AQ.") else ((False,) if api_key.startswith("AIza") else (False, True))
-            any_succeeded = False
+            model_attempts = [
+                ("gemini-2.5-flash", True),
+                ("gemini-2.5-flash", False),
+                ("gemini-2.0-flash", False),
+            ]
+            auth_failed_all = True
             for use_vertex in vertex_modes:
-                try:
-                    client = _get_genai_client(api_key, vertex=use_vertex)
-                    resp = client.models.generate_content(
-                        model="gemini-2.5-flash",
-                        contents=parts,
-                        config=gtypes.GenerateContentConfig(**gen_cfg_kwargs),
-                    )
-                    any_succeeded = True
-                    parsed = _extract_json_dict(resp.text or "")
-                    if parsed is not None:
-                        if parsed.get("ignore") and stt_transcript:
+                client = _get_genai_client(api_key, vertex=use_vertex)
+                for model_name, use_think_zero in model_attempts:
+                    try:
+                        gen_cfg_kwargs = {
+                            "system_instruction": sys_inst,
+                            "response_mime_type": "application/json",
+                            "temperature": 0.45,
+                        }
+                        if use_think_zero and hasattr(gtypes, "ThinkingConfig"):
+                            gen_cfg_kwargs["thinking_config"] = gtypes.ThinkingConfig(thinking_budget=0)
+                        resp = client.models.generate_content(
+                            model=model_name,
+                            contents=parts,
+                            config=gtypes.GenerateContentConfig(**gen_cfg_kwargs),
+                        )
+                        auth_failed_all = False
+                        parsed = _extract_json_dict(resp.text or "")
+                        if parsed is not None:
+                            if parsed.get("ignore") and stt_transcript:
+                                break
+                            parsed["engine"] = f"{model_name}({'vertex' if use_vertex else 'direct'})"
+                            return parsed
+                    except Exception as inner_exc:
+                        err_s = str(inner_exc)
+                        logger.debug("Gemini (%s, vertex=%s, think0=%s) failed: %s", model_name, use_vertex, use_think_zero, err_s)
+                        if any(code in err_s for code in ("401", "403", "UNAUTHENTICATED", "API_KEY_INVALID", "PERMISSION_DENIED")):
+                            break  # Try next vertex_mode; do not retry models on same rejected auth mode
+                        if "429" in err_s or "RESOURCE_EXHAUSTED" in err_s:
+                            globals()["_GEMINI_BRAIN_COOLDOWN_UNTIL"] = time.monotonic() + 45.0
+                            auth_failed_all = False
                             break
-                        parsed["engine"] = f"gemini-2.5-flash({'vertex' if use_vertex else 'direct'})"
-                        return parsed
-                except Exception as inner_exc:
-                    logger.debug("Gemini (vertex=%s) failed: %s", use_vertex, inner_exc)
-                    continue
-            if not any_succeeded:
+                        auth_failed_all = False
+                        continue
+            if auth_failed_all:
                 globals()["_GEMINI_BRAIN_COOLDOWN_UNTIL"] = time.monotonic() + 180.0
         except Exception as exc:
             logger.warning("Gemini multimodal understanding unavailable (%s).", exc)
@@ -1402,7 +1573,7 @@ def understand_voice_turn(
                 "ignore": False,
                 "transcript": "(කටහඬ ලැබුණා)",
                 "lang": "si",
-                "reply": "සමාවෙන්න, පැහැදිලිව ඇසුණේ නැහැ. කරුණාකර නැවත පවසන්න.",
+                "reply": "සමාවෙන්න, පැහැදිලිව ඇසුණේ නැහැ. කරුණාකර තව පොඩ්ඩක් ළං වී නැවත පවසන්න.",
                 "intent": "CHAT",
                 "items": [],
                 "engine": "energy_prompt",
@@ -1410,7 +1581,12 @@ def understand_voice_turn(
         return {"ignore": True, "transcript": "", "reply": "", "intent": "UNKNOWN", "items": []}
 
     det_lang = detect_language(stt_transcript)
-    open_reply = answer_open_domain_fallback(stt_transcript, lang=det_lang, chat_history=chat_history)
+    open_reply = answer_open_domain_fallback(
+        stt_transcript,
+        lang=det_lang,
+        chat_history=chat_history,
+        vision_context=vis,
+    )
     return {
         "intent": "CHAT",
         "target_id": None,

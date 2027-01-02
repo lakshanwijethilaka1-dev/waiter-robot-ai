@@ -91,6 +91,10 @@ class WaiterRobotController:
         self.auto_table_release_sec: float = 1800.0
         self.current_station_id: int = 0
         self.guest_detected: bool = False
+        self.guest_count: int = 0
+        self.guest_box: Optional[List[float]] = None
+        self.guest_shirt_color_si: str = ""
+        self.last_discussed_item: Optional[Dict[str, object]] = None
         self.guest_x_norm: float = 0.0  # -1.0 (left) .. 0.0 (center) .. +1.0 (right)
         self.guest_y_norm: float = 0.0  # -1.0 (up)   .. 0.0 (center) .. +1.0 (down)
         self._last_guest_seen_ts: float = 0.0
@@ -99,11 +103,16 @@ class WaiterRobotController:
         self._last_guest_greet_ts: float = 0.0
         self._last_low_batt_ts: float = 0.0
         self._face_cascade = None
+        self._profile_cascade = None
         try:
             cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
             fc = cv2.CascadeClassifier(cascade_path)
             if not fc.empty():
                 self._face_cascade = fc
+            prof_path = cv2.data.haarcascades + "haarcascade_profileface.xml"
+            pc = cv2.CascadeClassifier(prof_path)
+            if not pc.empty():
+                self._profile_cascade = pc
         except Exception:
             self._face_cascade = None
 
@@ -305,58 +314,118 @@ class WaiterRobotController:
         h, w = annotated.shape[:2]
         close_person_ahead = False
 
-        # Real-Time Customer & Forward Person Eye Detection (~5 Hz in ALL states — turns toward guests AND avoids people ahead!)
+        # Real-Time Customer & Forward Person Eye Detection (~6 Hz in ALL states — sees customers, tracks gaze, greets, and avoids people!)
         if (
             not is_simulated
             and self._face_cascade is not None
-            and (now - self._last_face_check_ts) >= 0.2
+            and (now - self._last_face_check_ts) >= 0.16
         ):
             self._last_face_check_ts = now
             try:
-                small_w = 180
-                small_h = max(100, int(h * (180.0 / max(1, w))))
-                gray_sm = cv2.cvtColor(cv2.resize(bgr, (small_w, small_h)), cv2.COLOR_BGR2GRAY)
+                small_w = 240
+                small_h = max(120, int(h * (240.0 / max(1, w))))
+                bgr_sm = cv2.resize(bgr, (small_w, small_h))
+                gray_sm = cv2.equalizeHist(cv2.cvtColor(bgr_sm, cv2.COLOR_BGR2GRAY))
                 faces = self._face_cascade.detectMultiScale(
-                    gray_sm, scaleFactor=1.18, minNeighbors=4, minSize=(20, 20)
+                    gray_sm, scaleFactor=1.12, minNeighbors=3, minSize=(20, 20)
                 )
+                if len(faces) == 0 and self._profile_cascade is not None:
+                    faces = self._profile_cascade.detectMultiScale(
+                        gray_sm, scaleFactor=1.15, minNeighbors=3, minSize=(22, 22)
+                    )
                 if len(faces) > 0:
                     fx, fy, fw, fh = max(faces, key=lambda b: b[2] * b[3])
                     gx = ((fx + fw * 0.5) / float(small_w) - 0.5) * 2.0
                     gy = ((fy + fh * 0.5) / float(small_h) - 0.5) * 2.0
                     face_width_ratio = fw / float(small_w)
-                    close_person_ahead = bool(face_width_ratio >= 0.29 and abs(gx) <= 0.55)
+                    close_person_ahead = bool(face_width_ratio >= 0.30 and abs(gx) <= 0.55)
+
+                    # Estimate customer shirt/clothing color below detected face for live visual conversation!
+                    shirt_si = ""
+                    ty0 = min(small_h - 4, int(fy + fh * 1.08))
+                    ty1 = min(small_h, int(fy + fh * 1.85))
+                    tx0 = max(0, int(fx - fw * 0.15))
+                    tx1 = min(small_w, int(fx + fw * 1.15))
+                    if ty1 - ty0 >= 6 and tx1 - tx0 >= 8:
+                        patch = bgr_sm[ty0:ty1, tx0:tx1]
+                        hsv_p = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
+                        mh, ms, mv = (
+                            float(np.median(hsv_p[:, :, 0])),
+                            float(np.median(hsv_p[:, :, 1])),
+                            float(np.median(hsv_p[:, :, 2])),
+                        )
+                        if mv < 48:
+                            shirt_si = "කළු"
+                        elif ms < 34 and mv > 175:
+                            shirt_si = "සුදු"
+                        elif ms < 38:
+                            shirt_si = "අළු"
+                        elif mh < 11 or mh >= 166:
+                            shirt_si = "රතු"
+                        elif mh < 24:
+                            shirt_si = "තැඹිලි"
+                        elif mh < 36:
+                            shirt_si = "කහ"
+                        elif mh < 86:
+                            shirt_si = "කොළ"
+                        elif mh < 132:
+                            shirt_si = "නිල්"
+                        elif mh < 155:
+                            shirt_si = "දම්"
+                        else:
+                            shirt_si = "රෝස"
+
                     sx = w / float(small_w)
                     sy = h / float(small_h)
-                    cv2.rectangle(
+                    bx0, by0, bx1, by1 = int(fx * sx), int(fy * sy), int((fx + fw) * sx), int((fy + fh) * sy)
+                    box_col = (0, 140, 255) if close_person_ahead else (90, 255, 80)
+                    cv2.rectangle(annotated, (bx0, by0), (bx1, by1), box_col, 2)
+                    cv2.putText(
                         annotated,
-                        (int(fx * sx), int(fy * sy)),
-                        (int((fx + fw) * sx), int((fy + fh) * sy)),
-                        (0, 140, 255) if close_person_ahead else (255, 229, 0),
+                        f"CUSTOMER ({len(faces)})",
+                        (bx0, max(46, by0 - 6)),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.48,
+                        box_col,
                         2,
+                        cv2.LINE_AA,
                     )
                     with self._lock:
+                        was_absent_sec = (now - self._last_guest_seen_ts) if self._last_guest_seen_ts > 0 else 999.0
                         self.guest_detected = True
-                        self.guest_x_norm = round(0.35 * self.guest_x_norm + 0.65 * gx, 3)
-                        self.guest_y_norm = round(0.35 * self.guest_y_norm + 0.65 * gy, 3)
+                        self.guest_count = int(len(faces))
+                        self.guest_box = [
+                            round(fx / float(small_w), 3),
+                            round(fy / float(small_h), 3),
+                            round(fw / float(small_w), 3),
+                            round(fh / float(small_h), 3),
+                        ]
+                        if shirt_si:
+                            self.guest_shirt_color_si = shirt_si
+                        self.guest_x_norm = round(0.30 * self.guest_x_norm + 0.70 * gx, 3)
+                        self.guest_y_norm = round(0.30 * self.guest_y_norm + 0.70 * gy, 3)
                         self._last_guest_seen_ts = now
                     if (
                         auto_on
                         and cur_state == RobotState.IDLE
-                        and (now - self._last_guest_greet_ts) >= 45.0
+                        and was_absent_sec >= 6.0
+                        and (now - self._last_guest_greet_ts) >= 35.0
                     ):
                         self._last_guest_greet_ts = now
                         avail = self.orders.get_table_availability()
                         rec = avail.get("recommended_table")
-                        free_part = f" මේස අංක {rec} නිදහස්ව තියෙනවා." if rec else ""
+                        free_part = f" මේස අංක {rec} නිදහස්ව තිබෙනවා." if rec else ""
                         self.announce(
-                            f"ආයුබෝවන්, සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා.{free_part} ඔබට අවශ්‍ය ආහාර හෝ ඕනෑම දෙයක් ගැන මාත් එක්ක කතා කරන්න.",
+                            f"ආයුබෝවන්! සිරිදේවි හෝටලයට ඔබව සාදරයෙන් පිළිගන්නවා.{free_part} මම ඔබව දකිනවා, කැමති ඕනෑම දෙයක් ගැන මා සමඟ කෙලින්ම කතා කරන්න.",
                             "Ayubowan! Welcome to Siridevi Hotel.",
                             tone="info",
                         )
                 else:
                     with self._lock:
-                        if (now - self._last_guest_seen_ts) > 1.6:
+                        if (now - self._last_guest_seen_ts) > 1.8:
                             self.guest_detected = False
+                            self.guest_count = 0
+                            self.guest_box = None
                             self.guest_x_norm = round(self.guest_x_norm * 0.65, 3)
                             self.guest_y_norm = round(self.guest_y_norm * 0.65, 3)
             except Exception:
@@ -620,6 +689,36 @@ class WaiterRobotController:
 
         active_orders = self.orders.list_orders(active_only=True)
         table_avail = self.orders.get_table_availability()
+
+        now_m = time.monotonic()
+        with self._lock:
+            cam_live = (self._last_real_frame_ts > 0) and ((now_m - self._last_real_frame_ts) <= 6.0)
+            g_seen = bool(self.guest_detected and (now_m - self._last_guest_seen_ts) <= 3.0)
+            g_cnt = int(self.guest_count) if g_seen else (1 if g_seen else 0)
+            gx_now = float(self.guest_x_norm)
+            pos_si = "කෙලින්ම ඉදිරියෙන්" if abs(gx_now) < 0.25 else ("වම් පසින්" if gx_now < 0 else "දකුණු පසින්")
+            vision_context = {
+                "camera_live": cam_live,
+                "guest_detected": g_seen,
+                "guest_count": max(1, g_cnt) if g_seen else 0,
+                "guest_position_si": pos_si,
+                "guest_shirt_color_si": self.guest_shirt_color_si if g_seen else "",
+                "visual_obstacle_ahead": bool(self.latest_scene_info.get("visual_obstacle_ahead", False)),
+                "low_light": bool(self.latest_scene_info.get("low_light", False)),
+            }
+            raw_bgr_snap = self.latest_raw_bgr if cam_live else None
+            prev_discussed = dict(self.last_discussed_item) if self.last_discussed_item else None
+
+        camera_jpeg = b""
+        if raw_bgr_snap is not None:
+            try:
+                sm_vis = cv2.resize(raw_bgr_snap, (320, 240))
+                ok_j, enc_j = cv2.imencode(".jpg", sm_vis, [int(cv2.IMWRITE_JPEG_QUALITY), 68])
+                if ok_j:
+                    camera_jpeg = enc_j.tobytes()
+            except Exception:
+                camera_jpeg = b""
+
         ai = understand_voice_turn(
             audio_bytes=audio_bytes,
             audio_mime=audio_mime,
@@ -632,6 +731,9 @@ class WaiterRobotController:
             cart=cart or [],
             table_availability=table_avail,
             chat_history=list(self.chat_history),
+            vision_context=vision_context,
+            camera_jpeg=camera_jpeg,
+            last_discussed_item=prev_discussed,
         )
         if ai.get("ignore"):
             return {"ok": True, "ignore": True}
@@ -645,7 +747,12 @@ class WaiterRobotController:
 
         # Deterministic Sinhala phonetic parser fallback so spoken menu/food/order/table commands NEVER miss
         det_fallback: Dict[str, object] = (
-            parse_voice_command(transcript, menu=self.orders.menu, surface=surface)
+            parse_voice_command(
+                transcript,
+                menu=self.orders.menu,
+                surface=surface,
+                last_discussed_item=prev_discussed,
+            )
             if transcript
             else {"intent": "UNKNOWN", "items": []}
         )
@@ -697,10 +804,12 @@ class WaiterRobotController:
                         "qty": max(1, int(raw_it.get("qty") or 1)),
                     }
                 )
-        if not resolved_items and transcript:
+        if not resolved_items and transcript and intent != "CHAT":
             resolved_items = match_spoken_menu_items(transcript, self.orders.menu)
         if resolved_items and intent not in (
             "ASK_PRICE",
+            "ASK_FOOD_INFO",
+            "CHAT",
             "REMOVE_FROM_CART",
             "PLACE_ORDER",
             "PLACE_ORDER_DIRECT",
@@ -904,8 +1013,20 @@ class WaiterRobotController:
             reply = "මෙනුවේ ඉහළ තිබෙන ආහාර කාණ්ඩ පෙන්වනවා."
 
         elif intent == "ASK_PRICE" and resolved_items:
+            with self._lock:
+                self.last_discussed_item = dict(resolved_items[0])
             price_parts = [f"{i['name_si']} එකක මිල රුපියල් {i['price_lkr']} යි" for i in resolved_items]
-            reply = ". ".join(price_parts) + ". ඔබට එය ඇණවුමට එක් කිරීමට අවශ්‍ය නම් ආහාරයේ නම සහ ගණන පවසන්න."
+            reply = ". ".join(price_parts) + ". ඔබට එය ඇණවුම් කිරීමට අවශ්‍යද?"
+
+        elif intent == "ASK_FOOD_INFO" and resolved_items:
+            with self._lock:
+                self.last_discussed_item = dict(resolved_items[0])
+            it0 = resolved_items[0]
+            if not reply:
+                reply = (
+                    f"ඔව්, අප සතුව ඉතාමත් ප්‍රණීත උණුසුම් {it0['name_si']} දැන් තිබෙනවා. "
+                    f"එකක මිල රුපියල් {it0['price_lkr']} යි. ඔබ කැමති පරිදි සැර අඩුවෙන් හෝ වැඩියෙන් සකසා දිය හැකියි. ඔබට එකක් ඇණවුම් කරන්නද?"
+                )
 
         elif intent == "SET_ORDER_NOTE" and order_note:
             ui_action = "SET_NOTE"
@@ -1578,6 +1699,9 @@ class WaiterRobotController:
                 "autonomous_mode": self.autonomous_mode,
                 "auto_kitchen_prep_sec": self.auto_kitchen_prep_sec,
                 "guest_detected": self.guest_detected,
+                "guest_count": self.guest_count if self.guest_detected else 0,
+                "guest_box": self.guest_box if self.guest_detected else None,
+                "guest_shirt_color_si": self.guest_shirt_color_si if self.guest_detected else "",
                 "guest_x": self.guest_x_norm,
                 "guest_y": self.guest_y_norm,
                 "target": target_meta,
