@@ -90,15 +90,38 @@ def analyze_scene_and_floor(
     else:
         visual_clearance_cm = 180.0
 
+    # Compute 9-column floor path profile to recognize the clearest walkable path center (-1.0 left .. +1.0 right)
+    n_cols = 9
+    col_w = max(1, rw // n_cols)
+    ref_luma = float(np.mean(ref_patch)) if ref_patch.size else brightness
+    col_weights: List[float] = []
+    for ci in range(n_cols):
+        cx0 = ci * col_w
+        cx1 = rw if ci == n_cols - 1 else (ci + 1) * col_w
+        c_edges = float(np.mean(roi_edges[:, cx0:cx1]))
+        c_luma_diff = abs(float(np.mean(roi_gray[:, cx0:cx1])) - ref_luma)
+        # Prefer columns matching floor luminance with low edge clutter and slight forward-center continuity prior
+        center_prior = 1.0 - 0.18 * abs((ci - 4) / 4.0)
+        score = max(0.05, (100.0 - c_edges * 2.3 - c_luma_diff * 0.45)) * center_prior
+        col_weights.append(score)
+
+    best_col = int(np.argmax(col_weights))
+    w_sum = sum(col_weights) or 1.0
+    weighted_col = sum(i * col_weights[i] for i in range(n_cols)) / w_sum
+    # Blend sharpest open lane (60%) + weighted corridor centroid (40%) into [-1.0, +1.0]
+    blended_col = 0.60 * best_col + 0.40 * weighted_col
+    path_center_x = round(float(max(-1.0, min(1.0, (blended_col - 4.0) / 4.0))), 3)
+
     # Positive bias -> right side has LESS clutter (safer to steer/bypass right)
     total_lr = left_clutter + right_clutter
     visual_free_bias = (left_clutter - right_clutter) / total_lr
-    preferred_dir = "right" if visual_free_bias >= 0.0 else "left"
+    preferred_dir = "right" if (visual_free_bias >= 0.0) else "left"
 
     return {
         "brightness": round(brightness, 1),
         "low_light": brightness < 55.0,
         "visual_free_bias": round(float(max(-1.0, min(1.0, visual_free_bias))), 3),
+        "path_center_x": path_center_x,
         "left_clear_pct": left_clear_pct,
         "center_clear_pct": center_clear_pct,
         "right_clear_pct": right_clear_pct,
@@ -110,18 +133,19 @@ def analyze_scene_and_floor(
 
 
 def annotate_vision_corridor(annotated: np.ndarray, scene: Dict[str, object]) -> None:
-    """Draw 3-zone camera eye corridor status (LEFT / CENTER / RIGHT) onto the OpenCV HUD frame."""
+    """Draw 3-zone camera eye corridor status (LEFT / CENTER / RIGHT) and live PATH steering arrow onto OpenCV HUD."""
     h, w = annotated.shape[:2]
     y1, y2 = int(h * 0.76), h - 6
     third = w // 3
+    blocked_center = bool(scene.get("visual_obstacle_ahead", False))
     zones = [
         ("L", 6, third - 4, float(scene.get("left_clear_pct", 100.0)), False),
         (
-            "CENTER",
+            "PATH",
             third + 2,
             2 * third - 2,
             float(scene.get("center_clear_pct", 100.0)),
-            bool(scene.get("visual_obstacle_ahead", False)),
+            blocked_center,
         ),
         ("R", 2 * third + 4, w - 6, float(scene.get("right_clear_pct", 100.0)), False),
     ]
@@ -138,3 +162,12 @@ def annotate_vision_corridor(annotated: np.ndarray, scene: Dict[str, object]) ->
             1,
             cv2.LINE_AA,
         )
+
+    # Draw live autonomous path steering vector arrow from robot center-bottom toward detected open floor path
+    px_norm = float(scene.get("path_center_x", 0.0))
+    if blocked_center:
+        px_norm = 0.68 if str(scene.get("preferred_dir", "right")) == "right" else -0.68
+    start_pt = (w // 2, h - 10)
+    end_pt = (int(w * 0.5 + px_norm * (w * 0.34)), int(h * 0.64))
+    arrow_col = (0, 165, 255) if blocked_center else (90, 255, 120)
+    cv2.arrowedLine(annotated, start_pt, end_pt, arrow_col, 2, tipLength=0.22)

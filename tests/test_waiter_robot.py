@@ -882,4 +882,83 @@ def test_admin_teaching_mode_menu_crud_photo_upload_and_pure_pronunciation(tmp_p
         robot.reset_to_idle()
 
 
+def test_autonomous_menu_order_decisions_path_cruise_bypass_and_diagnostics(tmp_path: Path):
+    """Verify:
+      1. /api/diagnostics reports live subsystems, and '/' renders visible camera vision lens + dual voice/touch movement controls without rigid example prompts.
+      2. Autonomous menu & order decision engine selects dishes within spoken budget & dietary preferences (e.g. 3 guests within Rs. 3000, mild kids dish) without scripted '... කියා පවසන්න' tutorials.
+      3. Voice & button 'path_cruise' follows walkable floor path_center_x AND actively steers around obstacles (PATH_BYPASS_TURN -> PATH_BYPASS_PASS -> PATH_CRUISING) instead of stopping dead.
+    """
+    prev_orders = robot.orders
+    try:
+        robot.orders = OrderManager(db_path=tmp_path / "autonomy_decision_orders.json")
+        robot.reset_to_idle()
 
+        with TestClient(app) as client:
+            # 1. Diagnostics & unscripted UI check
+            diag = client.get("/api/diagnostics").json()
+            assert diag["ok"] is True
+            assert diag["menu_count"] == 56
+            assert isinstance(diag["path_center_x"], float)
+
+            face_html = client.get("/").text
+            assert "motionPadFab" in face_html and "motionControlDrawer" in face_html
+            assert "pathCruiseTouchBtn" in face_html and "robot-eyes-lens" in face_html
+            assert "උදා:" not in face_html and "කියා පවසන්න" not in face_html
+
+            # 2. Autonomous culinary & order decision-making (party of 3 within Rs. 3000 budget)
+            r_budget = client.post(
+                "/api/voice_audio",
+                data={
+                    "text_hint": "අපි තුන් දෙනෙකුට රුපියල් 3000කට ඇතිවෙන්න ඔයාම හොඳ කෑමක් තෝරලා දාන්න",
+                    "surface": "robot_head",
+                    "table_id": "2",
+                },
+            ).json()
+            assert r_budget["ok"] is True
+            assert r_budget["intent"] == "ADD_TO_CART"
+            assert len(r_budget["cart_add"]) >= 1
+            menu_prices = {m["id"]: m["price_lkr"] for m in client.get("/api/menu").json()["menu"]}
+            chosen_total = sum(menu_prices[c["id"]] * c["qty"] for c in r_budget["cart_add"])
+            assert 0 < chosen_total <= 3000, f"Expected autonomous cart <= 3000 LKR, got {chosen_total}"
+            assert "කියා පවසන්න" not in r_budget["reply"]
+
+            # Autonomous mild / kid-friendly choice
+            r_kids = client.post(
+                "/api/voice_audio",
+                data={
+                    "text_hint": "සැර අඩු පොඩි ළමයෙකුට හොඳ කෑමක් ඔයාම තෝරලා දාන්න",
+                    "surface": "robot_head",
+                    "table_id": "2",
+                },
+            ).json()
+            assert r_kids["intent"] == "ADD_TO_CART"
+            assert len(r_kids["cart_add"]) >= 1
+            assert r_kids["order_note"] == "සැර අඩුවෙන්"
+            assert "කියා පවසන්න" not in r_kids["reply"]
+
+            # 3. Dual voice + button Path Cruise & Active Obstacle Bypass
+            # Clear floor frame with walkable path slightly to the right
+            clear_frame = np.full((360, 480, 3), 210, dtype=np.uint8)
+            robot.process_bgr_frame(clear_frame, is_simulated=False)
+            robot.ultrasonic.ingest_esp32_distances(center_cm=175, left_cm=160, right_cm=170)
+
+            r_vcruise = client.post(
+                "/api/voice_audio",
+                data={"text_hint": "පාර දිගේ යන්න", "surface": "robot_head"},
+            ).json()
+            assert r_vcruise["intent"] == "STEP_MOVE"
+            robot.step_control_once()
+            assert robot.latest_nav_info["action"] == "PATH_CRUISING"
+            assert robot.motors.left_speed > 0.15 and robot.motors.right_speed > 0.15
+
+            # Button trigger for path_cruise + obstacle ahead (center=18cm, left=38cm, right=155cm -> active RIGHT bypass turn!)
+            r_bcruise = client.post("/api/manual", json={"direction": "path_cruise", "speed": 0.50}).json()
+            assert r_bcruise["ok"] is True
+            robot.ultrasonic.ingest_esp32_distances(center_cm=18, left_cm=38, right_cm=155)
+            robot.step_control_once()
+            assert robot.latest_nav_info["action"] == "PATH_BYPASS_TURN"
+            assert str(robot.latest_nav_info["bypass_dir"]).upper() == "RIGHT"
+            assert robot.motors.left_speed > 0 and robot.motors.right_speed < 0
+    finally:
+        robot.orders = prev_orders
+        robot.reset_to_idle()

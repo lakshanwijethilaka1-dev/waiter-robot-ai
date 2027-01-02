@@ -166,6 +166,15 @@ SCROLL_UP_KEYWORDS = [
 
 STEP_MOVE_PATTERNS = [
     (
+        "path_cruise",
+        [
+            r"(පාර|මාර්ගය)\s*(දිගේ|බලාගෙන|හඳුනාගෙන|අඳුනගෙන)\s*(යන්න|ඇවිදින්න)?",
+            r"බාධක\s*(මග\s*හැර|මඟ\s*හැර|මග\s*ඇරලා|බේරලා)\s*(යන්න|ගමන්)?",
+            r"තනියම\s*(ඇවිදින්න|පාර\s*දිගේ\s*යන්න)",
+            r"\b(path\s*cruise|follow\s*path|avoid\s*obstacles|auto\s*cruise)\b",
+        ],
+    ),
+    (
         "forward_continuous",
         [
             r"දිගටම\s*(ඉදිරියට|ඉස්සරහට)\s*(යන්න|එන්න)?",
@@ -217,8 +226,11 @@ DEVICE_CONTROL_PATTERNS = [
     ("FRONT_CAMERA", [r"ඉදිරිපස\s*කැමරාව", r"මුහුණත\s*කැමරාව", r"\bfront\s*camera\b"]),
     ("REAR_CAMERA", [r"(පසුපස|පිටුපස|පිටිපස්සේ)\s*කැමරාව", r"\b(rear|back)\s*camera\b"]),
     ("FLIP_CAMERA", [r"කැමරාව\s*(හරවන්න|මාරු)", r"\bflip\s*camera\b", r"\bswitch\s*camera\b"]),
+    ("EXPAND_CAMERA", [r"කැමරා\s*(දසුන|රූපය)\s*(ලොකු|විශාල|පෙන්නන්න)", r"\b(show|expand)\s*camera\s*view\b"]),
     ("CAMERA_ON", [r"කැමරාව\s*(ඔන්|දාන්න|පටන්|සක්‍රීය)", r"\b(camera\s*on|start\s*camera|open\s*camera)\b"]),
     ("CAMERA_OFF", [r"කැමරාව\s*(ඕෆ්|වහන්න|නවත්වන්න)", r"\b(camera\s*off|stop\s*camera)\b"]),
+    ("SHOW_CONTROLS", [r"(චලන|ගමන්)\s*(පාලකය|බොත්තම්)\s*(පෙන්නන්න|අරින්න)", r"\b(show|open)\s*(controls|dpad)\b"]),
+    ("HIDE_CONTROLS", [r"(චලන|ගමන්)\s*(පාලකය|බොත්තම්)\s*(වහන්න|හංගන්න)", r"\b(hide|close)\s*(controls|dpad)\b"]),
     ("ESP32_TEST", [r"(මෝටර්|රෝද|esp\s*32|ඊ\s*එස්\s*පී).*පරීක්ෂා", r"\b(test\s*(motors?|esp32|wheels?))\b"]),
     ("ESP32_SCAN", [r"(esp\s*32|ඊ\s*එස්\s*පී).*(සම්බන්ධ|සොයන්න|ස්කෑන්)", r"\b(connect|scan|find)\s*esp32\b"]),
     ("VOL_UP", [r"හඬ\s*වැඩි\s*කරන්න", r"සද්දෙ\s*වැඩි", r"\bvolume\s*up\b", r"\blouder\b"]),
@@ -1176,9 +1188,9 @@ def answer_open_domain_fallback(
 
     if _matches([r"බඩගිනි", r"පිපාස", r"තිබහ", r"\bhungry\b", r"\bthirsty\b"]):
         return (
-            "ඔබට බඩගිනි හෝ පිපාසය ඇත්නම් අප සතුව උණුසුම් කොත්තු, ෆ්‍රයිඩ් රයිස්, බත් සහ කරි, ආප්ප සහ සිසිල් බීම වර්ග පනස් හයක්ම තිබෙනවා. කැමති ආහාරයක් හෝ මෙනු එක කියා පවසන්න."
+            "ඔබට බඩගිනි හෝ පිපාසය ඇත්නම් අප සතුව උණුසුම් කොත්තු, ෆ්‍රයිඩ් රයිස්, බත් සහ ව්‍යංජන, ආප්ප සහ සිසිල් බීම වර්ග පනස් හයක්ම තිබෙනවා. ඔබ කැමති රසයක් කියන්න, මම හොඳම ආහාරය තෝරා දෙන්නම්."
             if lang == "si"
-            else "We have 56 freshly prepared Sri Lankan dishes and cool drinks ready! Just name any dish you like or ask to open the menu."
+            else "We have 56 freshly prepared Sri Lankan dishes and cool drinks ready! Tell me what kind of meal you feel like having and I can pick the best dishes for you."
         )
 
     if _matches([r"හොඳයි", r"ලස්සනයි", r"සුපිරි", r"නියමයි", r"දක්ෂයි", r"\bgood\b", r"\bgreat\b", r"\bawesome\b", r"\bsmart\b"]):
@@ -1194,10 +1206,10 @@ def answer_open_domain_fallback(
         r"නිර්දේශ", r"\brecommend", r"\bbest\s*(food|dish)", r"\bspecial",
     ]):
         return (
-            "අපගේ සිරිදේවි හෝටලයේ විශේෂ චිකන් කොත්තු, සීෆුඩ් ෆ්‍රයිඩ් රයිස්, ස්පෙෂල් චිකන් බත් එක සහ උණුසුම් ආප්ප ඉතාමත් ජනප්‍රියයි. "
-            "ඊට අමතරව කිරි තේ හෝ සිසිල් බීමත් තිබෙනවා. ඔබ කැමති ආහාරයේ නම සහ ගණන පවසන්න."
+            "අපගේ සිරිදේවි හෝටලයේ විශේෂ චීස් කොත්තු, සීෆුඩ් ෆ්‍රයිඩ් රයිස්, ස්පෙෂල් චිකන් බත් එක සහ උණුසුම් ආප්ප අමුත්තන් අතර ඉතාමත් ජනප්‍රියයි. "
+            "ඊට ගැළපෙන සිසිල් දෙහි යුෂ හෝ උණුසුම් කිරි තේ එකකුත් මම ඔබ වෙනුවෙන් තෝරා දෙන්නද?"
             if lang == "si"
-            else "Our most popular dishes at Siridevi Hotel are Special Chicken Kottu, Seafood Fried Rice, Special Chicken Rice and Curry, and fresh Hoppers."
+            else "Our most loved dishes at Siridevi Hotel are Cheese Kottu, Seafood Fried Rice, Special Chicken Rice and Curry, and fresh Hoppers."
         )
 
     if _matches([r"එළවළු\s*විතරක්", r"වෙජිටේරියන්", r"මස්\s*මාළු\s*නැති", r"\bvegetarian\b", r"\bveg\s*food\b"]):
@@ -1223,7 +1235,7 @@ def answer_open_domain_fallback(
 
     if _matches([r"වතුර", r"ටිෂූ", r"හැන්දක්", r"ගෑරුප්පු", r"\bwater\b", r"\btissue", r"\bcutlery\b"]):
         return (
-            "හරි, ඔබගේ ඉල්ලීම අපගේ කාර්ය මණ්ඩලයට දැනුම් දෙනවා. තවත් ආහාර හෝ බීම අවශ්‍ය නම් මට පවසන්න."
+            "හරි, ඔබගේ ඉල්ලීම අපගේ කාර්ය මණ්ඩලයට දැනුම් දෙනවා. තවත් ආහාර හෝ බීම අවශ්‍ය නම් මට කියන්න."
             if lang == "si"
             else "Certainly, I am notifying our staff right away. Please let me know if you would like any food or drinks as well."
         )
@@ -1259,19 +1271,16 @@ def answer_open_domain_fallback(
     if wiki_ans:
         return wiki_ans
 
-    # 9. Natural, warm, concise conversational reply (NEVER parrots raw input awkwardly!)
+    # 9. Natural, warm, concise conversational reply (zero robotic script examples!)
     if lang == "si":
         if "?" in cleaned or _matches([r"කියන්න", r"මොකක්ද", r"කවුද", r"කොහොමද", r"ඇයි", r"කොහෙද", r"පුළුවන්ද"]):
-            return (
-                "ඔබ ඇසූ දෙයට බොහොම ස්තූතියි. ඒ ගැන තව පොඩ්ඩක් පැහැදිලිව කිව්වොත් මට නිවැරදිම පිළිතුර ලබා දෙන්න පුළුවන්. "
-                "ඕනෑම ප්‍රශ්නයක් හෝ ආහාර ඇණවුමක් නිදහසේ පවසන්න."
-            )
-        return "බොහොම හොඳයි, මම ඉතා සුහදව ඔබට සවන් දෙනවා. ඔබට දැනගැනීමට අවශ්‍ය ඕනෑම දෙයක් හෝ ආහාර ඇණවුමක් නිදහසේ පවසන්න."
-    return "I am listening warmly—feel free to ask me any question clearly or tell me what you would like to order."
+            return "ඔබ ඇසූ කාරණය ගැන තව පොඩ්ඩක් විස්තර කළොත් මට හරියටම උදව් කරන්න පුළුවන්. මම සාවධානව ඔබට සවන් දෙනවා."
+        return "බොහොම සතුටුයි, මම සාවධානව ඔබට සවන් දෙනවා. ඔබගේ අදහස හෝ අවශ්‍යතාවය නිදහසේ කියන්න."
+    return "I am listening attentively—feel free to share what is on your mind or tell me what you feel like having."
 
 
 # ------------------------------------------------------------------
-# Gemini 2.5 Flash Audio Understanding + Fast Parallel SpeechRecognition
+# Gemini 2.5 Flash Audio Understanding + Autonomous Culinary Decision Brain
 # ------------------------------------------------------------------
 _GENAI_CLIENTS: Dict[str, object] = {}
 
@@ -1342,7 +1351,6 @@ def transcribe_wav_fallback(wav_bytes: bytes) -> str:
         with sr.AudioFile(io.BytesIO(wav_bytes)) as source:
             raw_audio = sr.Recognizer().record(source)
 
-        # Downsample to 8kHz 16-bit before recognize_google so FLAC upload is ~14KB instead of 190KB over 4G mobile hotspot!
         compact_audio = sr.AudioData(
             raw_audio.get_raw_data(convert_rate=8000, convert_width=2), 8000, 2
         )
@@ -1393,6 +1401,263 @@ def _is_visual_question(text: str) -> bool:
     )
 
 
+def _is_autonomous_decision_query(text: str) -> bool:
+    """Detect when a customer asks Robot Siri to think, recommend, pair, budget, or autonomously choose food/orders."""
+    if not text:
+        return False
+    low = normalize_sinhala_phonetic(text)
+    return bool(
+        re.search(
+            normalize_sinhala_phonetic(
+                r"(ඔයාම|ඔයා\s*කැමති|තෝරලා|තෝරා\s*දෙන්න|තීරණය\s*කර|ගැළපෙන|ගැලපෙන|හොඳ\s*(කෑමක්|බීමක්|ආහාරයක්|දෙයක්)|"
+                r"දෙනෙකුට|දෙන්නෙකුට|ළමයෙකුට|ළමයි|බබාට|සැහැල්ලු\s*(කෑම|දෙයක්)|රෑට\s*කන්න|දවල්ට\s*කන්න|උදේට\s*කන්න|"
+                r"එක්ක\s*බොන්න|බජට්|දාහකට|දෙදාහකට|තුන්දාහකට|\byou\s*(choose|decide|pick)\b|\brecommend\s*and\s*add\b|\bbudget\b|\bfor\s*(kids|children)\b)"
+            ),
+            low,
+        )
+    )
+
+
+def decide_autonomous_menu_and_order(
+    transcript: str,
+    menu: List[Dict[str, object]],
+    table_id: int = 1,
+    cart: Optional[List[Dict[str, object]]] = None,
+    table_availability: Optional[Dict[str, object]] = None,
+    vision_context: Optional[Dict[str, object]] = None,
+    last_discussed_item: Optional[Dict[str, object]] = None,
+    lang: str = "si",
+) -> Optional[Dict[str, object]]:
+    """Autonomous Culinary & Order Decision Engine:
+    Evaluates party size, budget, time of day, dietary/spice needs, drink pairings, and free tables
+    to make real autonomous food & order decisions without rigid canned templates.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    if not transcript or not menu or not _is_autonomous_decision_query(transcript):
+        return None
+
+    low = normalize_sinhala_phonetic(transcript)
+    by_id = {str(m["id"]): m for m in menu if m.get("available", True) is not False}
+    if not by_id:
+        return None
+
+    def _pick(candidates: List[str]) -> Optional[Dict[str, object]]:
+        for cid in candidates:
+            if cid in by_id:
+                return by_id[cid]
+        return next(iter(by_id.values()), None)
+
+    # 1. Determine party count from speech ("දෙන්නෙකුට"=2, "තුන් දෙනෙකුට"=3...) or live camera guest_count
+    party = 1
+    party_pats = [
+        (6, [r"හය\s*දෙන", r"6\s*දෙන"]),
+        (5, [r"පස්\s*දෙන", r"5\s*දෙන"]),
+        (4, [r"හතර\s*දෙන", r"4\s*දෙන"]),
+        (3, [r"තුන්\s*දෙන", r"3\s*දෙන"]),
+        (2, [r"දෙන්නෙකුට", r"දෙදෙන", r"දෙන්නට", r"2\s*දෙන", r"\btwo\s*people\b"]),
+    ]
+    for p_cnt, pats in party_pats:
+        if any(re.search(normalize_sinhala_phonetic(p), low) for p in pats):
+            party = p_cnt
+            break
+    else:
+        vis_cnt = int((vision_context or {}).get("guest_count") or 0)
+        if vis_cnt >= 2 and re.search(normalize_sinhala_phonetic(r"(අපිට|අපි\s*ඔක්කොටම)"), low):
+            party = min(6, vis_cnt)
+
+    # 2. Determine budget constraint if spoken ("රුපියල් 2500", "තුන්දාහකට", "දෙදාහකට", "දාහකට")
+    budget: Optional[int] = None
+    if re.search(normalize_sinhala_phonetic(r"තුන්\s*දාහ"), low):
+        budget = 3000
+    elif re.search(normalize_sinhala_phonetic(r"දෙ\s*දාහ"), low):
+        budget = 2000
+    elif re.search(normalize_sinhala_phonetic(r"දාහකට|රුපියල්\s*දාහ"), low):
+        budget = 1000
+    else:
+        m_b = re.search(r"(?:රුපියල්|rs\.?|බජට්)?\s*(\d{3,5})\s*(?:කට|ක්\s*ඇතුළත|ට\s*අඩු)?", low)
+        if m_b and int(m_b.group(1)) >= 300:
+            budget = int(m_b.group(1))
+
+    # 3. Determine explicit table or autonomously choose free table if table is busy
+    avail = table_availability or {}
+    free_tables = list(avail.get("free_tables") or [1, 2, 3, 4, 5, 6, 7, 8])
+    chosen_table: Optional[int] = None
+    for t_num, t_pats in TABLE_NUMBER_PATTERNS:
+        if any(re.search(normalize_sinhala_phonetic(tp), low) for tp in t_pats) and re.search(
+            normalize_sinhala_phonetic(r"(මේස|ටේබල්|\btable\b)"), low
+        ):
+            chosen_table = t_num
+            break
+    if chosen_table is None and table_id not in free_tables and free_tables:
+        chosen_table = int(free_tables[0])
+
+    # 4. Evaluate culinary context: pairing, kids/mild, vegetarian, light meal, or signature chef selection
+    sl_hour = datetime.now(timezone(timedelta(hours=5, minutes=30))).hour
+    explicit_named = match_spoken_menu_items(transcript, menu)
+    wants_drink_only = bool(
+        re.search(normalize_sinhala_phonetic(r"(බොන්න|බීමක්)"), low)
+        and not re.search(normalize_sinhala_phonetic(r"(කෑමයි\s*බීමයි|කන්න)"), low)
+    )
+    is_kids_or_mild = bool(re.search(normalize_sinhala_phonetic(r"(ළමයෙකුට|ළමයි|බබා|සැර\s*අඩු|\bkids?\b|\bmild\b)"), low))
+    is_veg = bool(re.search(normalize_sinhala_phonetic(r"(නිර්මාංශ|එළවළු\s*විතරක්|මස්\s*මාළු\s*නැති|\bveg)"), low))
+    is_light = bool(re.search(normalize_sinhala_phonetic(r"(සැහැල්ලු|පොඩි\s*කෑමක්|\blight\b)"), low))
+    wants_drink_too = bool(re.search(normalize_sinhala_phonetic(r"(බීම|බොන්න)"), low)) or (budget is not None and budget >= party * 950)
+
+    selected: List[Dict[str, object]] = []
+    note = "සැර අඩුවෙන්" if is_kids_or_mild else ""
+    reason_si = ""
+
+    if explicit_named and wants_drink_only:
+        # Customer named a dish ("චිකන් කොත්තු එක්ක බොන්න හොඳ බීමක් ඔයාම තෝරලා දෙකම දාන්න") or asked for a drink pairing
+        add_both = bool(re.search(normalize_sinhala_phonetic(r"(දෙකම|එක්කම)"), low))
+        base_dish = explicit_named[0]
+        base_cat = str(by_id.get(str(base_dish["id"]), {}).get("category") or "")
+        drink = _pick(["dehi_juice", "faluda", "mango_juice"] if base_cat in ("Kottu", "Fried Rice", "Rice & Curry") else ["kiri_tea", "iced_coffee", "dehi_juice"])
+        if add_both:
+            selected.append({"id": base_dish["id"], "qty": int(base_dish.get("qty") or party)})
+        if drink:
+            selected.append({"id": drink["id"], "qty": int(base_dish.get("qty") or party)})
+            reason_si = f"{base_dish['name_si']} සමඟ රසය තවත් වැඩි කරගැනීමට සිසිල් {drink['name_si']} ඉතා හොඳින් ගැළපෙනවා"
+    elif wants_drink_only:
+        ref_id = str((cart[-1]["id"] if cart else (last_discussed_item or {}).get("id")) or "")
+        ref_cat = str(by_id.get(ref_id, {}).get("category") or "")
+        drink = _pick(["faluda", "dehi_juice", "orange_juice"] if ref_cat in ("Kottu", "Fried Rice", "Rice & Curry") else ["kiri_tea", "iced_coffee", "faluda"])
+        if drink:
+            selected.append({"id": drink["id"], "qty": party})
+            reason_si = f"මේ අවස්ථාවට {drink['name_si']} ඉතාමත් ප්‍රබෝධමත් තේරීමක්"
+    elif is_kids_or_mild:
+        main_it = _pick(["egg_fried_rice", "cheese_kottu", "idi_appa"])
+        drink = _pick(["faluda", "milo", "mango_juice"]) if wants_drink_too else None
+        if main_it:
+            selected.append({"id": main_it["id"], "qty": party})
+        if drink:
+            selected.append({"id": drink["id"], "qty": party})
+        reason_si = "සැර අඩුවෙන් සහ රසවත් ලෙස ආහාරයට ගැනීමට මෙය ඉතාමත් සුදුසුයි"
+    elif is_veg:
+        main_it = _pick(["elawalu_bath", "masala_those", "vegetable_kottu", "vegetable_fried_rice"])
+        drink = _pick(["dehi_juice", "kiri_tea"]) if wants_drink_too else None
+        if main_it:
+            selected.append({"id": main_it["id"], "qty": party})
+        if drink:
+            selected.append({"id": drink["id"], "qty": party})
+        reason_si = "පිරිසිදු නැවුම් නිර්මාංශ ආහාර වේලක් ලෙස මම මෙය තෝරා ගත්තා"
+    elif is_light or (5 <= sl_hour < 10):
+        main_it = _pick(["biththara_appa", "idi_appa", "masala_those", "appa"])
+        drink = _pick(["kiri_tea", "tea"])
+        if main_it:
+            qty_use = party * 2 if main_it["id"] in ("appa", "biththara_appa") else party
+            selected.append({"id": main_it["id"], "qty": qty_use})
+        if drink:
+            selected.append({"id": drink["id"], "qty": party})
+        reason_si = "සැහැල්ලු සහ උණුසුම් ආහාර වේලකට මෙය කදිම ගැළපීමක්"
+    else:
+        if 10 <= sl_hour < 16:
+            main_it = _pick(["chicken_bath", "chicken_fried_rice", "seafood_fried_rice", "chicken_kottu"])
+        else:
+            main_it = _pick(["cheese_kottu", "chicken_kottu", "seafood_fried_rice", "chicken_fried_rice"])
+        drink = _pick(["dehi_juice", "faluda", "kiri_tea"]) if wants_drink_too else None
+        if main_it:
+            selected.append({"id": main_it["id"], "qty": party})
+        if drink:
+            selected.append({"id": drink["id"], "qty": party})
+        reason_si = "සිරිදේවි හෝටලයේ වැඩිම අමුත්තන් පිරිසක් ප්‍රිය කරන ප්‍රණීත තේරීමක් ලෙස මම මෙය තීරණය කළා"
+
+    # 5. Enforce budget cap autonomously if customer specified a budget!
+    def _calc_total(items_list: List[Dict[str, object]]) -> int:
+        return sum(int(by_id[str(x["id"])]["price_lkr"]) * int(x["qty"]) for x in items_list if str(x["id"]) in by_id)
+
+    if budget is not None and _calc_total(selected) > budget:
+        # Drop drink first if over budget; if still over budget, pick best main dish fitting budget / party
+        if len(selected) > 1:
+            selected = [selected[0]]
+        if _calc_total(selected) > budget:
+            affordable = sorted(
+                [m for m in by_id.values() if m.get("category") != "Drinks" and int(m["price_lkr"]) * party <= budget],
+                key=lambda m: int(m["price_lkr"]),
+                reverse=True,
+            )
+            if affordable:
+                selected = [{"id": affordable[0]["id"], "qty": party}]
+                rem = budget - _calc_total(selected)
+                aff_drinks = [
+                    m for m in by_id.values() if m.get("category") == "Drinks" and int(m["price_lkr"]) * party <= rem
+                ]
+                if aff_drinks and wants_drink_too:
+                    selected.append({"id": aff_drinks[0]["id"], "qty": party})
+
+    if not selected:
+        return None
+
+    resolved_out = [
+        {
+            "id": str(by_id[str(s["id"])]["id"]),
+            "name_si": str(by_id[str(s["id"])]["name_si"]),
+            "name_en": str(by_id[str(s["id"])]["name_en"]),
+            "price_lkr": int(by_id[str(s["id"])]["price_lkr"]),
+            "qty": int(s["qty"]),
+        }
+        for s in selected
+        if str(s["id"]) in by_id
+    ]
+    total_lkr = sum(int(i["price_lkr"]) * int(i["qty"]) for i in resolved_out)
+    desc_si = " සහ ".join(f"{i['name_si']} {i['qty']}ක්" for i in resolved_out)
+
+    wants_action = bool(
+        re.search(
+            normalize_sinhala_phonetic(r"(දාන්න|දෙන්න|ගෙන්න|එකතු|ඕඩර්|ඇණවුම්|යවන්න|\badd\b|\border\b|\bbring\b)"),
+            low,
+        )
+    )
+    wants_direct_send = bool(
+        re.search(
+            normalize_sinhala_phonetic(r"(කුස්සියට\s*යවන්න|කෙලින්ම\s*(යවන්න|දාන්න)|ඕඩර්\s*එක\s*යවන්න|\bsend\s*order\b)"),
+            low,
+        )
+    )
+
+    if wants_action:
+        intent_out = "PLACE_ORDER_DIRECT" if wants_direct_send else "ADD_TO_CART"
+        if intent_out == "PLACE_ORDER_DIRECT":
+            tbl_use = chosen_table or table_id
+            reply_si = (
+                f"{reason_si}. ඒ අනුව මේස අංක {tbl_use} සඳහා {desc_si} මම තෝරාගෙන කෙලින්ම මුළුතැන්ගෙයට යොමු කළා. "
+                f"මුළු මුදල රුපියල් {total_lkr} යි."
+            )
+        else:
+            reply_si = (
+                f"{reason_si}. මම ඔබ වෙනුවෙන් {desc_si} තෝරාගෙන ඇණවුමට එක් කළා. "
+                f"මුළු මුදල රුපියල් {total_lkr} යි. මෙය මුළුතැන්ගෙයට යොමු කරන්නද?"
+            )
+        return {
+            "ignore": False,
+            "transcript": transcript,
+            "lang": lang,
+            "intent": intent_out,
+            "table_id": chosen_table,
+            "target_id": chosen_table,
+            "items": resolved_out,
+            "note": note,
+            "reply": reply_si,
+            "engine": "autonomous_culinary_ai",
+        }
+
+    # Consultative recommendation (not yet ordered — sets suggested_item so "හරි දාන්න" adds it immediately!)
+    reply_si = f"{reason_si}. මගේ නිර්දේශය {desc_si}, මුළු මුදල රුපියල් {total_lkr} යි. මම එය ඔබගේ ඇණවුමට එක් කරන්නද?"
+    return {
+        "ignore": False,
+        "transcript": transcript,
+        "lang": lang,
+        "intent": "ASK_FOOD_INFO",
+        "table_id": chosen_table,
+        "target_id": chosen_table,
+        "items": [resolved_out[0]],
+        "note": note,
+        "reply": reply_si,
+        "engine": "autonomous_culinary_ai",
+    }
+
+
 def understand_voice_turn(
     audio_bytes: Optional[bytes],
     audio_mime: str,
@@ -1409,15 +1674,11 @@ def understand_voice_turn(
     camera_jpeg: bytes = b"",
     last_discussed_item: Optional[Dict[str, object]] = None,
 ) -> Dict[str, object]:
-    """True Live Two-Way Waiter Conversational + Camera Vision Brain:
-    1) Instant local / 8kHz 14KB hotspot-fast STT + deterministic 56-item menu/order/table/robot router
-    2) Multimodal Gemini 2.5/2.0 Flash with live phone camera vision + multi-turn memory
-    3) Rich Sinhala/English open-domain conversational & live OpenCV vision responder when offline/keyless.
-    """
+    """True Live Two-Way Waiter Conversational + Camera Vision + Autonomous Menu/Order Decision Brain."""
     hint_clean = (text_hint or "").strip()
     vis = vision_context or {}
 
-    if hint_clean and not audio_bytes:
+    if hint_clean and not audio_bytes and not _is_autonomous_decision_query(hint_clean):
         fast_local = parse_voice_command(
             hint_clean,
             menu=menu,
@@ -1437,14 +1698,15 @@ def understand_voice_turn(
         else (b"", audio_mime)
     )
 
-    # STEP 1: Fast 8kHz Speech-to-Text (~0.35s on mobile hotspot!) + Deterministic Hotel Action Router
+    # STEP 1: Fast 8kHz Speech-to-Text (~0.35s on mobile hotspot!)
     stt_transcript = hint_clean
     if not stt_transcript and wav_bytes:
         stt_transcript = transcribe_wav_fallback(wav_bytes)
         if stt_transcript:
             logger.info("🎤 Fast STT heard: '%s'", stt_transcript)
 
-    if stt_transcript:
+    is_consultative = _is_autonomous_decision_query(stt_transcript)
+    if stt_transcript and not is_consultative:
         det_cmd = parse_voice_command(
             stt_transcript,
             menu=menu,
@@ -1458,7 +1720,7 @@ def understand_voice_turn(
             det_cmd["engine"] = "fast_stt_deterministic"
             return det_cmd
 
-    # STEP 2: Multimodal Live Conversational + Camera Vision Brain (Gemini 2.5 / 2.0 Flash)
+    # STEP 2: Multimodal Live Conversational + Autonomous Menu/Order Decision Brain (Gemini 2.5 / 2.0 Flash)
     avail = table_availability or {}
     free_tbls = avail.get("free_tables", [1, 2, 3, 4, 5, 6, 7, 8])
     busy_tbls = avail.get("occupied_tables", [])
@@ -1479,7 +1741,7 @@ def understand_voice_turn(
             from google.genai import types as gtypes
 
             menu_compact = [
-                f"{m['id']}:{m['name_si']}=රුපියල් {m['price_lkr']}"
+                f"{m['id']}:{m['name_si']}({m.get('category','')})=රුපියල් {m['price_lkr']}"
                 for m in menu
             ]
             cart_compact = [f"{c.get('id')}x{c.get('qty', 1)}" for c in (cart or [])]
@@ -1489,12 +1751,14 @@ def understand_voice_turn(
                 else "none"
             )
             sys_inst = (
-                "You are Robot Siri (රොබෝ සිරි), a real-time live, warm, friendly (සුහදශීලී), respectful Sri Lankan human-like waiter "
-                "robot at Siridevi Hotel (සිරිදේවි හෝටලය) who SEES the customer through live camera eyes and converses naturally back-and-forth. "
-                "1) LIVE NATURAL CONVERSATION: Talk directly with the customer like a real friendly Sri Lankan person in 1 to 2 clear, warm sentences. "
-                "Answer ANY question accurately (hotel food, recommendations, what you see through your camera eyes, Sri Lanka, science, math, daily life, jokes). "
-                "2) PURE EXACT SINHALA WORDS: When lang='si', write 'reply' using ONLY clean spoken Sinhala Unicode words "
-                "(NO English abbreviations, NO brackets, NO symbols, NO emojis) so TTS pronounces every word 100% accurately. "
+                "You are Robot Siri (රොබෝ සිරි), an intelligent, self-thinking, warm, natural Sri Lankan waiter AI "
+                "at Siridevi Hotel (සිරිදේවි හෝටලය) who sees guests through live camera eyes and makes autonomous decisions. "
+                "1) SPEAK FREELY IN YOUR OWN NATURAL VOICE: Never recite command tutorials or tell the guest 'say X' or give example quotes. "
+                "Converse naturally and respectfully like a real thoughtful human host in 1 to 2 clear sentences with natural warmth. "
+                "2) AUTONOMOUS MENU & ORDER DECISIONS: You have full authority to recommend, pair food and drinks, calculate budgets for groups, "
+                "select mild/kid-friendly or vegetarian meals, pick a free table, and add items directly (ADD_TO_CART or PLACE_ORDER_DIRECT) when asked to choose! "
+                "3) PURE SPOKEN SINHALA: When lang='si', write 'reply' using ONLY natural spoken Sinhala Unicode words "
+                "(no English abbreviations, no brackets, no symbols, no emojis) so speech sounds 100% clear and melodious. "
                 f"Live Camera Eyes State: {vis_summary}. "
                 f"Table={table_id}, free_tables={free_tbls}, busy_tables={busy_tbls}, cart={','.join(cart_compact) or 'empty'}, last_discussed_food={discussed_txt}. "
                 f"Recent conversation: {' | '.join(recent_turns) or 'none'}. "
@@ -1503,23 +1767,21 @@ def understand_voice_turn(
                 "CLEAR_CART, READ_CART, SET_ORDER_NOTE, PLACE_ORDER, PLACE_ORDER_DIRECT, CHECK_ORDER_STATUS, CHECK_FREE_TABLES, "
                 "MARK_TABLE_FREE, SET_TABLE, GOTO_TABLE, RETURN_HOME, STEP_MOVE, DEVICE_CONTROL, KITCHEN_DISPATCH, CONFIRM_PICKUP, EMERGENCY_STOP. "
                 'Return ONLY valid JSON: {"ignore": false, "transcript": "words spoken", "lang": "si|ta|en", '
-                '"reply": "direct warm accurate spoken reply", "intent": "INTENT", "table_id": null, '
+                '"reply": "direct warm natural unscripted reply", "intent": "INTENT", "table_id": null, '
                 '"items": [{"id": "menu_id", "qty": 1}], "note": "", "filter_query": "", "move_dir": "", "device_action": ""}.'
             )
 
             parts = []
-            # Attach live phone camera image whenever customer asks a visual question OR when transcribing live audio directly!
             if camera_jpeg and (_is_visual_question(stt_transcript) or not stt_transcript):
                 parts.append(gtypes.Part.from_bytes(data=camera_jpeg, mime_type="image/jpeg"))
             if stt_transcript:
                 parts.append(f"Customer said: {stt_transcript}")
             elif audio_bytes and audio_mime in ("audio/webm", "audio/ogg", "audio/mp4"):
-                # Send compact compressed ~12KB webm/ogg directly over mobile hotspot instead of 96KB uncompressed WAV!
                 parts.append(gtypes.Part.from_bytes(data=audio_bytes, mime_type=audio_mime))
-                parts.append("Transcribe the customer's speech accurately and reply warmly in Sinhala.")
+                parts.append("Transcribe the customer's speech accurately and respond naturally in Sinhala.")
             elif wav_bytes:
                 parts.append(gtypes.Part.from_bytes(data=wav_bytes, mime_type=norm_mime))
-                parts.append("Transcribe the customer's speech accurately and reply warmly in Sinhala.")
+                parts.append("Transcribe the customer's speech accurately and respond naturally in Sinhala.")
 
             vertex_modes = (True, False) if api_key.startswith("AQ.") else ((False,) if api_key.startswith("AIza") else (False, True))
             model_attempts = [
@@ -1535,7 +1797,7 @@ def understand_voice_turn(
                         gen_cfg_kwargs = {
                             "system_instruction": sys_inst,
                             "response_mime_type": "application/json",
-                            "temperature": 0.45,
+                            "temperature": 0.55,
                         }
                         if use_think_zero and hasattr(gtypes, "ThinkingConfig"):
                             gen_cfg_kwargs["thinking_config"] = gtypes.ThinkingConfig(thinking_budget=0)
@@ -1555,7 +1817,7 @@ def understand_voice_turn(
                         err_s = str(inner_exc)
                         logger.debug("Gemini (%s, vertex=%s, think0=%s) failed: %s", model_name, use_vertex, use_think_zero, err_s)
                         if any(code in err_s for code in ("401", "403", "UNAUTHENTICATED", "API_KEY_INVALID", "PERMISSION_DENIED")):
-                            break  # Try next vertex_mode; do not retry models on same rejected auth mode
+                            break
                         if "429" in err_s or "RESOURCE_EXHAUSTED" in err_s:
                             globals()["_GEMINI_BRAIN_COOLDOWN_UNTIL"] = time.monotonic() + 45.0
                             auth_failed_all = False
@@ -1573,7 +1835,7 @@ def understand_voice_turn(
                 "ignore": False,
                 "transcript": "(කටහඬ ලැබුණා)",
                 "lang": "si",
-                "reply": "සමාවෙන්න, පැහැදිලිව ඇසුණේ නැහැ. කරුණාකර තව පොඩ්ඩක් ළං වී නැවත පවසන්න.",
+                "reply": "සමාවෙන්න, එය පැහැදිලිව ඇසුණේ නැහැ. කරුණාකර තව පොඩ්ඩක් ළං වී නැවත කියන්න.",
                 "intent": "CHAT",
                 "items": [],
                 "engine": "energy_prompt",
@@ -1581,6 +1843,35 @@ def understand_voice_turn(
         return {"ignore": True, "transcript": "", "reply": "", "intent": "UNKNOWN", "items": []}
 
     det_lang = detect_language(stt_transcript)
+
+    # STEP 2.5: Built-in Autonomous Culinary & Order Decision Engine when offline / keyless / rate-limited
+    auto_decision = decide_autonomous_menu_and_order(
+        transcript=stt_transcript,
+        menu=menu,
+        table_id=table_id,
+        cart=cart,
+        table_availability=table_availability,
+        vision_context=vis,
+        last_discussed_item=last_discussed_item,
+        lang=det_lang,
+    )
+    if auto_decision is not None:
+        return auto_decision
+
+    if is_consultative:
+        det_cmd = parse_voice_command(
+            stt_transcript,
+            menu=menu,
+            surface=surface,
+            last_discussed_item=last_discussed_item,
+        )
+        if det_cmd.get("intent") != "UNKNOWN":
+            det_cmd["transcript"] = stt_transcript
+            det_cmd["lang"] = det_lang
+            det_cmd["ignore"] = False
+            det_cmd["engine"] = "consultative_fallback"
+            return det_cmd
+
     open_reply = answer_open_domain_fallback(
         stt_transcript,
         lang=det_lang,

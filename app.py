@@ -362,12 +362,40 @@ async def api_system_self_update():
     return {"ok": updated, "output": out[:500]}
 
 
+@app.get("/api/diagnostics")
+async def api_diagnostics():
+    """Return real-time end-to-end health of Camera Vision, Path/Obstacle Radar, Voice/Gemini AI, Menu, and ESP32."""
+    import time as _t
+    from voice.voice_assistant import load_gemini_api_key
+
+    now_m = _t.monotonic()
+    cam_live = bool(robot._last_real_frame_ts > 0 and (now_m - robot._last_real_frame_ts) <= 6.0)
+    return {
+        "ok": True,
+        "state": robot.state.value,
+        "autonomous_mode": robot.autonomous_mode,
+        "path_cruise_active": robot._path_cruise_active,
+        "camera_live": cam_live,
+        "camera_backend": robot.active_camera_backend,
+        "fps": robot.fps,
+        "guest_detected": robot.guest_detected,
+        "guest_count": robot.guest_count if robot.guest_detected else 0,
+        "path_center_x": float(robot.latest_scene_info.get("path_center_x", 0.0)),
+        "visual_obstacle_ahead": bool(robot.latest_scene_info.get("visual_obstacle_ahead", False)),
+        "preferred_dir": str(robot.latest_scene_info.get("preferred_dir", "right")),
+        "gemini_configured": bool(load_gemini_api_key()),
+        "menu_count": len(robot.orders.menu),
+        "esp32": robot.motors.esp32.status(),
+    }
+
+
 @app.post("/api/camera_frame")
 async def api_camera_frame(request: Request):
     """HTTP JPEG frame ingestion fallback (100% immune to wss:// self-signed cert blocks on Android Chrome)."""
     raw = await request.body()
     if raw:
         await asyncio.to_thread(robot.ingest_jpeg_frame, raw)
+    sc = robot.latest_scene_info
     return {
         "ok": True,
         "detections": robot.latest_detections,
@@ -378,7 +406,13 @@ async def api_camera_frame(request: Request):
         "guest_y": robot.guest_y_norm,
         "guest_box": robot.guest_box if robot.guest_detected else None,
         "guest_shirt_color_si": robot.guest_shirt_color_si if robot.guest_detected else "",
-        "recommend_torch": bool(robot.latest_scene_info.get("low_light", False)),
+        "path_center_x": float(sc.get("path_center_x", 0.0)),
+        "visual_obstacle_ahead": bool(sc.get("visual_obstacle_ahead", False)),
+        "preferred_dir": str(sc.get("preferred_dir", "right")),
+        "left_clear_pct": float(sc.get("left_clear_pct", 100.0)),
+        "center_clear_pct": float(sc.get("center_clear_pct", 100.0)),
+        "right_clear_pct": float(sc.get("right_clear_pct", 100.0)),
+        "recommend_torch": bool(sc.get("low_light", False)),
     }
 
 
@@ -581,6 +615,7 @@ async def ws_camera(ws: WebSocket):
         while True:
             data = await ws.receive_bytes()
             await asyncio.to_thread(robot.ingest_jpeg_frame, data)
+            sc = robot.latest_scene_info
             await ws.send_json(
                 {
                     "ok": True,
@@ -591,7 +626,13 @@ async def ws_camera(ws: WebSocket):
                     "guest_y": robot.guest_y_norm,
                     "guest_box": robot.guest_box if robot.guest_detected else None,
                     "guest_shirt_color_si": robot.guest_shirt_color_si if robot.guest_detected else "",
-                    "recommend_torch": bool(robot.latest_scene_info.get("low_light", False)),
+                    "path_center_x": float(sc.get("path_center_x", 0.0)),
+                    "visual_obstacle_ahead": bool(sc.get("visual_obstacle_ahead", False)),
+                    "preferred_dir": str(sc.get("preferred_dir", "right")),
+                    "left_clear_pct": float(sc.get("left_clear_pct", 100.0)),
+                    "center_clear_pct": float(sc.get("center_clear_pct", 100.0)),
+                    "right_clear_pct": float(sc.get("right_clear_pct", 100.0)),
+                    "recommend_torch": bool(sc.get("low_light", False)),
                 }
             )
     except WebSocketDisconnect:

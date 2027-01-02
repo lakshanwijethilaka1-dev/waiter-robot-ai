@@ -329,6 +329,11 @@
             <div></div>
           </div>
 
+          <div class="btn-row" style="margin-bottom:8px;">
+            <button class="btn success" onclick="manualMove('path_cruise')">🧭 පාර දිගේ යන්න (Path + බාධක මගහැරීම)</button>
+            <button class="btn danger" style="flex:0 0 auto;" onclick="manualMove('stop')">⏹️ නවතින්න</button>
+          </div>
+
           <div class="btn-row" style="margin-bottom:12px;">
             <button class="btn primary" onclick="dispatchStation(0)">🏠 Kitchen (ID 0)</button>
             <button class="btn" onclick="dispatchStation(9)">🍹 Bar (ID 9)</button>
@@ -596,7 +601,7 @@
   </main>
 
   <audio id="ttsAudio" preload="auto"></audio>
-  <script src="/static/voice_control.js?v=20270102_v10"></script>
+  <script src="/static/voice_control.js?v=20270102_v15"></script>
   <script>
     if (location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
       location.replace(`https://${location.hostname}:8443${location.pathname}${location.search}`);

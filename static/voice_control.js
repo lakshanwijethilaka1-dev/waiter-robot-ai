@@ -282,21 +282,91 @@ window.WaiterVoiceController = (function () {
 
   let micRequestInFlight = null;
   let unlockInFlight = false;
+  let pcmTapNode = null;
+  let zeroSinkGain = null;
+  let preRollRing = [];
+  let preRollSamples = 0;
+  let pcmRecChunks = [];
+  let pcmRecSamples = 0;
+  let zeroSignalFrames = 0;
+
+  function encodeMonoWav16k(floatChunks, inputRate) {
+    if (!floatChunks || !floatChunks.length) return null;
+    let totalIn = 0;
+    for (let i = 0; i < floatChunks.length; i++) totalIn += floatChunks[i].length;
+    if (totalIn < 800) return null;
+
+    const merged = new Float32Array(totalIn);
+    let off = 0;
+    for (let i = 0; i < floatChunks.length; i++) {
+      merged.set(floatChunks[i], off);
+      off += floatChunks[i].length;
+    }
+
+    const srcRate = inputRate && inputRate > 4000 ? inputRate : 48000;
+    const dstRate = 16000;
+    const ratio = srcRate / dstRate;
+    const outLen = Math.max(1, Math.floor(merged.length / ratio));
+    const wavBuf = new ArrayBuffer(44 + outLen * 2);
+    const view = new DataView(wavBuf);
+
+    const writeStr = (pos, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + outLen * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, dstRate, true);
+    view.setUint32(28, dstRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, outLen * 2, true);
+
+    // Peak normalize softly if user spoke quietly from 1-2 meters away
+    let peak = 0.001;
+    for (let i = 0; i < merged.length; i += 4) {
+      const a = Math.abs(merged[i]);
+      if (a > peak) peak = a;
+    }
+    const normGain = peak < 0.35 ? Math.min(3.4, 0.72 / peak) : (peak > 0.98 ? 0.94 / peak : 1.0);
+
+    let bytePos = 44;
+    for (let i = 0; i < outLen; i++) {
+      const srcIdx = Math.min(merged.length - 1, Math.floor(i * ratio));
+      const s = Math.max(-1, Math.min(1, merged[srcIdx] * normGain));
+      view.setInt16(bytePos, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      bytePos += 2;
+    }
+    return new Blob([wavBuf], { type: 'audio/wav' });
+  }
 
   function buildBoostedMicGraph(rawStream) {
     stopFallbackWebSpeech();
     rawMicStream = rawStream;
     boostedStream = rawStream;
+    zeroSignalFrames = 0;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!micCtx && AC) micCtx = new AC();
     try {
       if (micCtx && micCtx.state === 'suspended') {
         micCtx.resume().catch(() => {});
       }
+      if (pcmTapNode) {
+        try { pcmTapNode.onaudioprocess = null; pcmTapNode.disconnect(); } catch (_) {}
+      }
+      if (zeroSinkGain) {
+        try { zeroSinkGain.disconnect(); } catch (_) {}
+      }
+
       const src = micCtx.createMediaStreamSource(rawStream);
       const hp = micCtx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 95;
+      hp.frequency.value = 85;
 
       preAmpNode = micCtx.createGain();
       preAmpNode.gain.value = GAIN_PRESETS[gainIdx].gain;
@@ -304,11 +374,39 @@ window.WaiterVoiceController = (function () {
       analyser = micCtx.createAnalyser();
       analyser.fftSize = 256;
 
-      // Linear high-pass -> preAmp -> analyser keeps full dynamic contrast between human voice and room hum!
+      // CRITICAL ANDROID CHROME FIX: Connect through a 0-gain sink to micCtx.destination so Chromium's
+      // audio thread actively pulls live microphone PCM samples 24/7, while outputting 0.0 digital silence!
+      pcmTapNode = micCtx.createScriptProcessor(2048, 1, 1);
+      zeroSinkGain = micCtx.createGain();
+      zeroSinkGain.gain.value = 0.0;
+
+      const maxPreRoll = Math.round((micCtx.sampleRate || 48000) * 0.34);
+      preRollRing = [];
+      preRollSamples = 0;
+
+      pcmTapNode.onaudioprocess = (ev) => {
+        const inp = ev.inputBuffer.getChannelData(0);
+        const copy = new Float32Array(inp.length);
+        copy.set(inp);
+        if (recording) {
+          pcmRecChunks.push(copy);
+          pcmRecSamples += copy.length;
+        } else if (!isPlayingSpeech && Date.now() >= postSpeakMuteUntil) {
+          preRollRing.push(copy);
+          preRollSamples += copy.length;
+          while (preRollSamples > maxPreRoll && preRollRing.length > 1) {
+            preRollSamples -= preRollRing.shift().length;
+          }
+        }
+      };
+
       src.connect(hp);
       hp.connect(preAmpNode);
       preAmpNode.connect(analyser);
-      vadWarmupUntil = Date.now() + 320;
+      analyser.connect(pcmTapNode);
+      pcmTapNode.connect(zeroSinkGain);
+      zeroSinkGain.connect(micCtx.destination);
+      vadWarmupUntil = Date.now() + 280;
     } catch (_) {}
     startVadLoop();
   }
@@ -325,7 +423,7 @@ window.WaiterVoiceController = (function () {
     buildBoostedMicGraph(audioOnlyStream);
     handsFree = true;
     postSpeakMuteUntil = Date.now() + 260;
-    setStatus('🟢 සජීවී සංවාදය සක්‍රීයයි — කෙලින්ම කතා කරන්න!', 'listening');
+    setStatus('🟢 සජීවී හඬ සක්‍රීයයි', 'listening');
     return true;
   }
 
@@ -336,7 +434,7 @@ window.WaiterVoiceController = (function () {
       if (micCtx && micCtx.state === 'suspended') {
         try { await micCtx.resume(); } catch (_) {}
       }
-      if (!analyser) buildBoostedMicGraph(rawMicStream);
+      if (!analyser || !pcmTapNode) buildBoostedMicGraph(rawMicStream);
       return true;
     }
     if (micRequestInFlight) {
@@ -346,9 +444,9 @@ window.WaiterVoiceController = (function () {
       startFallbackWebSpeechOnly();
       const isPlainHttpLan = location.protocol === 'http:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1';
       if (isPlainHttpLan) {
-        setStatus(`🔒 දුරකථන මයික්/කැමරාව සඳහා https://${location.hostname}:8443 විවෘත කරන්න`, 'listening');
+        setStatus(`🔒 මයික්/කැමරාව සඳහා https://${location.hostname}:8443 විවෘත කරන්න`, 'listening');
       } else {
-        setStatus('🔊 දුරකථන ස්පීකරය සක්‍රීයයි — දකුණු පස Chat හෝ බොත්තම්වලින් කතා කරන්න', 'listening');
+        setStatus('⚠️ මෙම බ්‍රවුසරයේ මයික් පහසුකම අවහිර වී ඇත (HTTPS :8443 භාවිත කරන්න)', 'listening');
       }
       return false;
     }
@@ -357,10 +455,11 @@ window.WaiterVoiceController = (function () {
       try {
         let rawStream = null;
         try {
+          // Far-field omnidirectional mic mode (echoCancellation:false prevents Android's 25cm handset mute gate!)
           rawStream = await navigator.mediaDevices.getUserMedia({
             audio: {
-              echoCancellation: true,
-              noiseSuppression: true,
+              echoCancellation: false,
+              noiseSuppression: false,
               autoGainControl: true,
               channelCount: 1,
             },
@@ -380,9 +479,9 @@ window.WaiterVoiceController = (function () {
           startFallbackWebSpeechOnly();
           const errName = (err && err.name) || '';
           if (errName === 'NotReadableError' || errName === 'TrackStartError') {
-            setStatus('⚠️ Gemini Live හෝ වෙනත් Voice Call එකක් මයික් එක අල්ලාගෙන ඇත — එය වසා නැවත ඔබන්න', 'listening');
+            setStatus('⚠️ වෙනත් App එකක් මයික් එක භාවිත කරයි — එය වසා තිරය ස්පර්ශ කරන්න', 'listening');
           } else {
-            setStatus('👆 Chrome හි ඉහළ 🔒 අයිකනය ඔබා Microphone සහ Camera වලට Allow දෙන්න', 'listening');
+            setStatus('👆 Chrome හි ඉහළ 🔒 ඔබා Microphone සහ Camera වලට Allow දෙන්න', 'listening');
           }
         }
         return false;
@@ -595,6 +694,98 @@ window.WaiterVoiceController = (function () {
     return playSpeechSegments(segments, b64, replyText, audioMime);
   }
 
+  async function uploadRecordedPhrase(uploadBlob, filename, wasManual) {
+    bargeInInterrupt(true);
+    lastTurnSentTs = Date.now();
+    busy = true;
+    setStatus('🧠 ඔබ කියූ දේ තේරුම් ගනිමින්...', 'thinking');
+    let data = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const retryFd = new FormData();
+        retryFd.append('audio', uploadBlob, filename);
+        if (wasManual) retryFd.append('manual_tap', '1');
+        retryFd.append('surface', cfg.surface);
+        retryFd.append('table_id', String(cfg.getTableId() || 1));
+        retryFd.append('cart', JSON.stringify(cfg.getCart() || []));
+        const res = await fetch('/api/voice_audio', { method: 'POST', body: retryFd });
+        if (!res.ok) break;
+        data = await res.json();
+        break;
+      } catch (_) {
+        if (attempt < 2) {
+          setStatus('🔄 Wi-Fi සම්බන්ධ වෙමින්...', 'thinking');
+          await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+        }
+      }
+    }
+
+    busy = false;
+    if (data && !data.ignore) {
+      const hasAudio = (Array.isArray(data.speech_segments) && data.speech_segments.length) || Boolean(data.audio_b64 || data.reply);
+      const speechPromise = hasAudio
+        ? playSpeechSegments(data.speech_segments, data.audio_b64, data.reply, data.audio_mime)
+        : Promise.resolve();
+      cfg.onResponse(data, speechPromise);
+      if (hasAudio) return;
+    }
+
+    postSpeakMuteUntil = Math.max(postSpeakMuteUntil, Date.now() + 240);
+    setStatus(
+      handsFree ? '🟢 සජීවීව සවන් දෙමින් සිටී' : '🎤 හඬ පාලනය OFF',
+      handsFree ? 'listening' : ''
+    );
+  }
+
+  function finalizeRecordedUtterance() {
+    if (!recording) return;
+    recording = false;
+    const wasManual = manualTapActive;
+    const peakSeen = utterancePeakRms;
+    manualTapActive = false;
+    utterancePeakRms = 0;
+    const dur = Date.now() - recStartTs;
+
+    const capturedPcm = pcmRecChunks.slice();
+    const capturedSamples = pcmRecSamples;
+    pcmRecChunks = [];
+    pcmRecSamples = 0;
+
+    if (recorder && recorder.state !== 'inactive') {
+      try { recorder.onstop = null; recorder.stop(); } catch (_) {}
+    }
+    recorder = null;
+
+    if (dur < 200 || (capturedSamples < 1400 && !chunks.length)) {
+      setStatus('🟢 සජීවීව සවන් දෙමින් සිටී', 'listening');
+      return;
+    }
+
+    if (!wasManual && peakSeen > 0 && peakSeen < ambientNoiseFloor * 1.32 + 0.0025) {
+      ambientNoiseFloor = Math.max(0.003, Math.min(0.05, ambientNoiseFloor * 0.68 + peakSeen * 0.32));
+      setStatus('🟢 සජීවීව සවන් දෙමින් සිටී', 'listening');
+      return;
+    }
+
+    // Prefer pure 16kHz 16-bit mono RIFF WAV (includes 340ms pre-roll & works 100% even without ffmpeg on Pi!)
+    const wavBlob = encodeMonoWav16k(capturedPcm, micCtx ? micCtx.sampleRate : 48000);
+    if (wavBlob && wavBlob.size > 1200) {
+      chunks = [];
+      uploadRecordedPhrase(wavBlob, 'voice.wav', wasManual);
+      return;
+    }
+
+    if (chunks.length) {
+      const fallbackBlob = new Blob(chunks, { type: getSupportedAudioMime() || 'audio/webm' });
+      chunks = [];
+      if (fallbackBlob.size > 320) {
+        uploadRecordedPhrase(fallbackBlob, 'voice.webm', wasManual);
+        return;
+      }
+    }
+    setStatus('🟢 සජීවීව සවන් දෙමින් සිටී', 'listening');
+  }
+
   function startRecordingPhrase(isManualTap = false) {
     const hasLiveRaw = rawMicStream && rawMicStream.getAudioTracks().some((t) => t.readyState === 'live');
     const activeStream = hasLiveRaw ? rawMicStream : boostedStream;
@@ -611,101 +802,35 @@ window.WaiterVoiceController = (function () {
 
     manualTapActive = !!isManualTap;
     chunks = [];
+    // Seed PCM recording with 340ms pre-roll so the very first syllable spoken by the customer is NEVER clipped!
+    pcmRecChunks = preRollRing.slice();
+    pcmRecSamples = preRollSamples;
+    preRollRing = [];
+    preRollSamples = 0;
+
     const mime = getSupportedAudioMime();
     try {
       recorder = mime
         ? new MediaRecorder(activeStream, { mimeType: mime, audioBitsPerSecond: 96000 })
         : new MediaRecorder(activeStream);
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.start(120);
     } catch (_) {
-      try {
-        recorder = new MediaRecorder(rawMicStream || activeStream);
-      } catch (e2) {
-        return;
-      }
+      recorder = null;
     }
-
-    recorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-    };
-
-    recorder.onstop = async () => {
-      recording = false;
-      const wasManual = manualTapActive;
-      const peakSeen = utterancePeakRms;
-      manualTapActive = false;
-      utterancePeakRms = 0;
-      const dur = Date.now() - recStartTs;
-      const totalBytes = chunks.reduce((acc, b) => acc + (b.size || 0), 0);
-
-      if (!chunks.length || dur < 220 || totalBytes < 320) {
-        setStatus('🎙️ ස්වයංක්‍රීයව අසාගෙන සිටී — කෙලින්ම කතා කරන්න...', 'listening');
-        return;
-      }
-
-      // If no real speech peak occurred above steady background hum, recalibrate noise floor in 0ms instead of uploading room noise!
-      if (!wasManual && peakSeen > 0 && peakSeen < ambientNoiseFloor * 1.38 + 0.0032) {
-        ambientNoiseFloor = Math.max(0.0035, Math.min(0.055, ambientNoiseFloor * 0.65 + peakSeen * 0.35));
-        setStatus('🎙️ ස්වයංක්‍රීයව අසාගෙන සිටී — කෙලින්ම කතා කරන්න...', 'listening');
-        return;
-      }
-
-      bargeInInterrupt(true);
-      lastTurnSentTs = Date.now();
-      busy = true;
-      setStatus('🧠 ඔබ කියූ දේ හඳුනාගනිමින්...', 'thinking');
-      const blob = new Blob(chunks, { type: recorder.mimeType || mime || 'audio/webm' });
-      let data = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try {
-          const retryFd = new FormData();
-          retryFd.append('audio', blob, 'voice.webm');
-          if (wasManual) retryFd.append('manual_tap', '1');
-          retryFd.append('surface', cfg.surface);
-          retryFd.append('table_id', String(cfg.getTableId() || 1));
-          retryFd.append('cart', JSON.stringify(cfg.getCart() || []));
-          const res = await fetch('/api/voice_audio', { method: 'POST', body: retryFd });
-          if (!res.ok) {
-            break;
-          }
-          data = await res.json();
-          break;
-        } catch (_) {
-          if (attempt < 2) {
-            setStatus('🔄 Wi-Fi නැවත සම්බන්ධ වෙමින්...', 'thinking');
-            await new Promise((r) => setTimeout(r, 650 * (attempt + 1)));
-          }
-        }
-      }
-
-      // Release busy BEFORE queued sentence playback so real-time voice Barge-In stays active while speaking!
-      busy = false;
-      if (data && !data.ignore) {
-        const hasAudio = (Array.isArray(data.speech_segments) && data.speech_segments.length) || Boolean(data.audio_b64 || data.reply);
-        const speechPromise = hasAudio
-          ? playSpeechSegments(data.speech_segments, data.audio_b64, data.reply, data.audio_mime)
-          : Promise.resolve();
-        cfg.onResponse(data, speechPromise);
-        if (hasAudio) return;
-      }
-
-      postSpeakMuteUntil = Math.max(postSpeakMuteUntil, Date.now() + 220);
-      setStatus(
-        handsFree ? '🎙️ ස්වයංක්‍රීයව අසාගෙන සිටී — කෙලින්ම කතා කරන්න...' : '🎤 ස්වයංක්‍රීය හඬ OFF',
-        handsFree ? 'listening' : ''
-      );
-    };
 
     recStartTs = Date.now();
     lastLoudTs = Date.now();
     utterancePeakRms = 0;
     recording = true;
-    recorder.start(100);
-    setStatus('🔴 ඔබ කතා කරනවා ඇසේ...', 'recording');
+    setStatus('🔴 ඔබට සවන් දෙමින් සිටී...', 'recording');
   }
 
   function stopRecordingPhrase() {
-    if (recorder && recording && recorder.state !== 'inactive') {
-      try { recorder.stop(); } catch (_) {}
+    if (recording) {
+      finalizeRecordedUtterance();
     }
   }
 
@@ -721,34 +846,44 @@ window.WaiterVoiceController = (function () {
         sumSq += v * v;
       }
       const rms = Math.sqrt(sumSq / timeBuf.length);
-      const pct = Math.max(4, Math.min(100, Math.round(rms * 620)));
+      const pct = Math.max(4, Math.min(100, Math.round(rms * 680)));
       cfg.onMicLevel(pct);
       if (cfg.meterBarId) {
         const bar = document.getElementById(cfg.meterBarId);
         if (bar) {
           bar.style.width = pct + '%';
-          bar.style.background = recording ? '#ef4444' : (pct > 15 ? '#22c55e' : '#00e5ff');
+          bar.style.background = recording ? '#ef4444' : (pct > 14 ? '#22c55e' : '#00e5ff');
         }
       }
 
       const now = Date.now();
       if (micCtx && micCtx.state === 'suspended') {
-        micCtx.resume().catch(() => {});
+        if (audioUnlocked) micCtx.resume().catch(() => {});
         return;
       }
 
-      // Fast 320ms room noise auto-calibration right after mic starts so room fan/AC hum never locks recording on!
+      // Self-healing watchdog: if Android WebAudio delivers flat-zero samples while mic track is live, rebuild graph!
+      if (rms < 0.00002 && !isPlayingSpeech && audioUnlocked) {
+        zeroSignalFrames += 1;
+        if (zeroSignalFrames === 42 && rawMicStream && rawMicStream.getAudioTracks().some((t) => t.readyState === 'live')) {
+          zeroSignalFrames = 0;
+          try { buildBoostedMicGraph(rawMicStream); } catch (_) {}
+          return;
+        }
+      } else {
+        zeroSignalFrames = 0;
+      }
+
       if (now < vadWarmupUntil && !recording) {
-        ambientNoiseFloor = Math.max(0.0035, Math.min(0.055, ambientNoiseFloor * 0.72 + rms * 0.28));
+        ambientNoiseFloor = Math.max(0.003, Math.min(0.05, ambientNoiseFloor * 0.72 + rms * 0.28));
         return;
       }
       if (busy) return;
 
-      // Never auto-chop speaker playback from phone mic RMS (on phones/tablets the speaker is 2cm from the mic!).
-      // Tapping the Robot Face still allows instant manual interrupt anytime, and hands-free listening resumes automatically the instant Siri finishes!
+      // Software speaker-echo gate while Robot Siri speaks
       if (isPlayingSpeech) {
         bargeInLoudFrames = 0;
-        postSpeakMuteUntil = Math.max(postSpeakMuteUntil, now + 320);
+        postSpeakMuteUntil = Math.max(postSpeakMuteUntil, now + 360);
         return;
       }
 
@@ -756,15 +891,14 @@ window.WaiterVoiceController = (function () {
       if (!handsFree && !recording) return;
 
       if (!recording) {
-        // Bidirectional ambient tracking: fast downward, gentle upward so room noise floor is ALWAYS accurate
         if (rms <= ambientNoiseFloor * 1.45) {
-          ambientNoiseFloor = Math.max(0.0035, ambientNoiseFloor * 0.92 + rms * 0.08);
+          ambientNoiseFloor = Math.max(0.003, ambientNoiseFloor * 0.92 + rms * 0.08);
         } else {
-          ambientNoiseFloor = Math.min(0.055, ambientNoiseFloor * 0.985 + rms * 0.015);
+          ambientNoiseFloor = Math.min(0.05, ambientNoiseFloor * 0.985 + rms * 0.015);
         }
       }
 
-      const dynamicThreshold = Math.max(0.0085, Math.min(0.068, ambientNoiseFloor * 1.65 + 0.0042));
+      const dynamicThreshold = Math.max(0.0065, Math.min(0.052, ambientNoiseFloor * 1.52 + 0.0032));
 
       if (!recording) {
         if (rms > dynamicThreshold && handsFree) {
@@ -773,13 +907,12 @@ window.WaiterVoiceController = (function () {
         }
       } else {
         if (rms > utterancePeakRms) utterancePeakRms = rms;
-        // Speech stays active only while energy remains above threshold AND above 36% of the speaker's peak voice level!
-        const activeSpeechLevel = Math.max(dynamicThreshold * 0.92, utterancePeakRms * 0.36);
+        const activeSpeechLevel = Math.max(dynamicThreshold * 0.88, utterancePeakRms * 0.32);
         if (rms > activeSpeechLevel) {
           lastLoudTs = now;
         } else {
-          const silenceWait = (manualTapActive && (now - recStartTs < 2000)) ? 1200 : 460;
-          if (now - lastLoudTs > silenceWait || now - recStartTs > 5200) {
+          const silenceWait = (manualTapActive && (now - recStartTs < 2400)) ? 1350 : 680;
+          if (now - lastLoudTs > silenceWait || now - recStartTs > 6800) {
             stopRecordingPhrase();
           }
         }
@@ -817,7 +950,7 @@ window.WaiterVoiceController = (function () {
       if (hasAudio) return;
     }
     setStatus(
-      handsFree ? '🎙️ ස්වයංක්‍රීයව අසාගෙන සිටී — කෙලින්ම කතා කරන්න...' : '🎤 ස්වයංක්‍රීය හඬ OFF',
+      handsFree ? '🟢 සජීවීව සවන් දෙමින් සිටී' : '🎤 හඬ පාලනය OFF',
       handsFree ? 'listening' : ''
     );
   }
@@ -832,11 +965,11 @@ window.WaiterVoiceController = (function () {
     if (micCtx && micCtx.state === 'suspended' && !silent) {
       try { await micCtx.resume(); } catch (_) {}
     }
-    postSpeakMuteUntil = Math.max(postSpeakMuteUntil, Date.now() + 350);
+    postSpeakMuteUntil = Math.max(postSpeakMuteUntil, Date.now() + 300);
     if (micCtx && micCtx.state === 'suspended') {
-      setStatus('👆 මයික් සහ හඬ අවදි කිරීමට තිරය මත එක්වරක් ස්පර්ශ කරන්න', 'listening');
+      setStatus('👆 ආරම්භ කිරීමට තිරය එක්වරක් ස්පර්ශ කරන්න', 'listening');
     } else {
-      setStatus('🎙️ ස්වයංක්‍රීය හඬ සක්‍රීයයි — කෙලින්ම කතා කරන්න!', 'listening');
+      setStatus('🟢 සජීවීව සවන් දෙමින් සිටී', 'listening');
     }
     return true;
   }
@@ -857,7 +990,7 @@ window.WaiterVoiceController = (function () {
     if (recording) stopRecordingPhrase();
     bargeInInterrupt(true);
     stopFallbackWebSpeech();
-    setStatus('🎤 ස්වයංක්‍රීය හඬ තාවකාලිකව OFF (නැවත ON කිරීමට ඔබන්න)', '');
+    setStatus('🎤 හඬ පාලනය තාවකාලිකව OFF', '');
     return false;
   }
 
@@ -906,12 +1039,10 @@ window.WaiterVoiceController = (function () {
     if (autoUnlockBound) return;
     autoUnlockBound = true;
 
-    // 1. Synchronous speaker + mic AudioContext resume on every touch/pointerdown
     ['pointerdown', 'touchstart'].forEach((evt) => {
       window.addEventListener(evt, () => unlockAudioEngineSync(true, false), { once: false, passive: true });
     });
 
-    // 2. Single-flight hardware unlock on full click/keydown so Android permission sheet never gets cancelled mid-tap!
     const clickUnlockHandler = async () => {
       unlockAudioEngineSync(true, false);
       if (unlockInFlight) return;
@@ -952,16 +1083,6 @@ window.WaiterVoiceController = (function () {
     }, 2500);
   }
 
-  async function isMicAlreadyGranted() {
-    if (!navigator.permissions || !navigator.permissions.query) return false;
-    try {
-      const p = await navigator.permissions.query({ name: 'microphone' });
-      return p && p.state === 'granted';
-    } catch (_) {
-      return false;
-    }
-  }
-
   function init(options) {
     cfg = Object.assign(cfg, options || {});
     const btn = document.getElementById(cfg.buttonId);
@@ -973,23 +1094,9 @@ window.WaiterVoiceController = (function () {
 
     bindZeroClickAutoUnlock();
 
-    if (cfg.autoStart !== false) {
-      setTimeout(async () => {
-        const granted = await isMicAlreadyGranted();
-        if (!granted) {
-          setStatus('👆 ආරම්භ කිරීමට තිරය එක්වරක් ස්පර්ශ කර Camera සහ Mic Allow දෙන්න', 'listening');
-          return;
-        }
-        if (typeof cfg.onFirstUnlock === 'function') {
-          try {
-            await cfg.onFirstUnlock(true);
-            // Keep cfg.onFirstUnlock active for the user's first tap if AudioContext is still suspended!
-          } catch (_) {}
-        } else {
-          await enableHandsFree(true);
-        }
-      }, 150);
-    }
+    // Wait for the real user touch gesture on robot_head so Android Chrome opens Mic + Camera + AudioContext
+    // in 'running' state with 100% live WebAudio samples (never create a suspended pre-gesture MediaStreamSource!).
+    setStatus('👆 ආරම්භ කිරීමට තිරය එක්වරක් ස්පර්ශ කරන්න', 'listening');
   }
 
   return {
