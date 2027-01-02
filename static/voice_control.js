@@ -128,13 +128,15 @@ window.WaiterVoiceController = (function () {
       const el = getPersistentAudioEl();
       el.muted = false;
       el.volume = speakerVolume;
-      if (!htmlAudioBlessed && !isPlayingSpeech) {
-        el.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      const hasActiveBlob = Boolean(el.src && el.src.startsWith('blob:'));
+      if (!htmlAudioBlessed && !isPlayingSpeech && !hasActiveBlob) {
+        const blessUri = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        el.src = blessUri;
         const p = el.play();
         if (p && typeof p.then === 'function') {
           p.then(() => {
             htmlAudioBlessed = true;
-            if (!isPlayingSpeech) el.pause();
+            if (!isPlayingSpeech && el.src === blessUri) el.pause();
           }).catch(() => {});
         }
       }
@@ -357,8 +359,8 @@ window.WaiterVoiceController = (function () {
         try {
           rawStream = await navigator.mediaDevices.getUserMedia({
             audio: {
-              echoCancellation: false,
-              noiseSuppression: false,
+              echoCancellation: true,
+              noiseSuppression: true,
               autoGainControl: true,
               channelCount: 1,
             },
@@ -742,18 +744,11 @@ window.WaiterVoiceController = (function () {
       }
       if (busy) return;
 
-      // Real-Time Voice Barge-In: if Robot Siri is currently speaking and customer speaks loudly, stop immediately & listen!
+      // Never auto-chop speaker playback from phone mic RMS (on phones/tablets the speaker is 2cm from the mic!).
+      // Tapping the Robot Face still allows instant manual interrupt anytime, and hands-free listening resumes automatically the instant Siri finishes!
       if (isPlayingSpeech) {
-        const bargeThreshold = Math.max(0.068, ambientNoiseFloor * 4.0 + 0.032);
-        if (handsFree && rms > bargeThreshold) {
-          bargeInLoudFrames += 1;
-          if (bargeInLoudFrames >= 3) {
-            bargeInInterrupt(true);
-            startRecordingPhrase(false);
-          }
-        } else {
-          bargeInLoudFrames = 0;
-        }
+        bargeInLoudFrames = 0;
+        postSpeakMuteUntil = Math.max(postSpeakMuteUntil, now + 320);
         return;
       }
 

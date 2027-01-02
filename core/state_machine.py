@@ -100,7 +100,7 @@ class WaiterRobotController:
         self._last_guest_seen_ts: float = 0.0
         self._orienting_to_guest: bool = False
         self._last_face_check_ts: float = 0.0
-        self._last_guest_greet_ts: float = 0.0
+        self._last_guest_greet_ts: float = time.monotonic()
         self._last_low_batt_ts: float = 0.0
         self._face_cascade = None
         self._profile_cascade = None
@@ -939,6 +939,7 @@ class WaiterRobotController:
             reply = f"හරි, මම දැන් {dir_si}."
 
         elif intent == "CHECK_FREE_TABLES":
+            ui_action = "SHOW_TABLES"
             avail_now = self.orders.get_table_availability()
             free_list = avail_now["free_tables"]
             if target_tbl in range(1, 9):
@@ -972,10 +973,12 @@ class WaiterRobotController:
                     reply = "සමාවෙන්න, මේ අවස්ථාවේ අපගේ මේස අටම පිරී පවතිනවා. කරුණාකර සුළු මොහොතක් රැඳී සිටින්න."
 
         elif intent == "MARK_TABLE_FREE":
+            ui_action = "SHOW_TABLES"
             self.orders.set_table_occupied(eff_table, False)
             reply = f"බොහොම හොඳයි, මේස අංක {eff_table} දැන් නිදහස් මේසයක් ලෙස සටහන් කළා."
 
         elif intent == "SET_TABLE":
+            ui_action = "SHOW_TABLES"
             set_table = eff_table
             reply = f"බොහොම හොඳයි, ඔබගේ මේසය ලෙස මේස අංක {eff_table} තෝරා ගත්තා. දැන් ඔබ කැමති ආහාර හඬින් පවසන්න."
 

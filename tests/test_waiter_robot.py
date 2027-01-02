@@ -259,16 +259,22 @@ def test_free_tables_full_voice_control_and_deep_clear_sinhala_speech():
     assert "රුපියල් 900" in cleaned_speech
     assert "1 සිට 8 දක්වා" in cleaned_speech
 
+    qty_speech = format_clear_polite_speech("චිකන් කොත්තු 2ක් රු. 950යි", lang="si")
+    assert "දෙකක්" in qty_speech and "2ක්" not in qty_speech
+    assert "950 යි" in qty_speech
+
     with TestClient(app) as client:
+        assert "tablesOverlay" in client.get("/").text
         # Reset tables 1..8 free, then occupy Table 1 and Table 2
         for t in range(1, 9):
             client.post(f"/api/tables/{t}/occupancy", json={"occupied": False})
         client.post("/api/tables/1/occupancy", json={"occupied": True})
         client.post("/api/tables/2/occupancy", json={"occupied": True})
 
-        # 1. Guest asks which tables are free
+        # 1. Guest asks which tables are free -> triggers SHOW_TABLES overlay on robot face display
         r_free = client.post("/api/voice_audio", data={"text_hint": "ෆ්‍රී මේස මොනවද?", "surface": "robot_head"}).json()
         assert r_free["intent"] == "CHECK_FREE_TABLES"
+        assert r_free["ui_action"] == "SHOW_TABLES"
         assert r_free["set_table"] == 3
         assert 1 not in r_free["table_availability"]["free_tables"]
         assert 3 in r_free["table_availability"]["free_tables"]
@@ -277,6 +283,7 @@ def test_free_tables_full_voice_control_and_deep_clear_sinhala_speech():
         # 2. Guest asks specifically if occupied Table 1 is free
         r_t1 = client.post("/api/voice_audio", data={"text_hint": "මේස 1 ෆ්‍රී ද?", "surface": "robot_head"}).json()
         assert r_t1["intent"] == "CHECK_FREE_TABLES"
+        assert r_t1["ui_action"] == "SHOW_TABLES"
         assert "කාර්යබහුලයි" in r_t1["reply"]
         assert r_t1["set_table"] == 3
 
@@ -363,21 +370,34 @@ def test_sinhala_stt_phonetic_menu_matching_and_no_double_echo_seq():
 def test_sentence_queue_word_sync_barge_in_and_full_autonomy(tmp_path: Path):
     """Verify SentenceSpeechQueue (queue.Queue + worker thread), word-synced segments, Barge-In stop, and 100% Autonomous loop."""
     import time as _time
+    from voice.voice_assistant import speech_queue
 
     robot.orders = OrderManager(db_path=tmp_path / "autonomy_orders.json")
     robot.reset_to_idle()
     robot.set_autonomous_mode(True, auto_kitchen_prep_sec=0.3)
 
     with TestClient(app) as client:
-        # 1. Multi-sentence voice reply produces ordered word-synced speech_segments via SentenceSpeechQueue
+        # 1. Normal <=320-char reply synthesizes as a single smooth continuous studio segment (zero <audio> src-swap clipping),
+        #    while >320-char multi-sentence paragraphs split across SentenceSpeechQueue worker segments!
         r_add = client.post(
             "/api/voice_audio",
             data={"text_hint": "චිකන් කොත්තු දෙකක්", "surface": "robot_head", "table_id": "4"},
         ).json()
         assert r_add["intent"] == "ADD_TO_CART"
         segs = r_add.get("speech_segments") or []
-        assert len(segs) >= 2
+        assert len(segs) == 1
         assert all(isinstance(s["words"], list) and len(s["words"]) > 0 and s["audio_b64"] for s in segs)
+
+        long_para = (
+            "ආයුබෝවන් මහත්මයා, සිරිදේවි හෝටලයේ විශේෂ ආහාර මෙනුව වෙත ඔබව ඉතාමත් ගෞරවයෙන් සහ ආදරයෙන් පිළිගන්නවා. "
+            "අප සතුව උණුසුම් චිකන් කොත්තු, චීස් කොත්තු, සීෆුඩ් ෆ්‍රයිඩ් රයිස්, බිරියානි සහ ගමේ රසට පිසූ බත් සහ ව්‍යංජන වර්ග රාශියක් තිබෙනවා. "
+            "ඊට අමතරව උණුසුම් කිරි තේ, ෆලූඩා, පළතුරු බීම සහ රසවත් අතුරුපස වර්ගත් දැන්ම ලබාගන්න පුළුවන්. "
+            "ඔබට කැමති ඕනෑම ආහාරයක් සහ බීම වර්ගයක් දැන් කටහඬින්ම ඇණවුම් කළ හැකි අතර මම එය මේසය වෙතම රැගෙන එන්නම්."
+        )
+        assert len(long_para) > 340
+        long_segs, _, _, _ = speech_queue.synthesize_sentences(long_para, lang="si")
+        assert len(long_segs) >= 2
+        assert all(isinstance(s["words"], list) and len(s["words"]) > 0 and s["audio_b64"] for s in long_segs)
 
         # 2. Barge-In endpoint clears TTS sentence queue and increments generation ID
         b1 = client.post("/api/voice_barge_in").json()

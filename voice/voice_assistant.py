@@ -1617,8 +1617,22 @@ _GEMINI_BRAIN_COOLDOWN_UNTIL: float = 0.0
 _GEMINI_TTS_COOLDOWN_UNTIL: float = 0.0
 
 
+_SI_QTY_SPOKEN = {
+    "1": "එකක්",
+    "2": "දෙකක්",
+    "3": "තුනක්",
+    "4": "හතරක්",
+    "5": "පහක්",
+    "6": "හයක්",
+    "7": "හතක්",
+    "8": "අටක්",
+    "9": "නවයක්",
+    "10": "දහයක්",
+}
+
+
 def format_clear_polite_speech(text: str, lang: str = "si") -> str:
-    """Sanitize speech text so ONLY the exact intended words are pronounced with 100% accurate diction."""
+    """Sanitize speech text so ONLY the exact intended words are pronounced with 100% pure studio Sinhala diction."""
     s = (text or "").strip()
     if not s:
         return ""
@@ -1650,6 +1664,14 @@ def format_clear_polite_speech(text: str, lang: str = "si") -> str:
         s = re.sub(r"\bMenu\b", "ආහාර මෙනුව", s, flags=re.IGNORECASE)
         s = re.sub(r"\bFree\b", "නිදහස්", s, flags=re.IGNORECASE)
         s = re.sub(r"(\d+)\s*[-–]\s*(\d+)", r"\1 සිට \2 දක්වා", s)
+        # Convert glued small counts "1ක්".."10ක්" into natural spoken Sinhala words ("එකක්", "දෙකක්") so TTS never stutters!
+        s = re.sub(
+            r"(?<!\d)(10|[1-9])\s*ක්(?![\u0D80-\u0DFF])",
+            lambda m: _SI_QTY_SPOKEN.get(m.group(1), m.group(0)),
+            s,
+        )
+        # Separate larger numbers from Sinhala suffixes ("950යි" -> "950 යි", "3ට" -> "3 ට") for crisp neural articulation
+        s = re.sub(r"(\d+)(යි|ට|ක්|ක|න්)(?![\u0D80-\u0DFF])", r"\1 \2", s)
         s = re.sub(r"[/:;]+", ", ", s)
     s = re.sub(r"[()]+", " ", s)
     s = re.sub(r",\s*,+", ", ", s)
@@ -1659,28 +1681,30 @@ def format_clear_polite_speech(text: str, lang: str = "si") -> str:
 
 
 async def _edge_male_tts_ipv4_async(text: str, voice: str, out_path: Path) -> bytes:
-    """Pure untouched 24kHz Neural Sinhala Male Voice (+0Hz natural human pitch, -5% crisp diction)."""
+    """100% Untouched Native 24kHz Neural Sinhala Male Voice (+0Hz pitch, +0% rate = ZERO WSOLA consonant smearing!)."""
     import socket as _sock
     import aiohttp
     import edge_tts
 
-    # +0Hz preserves 100% pure studio vowel formants (zero metallic pitch shift!); -5% gives clear human articulation.
-    pace = "-5%" if voice.startswith("si-") else "-4%"
-    connector = aiohttp.TCPConnector(family=_sock.AF_INET)
-    try:
-        comm = edge_tts.Communicate(
-            text,
-            voice=voice,
-            rate=pace,
-            pitch="+0Hz",
-            connector=connector,
-            connect_timeout=4,
-        )
-        await asyncio.wait_for(comm.save(str(out_path)), timeout=5.0)
-        if out_path.is_file() and out_path.stat().st_size > 200:
-            return out_path.read_bytes()
-    finally:
-        await connector.close()
+    for attempt in range(2):
+        connector = aiohttp.TCPConnector(family=_sock.AF_INET)
+        try:
+            comm = edge_tts.Communicate(
+                text,
+                voice=voice,
+                rate="+0%",
+                pitch="+0Hz",
+                connector=connector,
+                connect_timeout=5,
+            )
+            await asyncio.wait_for(comm.save(str(out_path)), timeout=6.5)
+            if out_path.is_file() and out_path.stat().st_size > 200:
+                return out_path.read_bytes()
+        except Exception:
+            if attempt == 0:
+                await asyncio.sleep(0.15)
+        finally:
+            await connector.close()
     return b""
 
 
@@ -1746,21 +1770,34 @@ def _gemini_native_male_tts(clean_text: str, lang: str, out_wav: Path) -> bytes:
 
 
 def _google_https_tts_fallback(clean_text: str, lang: str, out_mp3: Path) -> bytes:
-    """Fast HTTPS IPv4 Sinhala/Tamil/English TTS fallback (<0.4s) if Edge WebSocket is blocked by mobile hotspot."""
+    """Fast HTTPS IPv4 Sinhala/Tamil/English TTS fallback (<0.4s) splitting ONLY on whole words (never mid-syllable!)."""
     import urllib.parse
     import urllib.request
 
     tl = {"si": "si", "ta": "ta", "en": "en"}.get(lang, "si")
-    chunks = [clean_text[i : i + 180] for i in range(0, len(clean_text), 180)]
+    words = clean_text.split()
+    chunks: List[str] = []
+    cur = ""
+    for w in words:
+        cand = f"{cur} {w}".strip() if cur else w
+        if len(cand) <= 175:
+            cur = cand
+        else:
+            if cur:
+                chunks.append(cur)
+            cur = w[:175]
+    if cur:
+        chunks.append(cur)
+
     buf = bytearray()
     try:
-        for ch in chunks[:3]:
+        for ch in chunks[:4]:
             q = urllib.parse.urlencode({"ie": "UTF-8", "client": "gtx", "tl": tl, "q": ch})
             req = urllib.request.Request(
                 f"https://translate.googleapis.com/translate_tts?{q}",
                 headers={"User-Agent": "Mozilla/5.0"},
             )
-            with urllib.request.urlopen(req, timeout=3.0) as resp:
+            with urllib.request.urlopen(req, timeout=4.0) as resp:
                 data = resp.read()
                 if data and len(data) > 150:
                     buf.extend(data)
@@ -1774,7 +1811,7 @@ def _google_https_tts_fallback(clean_text: str, lang: str, out_mp3: Path) -> byt
 
 
 def synthesize_male_robot_voice(text: str, lang: str = "si", allow_gemini_tts: bool = True) -> Tuple[bytes, str, str]:
-    """Synthesize crystal-clear exact-word natural human voice (PURE_WORD_V10)."""
+    """Synthesize crystal-clear untouched +0Hz/+0% natural human Sinhala voice (PURE_STUDIO_V12)."""
     lg = lang if lang in STRICT_MALE_VOICES else detect_language(text or "")
     clean = format_clear_polite_speech(text, lang=lg)
     if not clean:
@@ -1782,7 +1819,7 @@ def synthesize_male_robot_voice(text: str, lang: str = "si", allow_gemini_tts: b
 
     voice = STRICT_MALE_VOICES.get(lg, "si-LK-SameeraNeural")
     TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256(f"PURE_WORD_V10|{lg}|{voice}|{clean}".encode("utf-8")).hexdigest()[:22]
+    digest = hashlib.sha256(f"PURE_STUDIO_V12|{lg}|{voice}|{clean}".encode("utf-8")).hexdigest()[:22]
     mp3_file = TTS_CACHE_DIR / f"{digest}.mp3"
     wav_file = TTS_CACHE_DIR / f"{digest}.wav"
 
@@ -1797,7 +1834,7 @@ def synthesize_male_robot_voice(text: str, lang: str = "si", allow_gemini_tts: b
         if g_wav:
             return g_wav, "audio/wav", "Gemini-Live-HD"
 
-    # Tier 2: Pure +0Hz Studio Pitch, -5% Natural Human Pace Neural Sinhala Male Voice (si-LK-SameeraNeural)
+    # Tier 2: Pure +0Hz/+0% Untouched Studio Neural Sinhala Male Voice (si-LK-SameeraNeural)
     try:
         data = asyncio.run(_edge_male_tts_ipv4_async(clean, voice, mp3_file))
         if data:
@@ -1805,19 +1842,18 @@ def synthesize_male_robot_voice(text: str, lang: str = "si", allow_gemini_tts: b
     except Exception as exc:
         logger.warning("edge-tts IPv4 failed (%s) — trying backup TTS.", exc)
 
-    # Tier 2.5: Fast Direct HTTPS IPv4 Neural Sinhala TTS
+    # Tier 2.5: Word-boundary-safe Direct HTTPS IPv4 Neural Sinhala TTS
     g_mp3 = _google_https_tts_fallback(clean, lg, mp3_file)
     if g_mp3:
         return g_mp3, "audio/mpeg", "Sinhala-Neural-HTTPS"
 
-    # Tier 3: Last-resort offline fallback
-    espeak_bin = shutil.which("espeak-ng") or shutil.which("espeak")
-    if espeak_bin:
-        v_code = {"si": "si+m3", "ta": "ta+m3", "en": "en-us+m3"}.get(lg, "en+m3")
-        for candidate_v in (v_code, "en+m3"):
+    # Tier 3: Last-resort offline fallback ONLY for English (never run robotic espeak-ng on Sinhala!)
+    if lg == "en":
+        espeak_bin = shutil.which("espeak-ng") or shutil.which("espeak")
+        if espeak_bin:
             try:
                 proc = subprocess.run(
-                    [espeak_bin, "-v", candidate_v, "-p", "45", "-s", "140", "-a", "190", "--stdout", clean],
+                    [espeak_bin, "-v", "en-us+m3", "-p", "45", "-s", "145", "-a", "190", "--stdout", clean],
                     capture_output=True,
                     timeout=4.0,
                     check=False,
@@ -1825,7 +1861,7 @@ def synthesize_male_robot_voice(text: str, lang: str = "si", allow_gemini_tts: b
                 if proc.returncode == 0 and proc.stdout and len(proc.stdout) > 200:
                     return proc.stdout, "audio/wav", "Offline-Fallback"
             except Exception:
-                continue
+                pass
 
     return b"", "audio/mpeg", "none"
 
@@ -1852,7 +1888,7 @@ def split_speech_sentences(text: str) -> List[str]:
 
 
 class SentenceSpeechQueue:
-    """Non-blocking parallel sentence TTS queue (4 worker threads) & verbatim Gemini Live 24kHz human audio."""
+    """Non-blocking parallel sentence TTS queue (4 worker threads) & single-pass smooth studio speech."""
 
     def __init__(self) -> None:
         import base64 as _b64
@@ -1912,7 +1948,7 @@ class SentenceSpeechQueue:
         reply_text: str,
         lang: str = "si",
     ) -> Tuple[List[Dict[str, object]], bytes, str, str]:
-        """Synthesize verbatim exact-word Gemini-Live-HD 24kHz human voice when API key is set, else parallel Sameera-Clear-HD sentences."""
+        """Synthesize seamless single-pass studio voice for normal replies (<=320 chars), or parallel segments for long speeches."""
         gen = self.barge_in_stop()
         self.barge_in_event.clear()
 
@@ -1922,26 +1958,19 @@ class SentenceSpeechQueue:
         if not sentences:
             return [], b"", "audio/mpeg", "empty"
 
-        # Single-pass Gemini 2.5 Native Human Voice (Orus 24kHz WAV) reading ONLY full_clean verbatim!
-        if load_gemini_api_key() and time.monotonic() >= _GEMINI_TTS_COOLDOWN_UNTIL:
-            TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            g_digest = hashlib.sha256(f"PURE_WORD_GEMINI_V10|{lg_use}|{full_clean}".encode("utf-8")).hexdigest()[:22]
-            g_wav_path = TTS_CACHE_DIR / f"{g_digest}.wav"
-            g_bytes = (
-                g_wav_path.read_bytes()
-                if (g_wav_path.is_file() and g_wav_path.stat().st_size > 200)
-                else _gemini_native_male_tts(full_clean, lg_use, g_wav_path)
-            )
-            if g_bytes and not self.barge_in_event.is_set() and gen == self._generation_id:
+        # Single-pass continuous synthesis for <=320-char replies prevents Android <audio> src-swap clipping & gives natural prosody!
+        if len(full_clean) <= 320 or len(sentences) == 1:
+            one_bytes, one_mime, one_eng = synthesize_male_robot_voice(full_clean, lang=lg_use, allow_gemini_tts=True)
+            if one_bytes and not self.barge_in_event.is_set() and gen == self._generation_id:
                 seg = {
                     "index": 0,
                     "text": full_clean,
                     "words": [w for w in full_clean.split() if w],
-                    "audio_b64": self._b64.b64encode(g_bytes).decode("ascii"),
-                    "audio_mime": "audio/wav",
-                    "voice_engine": "Gemini-Live-HD",
+                    "audio_b64": self._b64.b64encode(one_bytes).decode("ascii"),
+                    "audio_mime": one_mime,
+                    "voice_engine": one_eng,
                 }
-                return [seg], g_bytes, "audio/wav", "Gemini-Live-HD"
+                return [seg], one_bytes, one_mime, one_eng
 
         jobs: List[Dict[str, object]] = []
         for idx, sent in enumerate(sentences):
